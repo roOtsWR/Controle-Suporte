@@ -1,0 +1,325 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAuthorizedUser() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+          'wilton.rocha@gruposaltaedu.com',
+          'wiltond187@gmail.com'
+        ];
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidEntrada(data) {
+      return data.keys().hasAll([
+          'id', 'ano', 'mes', 'protocoloEntrada', 'equipamento', 'patrimonio',
+          'descricao', 'unidade', 'setor', 'defeitoRelatado', 'acompanhaAlgo',
+          'acompanhaDescricao', 'createdAt', 'updatedAt', 'ownerUid'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ano', 'mes', 'protocoloEntrada', 'equipamento', 'patrimonio',
+          'descricao', 'unidade', 'setor', 'defeitoRelatado', 'acompanhaAlgo',
+          'acompanhaDescricao', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt', 'ownerUid'
+        ])
+        && isValidId(data.id)
+        && data.ano is string && data.ano.size() >= 1 && data.ano.size() <= 10
+        && data.mes is string && data.mes.size() >= 1 && data.mes.size() <= 30
+        && data.protocoloEntrada is string && data.protocoloEntrada.size() >= 1 && data.protocoloEntrada.size() <= 100
+        && data.equipamento is string && data.equipamento.size() >= 1 && data.equipamento.size() <= 120
+        && data.patrimonio is string && data.patrimonio.size() >= 1 && data.patrimonio.size() <= 100
+        && data.descricao is string && data.descricao.size() <= 1000
+        && data.unidade is string && data.unidade.size() >= 1 && data.unidade.size() <= 150
+        && data.setor is string && data.setor.size() >= 1 && data.setor.size() <= 150
+        && data.defeitoRelatado is string && data.defeitoRelatado.size() <= 2000
+        && data.acompanhaAlgo is bool
+        && data.acompanhaDescricao is string && data.acompanhaDescricao.size() <= 1000
+        && isOptionalString(data, 'createdBy', 120)
+        && isOptionalString(data, 'updatedBy', 120)
+        && data.createdAt is string && data.createdAt.size() >= 8 && data.createdAt.size() <= 64
+        && data.updatedAt is string && data.updatedAt.size() >= 8 && data.updatedAt.size() <= 64
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128;
+    }
+
+    function isValidSaida(data) {
+      return data.keys().hasAll([
+          'id', 'patrimonio', 'unidade', 'setor', 'equipamento', 'descricao',
+          'servicoExecutado', 'responsavelConserto', 'protocoloSaida', 'dataSaida',
+          'createdAt', 'updatedAt', 'ownerUid'
+        ])
+        && data.keys().hasOnly([
+          'id', 'patrimonio', 'unidade', 'setor', 'equipamento', 'descricao',
+          'servicoExecutado', 'responsavelConserto', 'protocoloSaida', 'dataSaida',
+          'createdBy', 'updatedBy', 'createdAt', 'updatedAt', 'ownerUid'
+        ])
+        && isValidId(data.id)
+        && data.patrimonio is string && data.patrimonio.size() >= 1 && data.patrimonio.size() <= 100
+        && data.unidade is string && data.unidade.size() >= 1 && data.unidade.size() <= 150
+        && data.setor is string && data.setor.size() >= 1 && data.setor.size() <= 150
+        && data.equipamento is string && data.equipamento.size() >= 1 && data.equipamento.size() <= 120
+        && data.descricao is string && data.descricao.size() <= 1000
+        && data.servicoExecutado is string && data.servicoExecutado.size() >= 1 && data.servicoExecutado.size() <= 2000
+        && data.responsavelConserto is string && data.responsavelConserto.size() >= 1 && data.responsavelConserto.size() <= 150
+        && data.protocoloSaida is string && data.protocoloSaida.size() <= 100
+        && data.dataSaida is string && data.dataSaida.size() <= 32
+        && isOptionalString(data, 'createdBy', 120)
+        && isOptionalString(data, 'updatedBy', 120)
+        && data.createdAt is string && data.createdAt.size() >= 8 && data.createdAt.size() <= 64
+        && data.updatedAt is string && data.updatedAt.size() >= 8 && data.updatedAt.size() <= 64
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128;
+    }
+
+    function isValidAssistencia(data) {
+      return data.keys().hasAll([
+          'id', 'patrimonio', 'equipamento', 'descricao', 'unidade', 'setor',
+          'dataEnvio', 'ordemServico', 'assistenciaTecnica', 'valorServico',
+          'descricaoServico', 'dataAutorizacao', 'dataRecebimento',
+          'situacaoConserto', 'situacaoServico', 'createdAt', 'updatedAt', 'ownerUid'
+        ])
+        && data.keys().hasOnly([
+          'id', 'patrimonio', 'equipamento', 'descricao', 'unidade', 'setor',
+          'dataEnvio', 'ordemServico', 'assistenciaTecnica', 'valorServico',
+          'descricaoServico', 'dataAutorizacao', 'dataRecebimento',
+          'situacaoConserto', 'situacaoServico', 'createdBy', 'updatedBy',
+          'createdAt', 'updatedAt', 'ownerUid'
+        ])
+        && isValidId(data.id)
+        && data.patrimonio is string && data.patrimonio.size() >= 1 && data.patrimonio.size() <= 100
+        && data.equipamento is string && data.equipamento.size() >= 1 && data.equipamento.size() <= 120
+        && data.descricao is string && data.descricao.size() <= 1000
+        && data.unidade is string && data.unidade.size() >= 1 && data.unidade.size() <= 150
+        && data.setor is string && data.setor.size() >= 1 && data.setor.size() <= 150
+        && data.dataEnvio is string && data.dataEnvio.size() >= 1 && data.dataEnvio.size() <= 32
+        && data.ordemServico is string && data.ordemServico.size() <= 100
+        && data.assistenciaTecnica is string && data.assistenciaTecnica.size() >= 1 && data.assistenciaTecnica.size() <= 150
+        && data.valorServico is string && data.valorServico.size() <= 60
+        && data.descricaoServico is string && data.descricaoServico.size() <= 2000
+        && data.dataAutorizacao is string && data.dataAutorizacao.size() <= 32
+        && data.dataRecebimento is string && data.dataRecebimento.size() <= 32
+        && data.situacaoConserto in ['Conserto realizado', 'Sem conserto']
+        && data.situacaoServico in ['Na autorizada', 'Recebido']
+        && isOptionalString(data, 'createdBy', 120)
+        && isOptionalString(data, 'updatedBy', 120)
+        && data.createdAt is string && data.createdAt.size() >= 8 && data.createdAt.size() <= 64
+        && data.updatedAt is string && data.updatedAt.size() >= 8 && data.updatedAt.size() <= 64
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128;
+    }
+
+    function isValidOrcamento(data) {
+      return data.keys().hasAll([
+          'id', 'data', 'ordemServico', 'fornecedor', 'cotacaoNumero', 'valor',
+          'enviadoEmail', 'autorizadoRegional', 'autorizadoFornecedor',
+          'createdAt', 'updatedAt', 'ownerUid'
+        ])
+        && data.keys().hasOnly([
+          'id', 'data', 'ordemServico', 'fornecedor', 'cotacaoNumero', 'valor',
+          'enviadoEmail', 'autorizadoRegional', 'autorizadoFornecedor',
+          'createdBy', 'updatedBy', 'createdAt', 'updatedAt', 'ownerUid'
+        ])
+        && isValidId(data.id)
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 32
+        && data.ordemServico is string && data.ordemServico.size() >= 1 && data.ordemServico.size() <= 100
+        && data.fornecedor is string && data.fornecedor.size() >= 1 && data.fornecedor.size() <= 150
+        && data.cotacaoNumero is string && data.cotacaoNumero.size() >= 1 && data.cotacaoNumero.size() <= 100
+        && data.valor is string && data.valor.size() >= 1 && data.valor.size() <= 60
+        && data.enviadoEmail is bool
+        && data.autorizadoRegional is bool
+        && data.autorizadoFornecedor is bool
+        && isOptionalString(data, 'createdBy', 120)
+        && isOptionalString(data, 'updatedBy', 120)
+        && data.createdAt is string && data.createdAt.size() >= 8 && data.createdAt.size() <= 64
+        && data.updatedAt is string && data.updatedAt.size() >= 8 && data.updatedAt.size() <= 64
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128;
+    }
+
+    function isValidHistorico(data) {
+      return data.keys().hasAll([
+          'id', 'module', 'recordId', 'action', 'recordTitle', 'timestamp', 'changes', 'ownerUid'
+        ])
+        && data.keys().hasOnly([
+          'id', 'module', 'recordId', 'action', 'recordTitle', 'performedBy', 'timestamp', 'changes', 'ownerUid'
+        ])
+        && isValidId(data.id)
+        && data.module in ['entrada', 'saida', 'assistencias', 'orcamentos']
+        && data.recordId is string && data.recordId.size() >= 1 && data.recordId.size() <= 128
+        && data.action in ['criado', 'editado', 'excluido']
+        && data.recordTitle is string && data.recordTitle.size() >= 1 && data.recordTitle.size() <= 300
+        && isOptionalString(data, 'performedBy', 120)
+        && data.timestamp is string && data.timestamp.size() >= 8 && data.timestamp.size() <= 64
+        && data.changes is list && data.changes.size() <= 25
+        && (data.changes.size() == 0 || data.changes[0] is map)
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128;
+    }
+
+    function isValidAppUser(data) {
+      return data.keys().hasAll([
+          'id', 'username', 'passwordHash', 'role', 'blocked', 'passwordResetRequired', 'createdAt', 'ownerUid'
+        ])
+        && data.keys().hasOnly([
+          'id', 'username', 'passwordHash', 'role', 'blocked', 'passwordResetRequired', 'createdAt', 'lastLoginAt', 'ownerUid'
+        ])
+        && isValidId(data.id)
+        && data.username is string && data.username.size() >= 1 && data.username.size() <= 120
+        && data.passwordHash is string && data.passwordHash.size() <= 128
+        && data.role in ['master', 'user']
+        && data.blocked is bool
+        && data.passwordResetRequired is bool
+        && data.createdAt is string && data.createdAt.size() >= 8 && data.createdAt.size() <= 64
+        && isOptionalString(data, 'lastLoginAt', 64)
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128;
+    }
+
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    match /entradas/{entradaId} {
+      allow get: if isAuthorizedUser() && isValidId(entradaId);
+      allow list: if isAuthorizedUser();
+      allow create: if isAuthorizedUser()
+        && isValidId(entradaId)
+        && isValidEntrada(incoming())
+        && incoming().id == entradaId
+        && incoming().ownerUid == request.auth.uid;
+      allow update: if isAuthorizedUser()
+        && isValidId(entradaId)
+        && isValidEntrada(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'ano', 'mes', 'protocoloEntrada', 'equipamento', 'patrimonio',
+          'descricao', 'unidade', 'setor', 'defeitoRelatado', 'acompanhaAlgo',
+          'acompanhaDescricao', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isAuthorizedUser() && isValidId(entradaId);
+    }
+
+    match /saidas/{saidaId} {
+      allow get: if isAuthorizedUser() && isValidId(saidaId);
+      allow list: if isAuthorizedUser();
+      allow create: if isAuthorizedUser()
+        && isValidId(saidaId)
+        && isValidSaida(incoming())
+        && incoming().id == saidaId
+        && incoming().ownerUid == request.auth.uid;
+      allow update: if isAuthorizedUser()
+        && isValidId(saidaId)
+        && isValidSaida(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'patrimonio', 'unidade', 'setor', 'equipamento', 'descricao',
+          'servicoExecutado', 'responsavelConserto', 'protocoloSaida', 'dataSaida',
+          'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isAuthorizedUser() && isValidId(saidaId);
+    }
+
+    match /assistencias/{assistenciaId} {
+      allow get: if isAuthorizedUser() && isValidId(assistenciaId);
+      allow list: if isAuthorizedUser();
+      allow create: if isAuthorizedUser()
+        && isValidId(assistenciaId)
+        && isValidAssistencia(incoming())
+        && incoming().id == assistenciaId
+        && incoming().ownerUid == request.auth.uid;
+      allow update: if isAuthorizedUser()
+        && isValidId(assistenciaId)
+        && isValidAssistencia(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'patrimonio', 'equipamento', 'descricao', 'unidade', 'setor',
+          'dataEnvio', 'ordemServico', 'assistenciaTecnica', 'valorServico',
+          'descricaoServico', 'dataAutorizacao', 'dataRecebimento',
+          'situacaoConserto', 'situacaoServico', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isAuthorizedUser() && isValidId(assistenciaId);
+    }
+
+    match /orcamentos/{orcamentoId} {
+      allow get: if isAuthorizedUser() && isValidId(orcamentoId);
+      allow list: if isAuthorizedUser();
+      allow create: if isAuthorizedUser()
+        && isValidId(orcamentoId)
+        && isValidOrcamento(incoming())
+        && incoming().id == orcamentoId
+        && incoming().ownerUid == request.auth.uid;
+      allow update: if isAuthorizedUser()
+        && isValidId(orcamentoId)
+        && isValidOrcamento(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'data', 'ordemServico', 'fornecedor', 'cotacaoNumero', 'valor',
+          'enviadoEmail', 'autorizadoRegional', 'autorizadoFornecedor',
+          'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isAuthorizedUser() && isValidId(orcamentoId);
+    }
+
+    match /historico/{historyId} {
+      allow get: if isAuthorizedUser() && isValidId(historyId);
+      allow list: if isAuthorizedUser();
+      allow create: if isAuthorizedUser()
+        && isValidId(historyId)
+        && isValidHistorico(incoming())
+        && incoming().id == historyId
+        && incoming().ownerUid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isAuthorizedUser() && isValidId(historyId);
+    }
+
+    match /appUsers/{userId} {
+      allow get: if isAuthorizedUser() && isValidId(userId);
+      allow list: if isAuthorizedUser();
+      allow create: if isAuthorizedUser()
+        && isValidId(userId)
+        && isValidAppUser(incoming())
+        && incoming().id == userId
+        && incoming().ownerUid == request.auth.uid;
+      allow update: if isAuthorizedUser()
+        && isValidId(userId)
+        && isValidAppUser(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().ownerUid == existing().ownerUid
+        && (existing().role != 'master' || (incoming().role == 'master' && incoming().blocked == false))
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'passwordHash', 'blocked', 'passwordResetRequired', 'lastLoginAt'
+        ]);
+      allow delete: if isAuthorizedUser()
+        && isValidId(userId)
+        && userId != 'master-admin'
+        && existing().role != 'master';
+    }
+  }
+}

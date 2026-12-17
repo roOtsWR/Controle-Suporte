@@ -1,0 +1,188 @@
+import { EquipmentStatus } from '../types/inventory';
+
+export const EQUIPAMENTOS_LIST: string[] = [
+  'Micro',
+  'Notebook',
+  'Impressora',
+  'Netbook',
+  'Mouse',
+  'Teclado',
+  'Monitor',
+  'Estabilizador',
+  'Adaptador',
+  'Alicate',
+  'Amplificador',
+  'Base de Microfone',
+  'Bastão',
+  'Caixa de som',
+  'Cabo',
+  'Fonte',
+  'Câmera',
+  'Roteador',
+  'Webcam',
+  'Switch',
+  'Nobreak',
+  'Carregador',
+  'Inner',
+  'Controle de Acesso',
+  'Conversor',
+  'Extensão',
+  'Gravadora',
+  'Leitor',
+  'Headset',
+  'Headphone',
+  'Mesa de som',
+  'Microfone',
+  'Microsystem',
+  'Projetor',
+  'Passador',
+  'Películas',
+  'TV',
+  'Pendrive',
+  'Tela de Projeção',
+  'Rádio comunicador',
+  'Placa de rede rj45',
+  'Pilha recarregável',
+  'Transformador',
+  'Ipad',
+  'Tablet',
+  'Fones de ouvido',
+  'Placa de video',
+  'Placa Serial',
+  'controle',
+  'Refletor',
+  'Tripé',
+  'Suporte',
+  'extensor',
+  'Scaner',
+  'Adaptador wifi',
+  'Adaptador vga/hdmi',
+  'Adaptador hdmi/vga',
+  'Conector p10',
+  'Conector p2',
+  'Conector XLR macho',
+  'Conector XLR Femea',
+  'Chromebook',
+  'Cabeçote',
+  'Toner',
+  'Cartucho',
+  'Adaptador RJ45',
+  'Placa de rede wifi',
+  'Servidor',
+  'DVR',
+  'Power Balum',
+  'Câmera dome',
+  'Câmera Bullet',
+  'Balum',
+  'Cx de passagem',
+  'All in One HP',
+  'All in One LG',
+  'All in One Multi',
+  'All in One 3green',
+  'Filtro de Linha',
+  'Tec + Mouse Sem fio',
+  'Base de Rádio',
+  'Multímetro',
+  'Testador de Cabos',
+  'Teclado + Mouse USB',
+  'Caixa de manutenção',
+  'HD externo',
+  'HD',
+  'SSD',
+  'Telefone',
+];
+
+export const ASSISTENCIAS_TECNICAS_LIST: string[] = [
+  'Logos Informática',
+  'Central Music',
+  'RW Informática',
+  'LW Informática',
+  'Lumiled',
+  'Eletrônica Pontual',
+  'DS Store',
+  'Eletrônica Moriá',
+  'Assistência Samsung',
+  'Ibyte',
+  'Smart Eletron',
+  'Silicontech',
+  'CN Copiadoras',
+  'Prodigital',
+  'A2 conect',
+  'Horus distribuidora',
+  'DTS distribuidora',
+  'NPInfo',
+  'Fattax',
+  'Black color',
+  'Nagem',
+  'Maquilar',
+  'Aleph',
+  'Dimep',
+  'Tagus Tec',
+  'Proxxi',
+  'Lenovo',
+  'Impremicro',
+];
+
+export const MESES_LIST = [
+  { value: '01', label: '01 - Janeiro' },
+  { value: '02', label: '02 - Fevereiro' },
+  { value: '03', label: '03 - Março' },
+  { value: '04', label: '04 - Abril' },
+  { value: '05', label: '05 - Maio' },
+  { value: '06', label: '06 - Junho' },
+  { value: '07', label: '07 - Julho' },
+  { value: '08', label: '08 - Agosto' },
+  { value: '09', label: '09 - Setembro' },
+  { value: '10', label: '10 - Outubro' },
+  { value: '11', label: '11 - Novembro' },
+  { value: '12', label: '12 - Dezembro' },
+];
+
+export const STATUS_LABELS: Record<EquipmentStatus, string> = {
+  pendente: 'Pendente',
+  assistencia: 'Em Assistência',
+  concluido: 'Concluído',
+};
+
+export function formatCurrencyBRL(rawValue: string | number): string {
+  const num = typeof rawValue === 'number' ? rawValue : parseCurrencyValue(rawValue);
+  if (Number.isNaN(num)) return 'R$ 0,00';
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  }).format(num);
+}
+
+export function parseCurrencyValue(rawValue: string): number {
+  if (!rawValue) return 0;
+  const cleaned = rawValue
+    .replace(/R\$/g, '')
+    .replace(/\s/g, '')
+    .replace(/\./g, '')
+    .replace(',', '.');
+  const parsed = Number.parseFloat(cleaned);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+export function formatDateBR(dateStr: string): string {
+  if (!dateStr) return '—';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    const [y, m, d] = dateStr.split('-');
+    return `${d}/${m}/${y}`;
+  }
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString('pt-BR');
+}
+
+export function getTodayISO(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function normalizePatrimonio(value: string): string {
+  return value.trim().toLowerCase();
+}

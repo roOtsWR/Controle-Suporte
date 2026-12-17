@@ -1,0 +1,527 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Check, CheckSquare, Pencil, Plus, RotateCcw, Search, Square, Trash2 } from 'lucide-react';
+import {
+  ASSISTENCIAS_TECNICAS_LIST,
+  formatCurrencyBRL,
+  formatDateBR,
+  getTodayISO,
+  parseCurrencyValue,
+} from '../constants/catalogs';
+import { AppDatabase, OrcamentoRecord } from '../types/inventory';
+import { ModuleHistoryPanel } from './ModuleHistoryPanel';
+
+interface OrcamentosViewProps {
+  db: AppDatabase;
+  editingOrcamento: OrcamentoRecord | null;
+  onSaveOrcamento: (
+    data: Omit<OrcamentoRecord, 'id' | 'createdAt' | 'updatedAt'>,
+    editingId?: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  onToggleChecklist: (
+    id: string,
+    field: 'enviadoEmail' | 'autorizadoRegional' | 'autorizadoFornecedor'
+  ) => void;
+  onDeleteOrcamento: (id: string) => void;
+  onSelectForEdit: (item: OrcamentoRecord | null) => void;
+  onClearEditing: () => void;
+}
+
+const getInitialOrcamentoForm = () => ({
+  data: getTodayISO(),
+  ordemServico: '',
+  fornecedor: '',
+  cotacaoNumero: '',
+  valor: '',
+  enviadoEmail: false,
+  autorizadoRegional: false,
+  autorizadoFornecedor: false,
+});
+
+export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
+  db,
+  editingOrcamento,
+  onSaveOrcamento,
+  onToggleChecklist,
+  onDeleteOrcamento,
+  onSelectForEdit,
+  onClearEditing,
+}) => {
+  const [form, setForm] = useState(getInitialOrcamentoForm);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (editingOrcamento) {
+      setForm({
+        data: editingOrcamento.data,
+        ordemServico: editingOrcamento.ordemServico,
+        fornecedor: editingOrcamento.fornecedor,
+        cotacaoNumero: editingOrcamento.cotacaoNumero,
+        valor: editingOrcamento.valor,
+        enviadoEmail: editingOrcamento.enviadoEmail,
+        autorizadoRegional: editingOrcamento.autorizadoRegional,
+        autorizadoFornecedor: editingOrcamento.autorizadoFornecedor,
+      });
+      setErrorMsg('');
+    } else {
+      setForm(getInitialOrcamentoForm());
+    }
+  }, [editingOrcamento]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    if (!form.data.trim()) {
+      setErrorMsg('Informe a Data do orçamento.');
+      return;
+    }
+    if (!form.ordemServico.trim()) {
+      setErrorMsg('Informe a Ordem de Serviço.');
+      return;
+    }
+    if (!form.fornecedor.trim()) {
+      setErrorMsg('Informe o Fornecedor.');
+      return;
+    }
+    if (!form.cotacaoNumero.trim()) {
+      setErrorMsg('Informe o N° da Cotação.');
+      return;
+    }
+    if (!form.valor.trim()) {
+      setErrorMsg('Informe o Valor do orçamento.');
+      return;
+    }
+
+    setErrorMsg('');
+    setSaving(true);
+    const res = await onSaveOrcamento(
+      {
+        data: form.data,
+        ordemServico: form.ordemServico.trim(),
+        fornecedor: form.fornecedor.trim(),
+        cotacaoNumero: form.cotacaoNumero.trim(),
+        valor: form.valor.trim(),
+        enviadoEmail: form.enviadoEmail,
+        autorizadoRegional: form.autorizadoRegional,
+        autorizadoFornecedor: form.autorizadoFornecedor,
+      },
+      editingOrcamento?.id
+    );
+    setSaving(false);
+
+    if (!res.ok) {
+      setErrorMsg(res.error || 'Não foi possível salvar o orçamento.');
+      return;
+    }
+
+    if (!editingOrcamento) {
+      setForm(getInitialOrcamentoForm());
+    }
+  };
+
+  const filteredOrcamentos = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return db.orcamentos
+      .filter((o) => {
+        if (!q) return true;
+        const statusTags = [
+          o.enviadoEmail ? 'enviado email' : '',
+          o.autorizadoRegional ? 'autorizado regional' : '',
+          o.autorizadoFornecedor ? 'autorizado fornecedor' : '',
+        ].join(' ');
+        const fields = [
+          o.data,
+          o.ordemServico,
+          o.fornecedor,
+          o.cotacaoNumero,
+          o.valor,
+          statusTags,
+          o.createdBy || '',
+          o.updatedBy || '',
+        ];
+        return fields.some((f) => f.toLowerCase().includes(q));
+      })
+      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+  }, [db.orcamentos, searchQuery]);
+
+  const totalOrcado = useMemo(
+    () => filteredOrcamentos.reduce((sum, o) => sum + parseCurrencyValue(o.valor), 0),
+    [filteredOrcamentos]
+  );
+
+  return (
+    <div className="space-y-6">
+      <section className="rounded-xl border border-slate-200 bg-white">
+        <div className="border-b border-slate-200 px-6 py-4">
+          <h2 className="font-display text-base font-semibold text-slate-900">
+            {editingOrcamento
+              ? `Editando Orçamento · Cotação ${editingOrcamento.cotacaoNumero}`
+              : 'Cadastrar Orçamento e Controle de Aprovações'}
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Registre cotações por Ordem de Serviço e acompanhe as etapas de envio e autorização.
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-5">
+          {errorMsg && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              {errorMsg}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <div>
+              <label htmlFor="orc-data" className="block text-xs font-medium text-slate-700 mb-1.5">
+                Data *
+              </label>
+              <input
+                id="orc-data"
+                type="date"
+                value={form.data}
+                onChange={(e) => setForm((prev) => ({ ...prev, data: e.target.value }))}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="orc-os" className="block text-xs font-medium text-slate-700 mb-1.5">
+                Ordem de Serviço *
+              </label>
+              <input
+                id="orc-os"
+                type="text"
+                value={form.ordemServico}
+                onChange={(e) => setForm((prev) => ({ ...prev, ordemServico: e.target.value }))}
+                placeholder="Ex: OS-88412"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="orc-fornecedor"
+                className="block text-xs font-medium text-slate-700 mb-1.5"
+              >
+                Fornecedor *
+              </label>
+              <input
+                id="orc-fornecedor"
+                type="text"
+                list="fornecedores-list"
+                value={form.fornecedor}
+                onChange={(e) => setForm((prev) => ({ ...prev, fornecedor: e.target.value }))}
+                placeholder="Nome do fornecedor..."
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+              />
+              <datalist id="fornecedores-list">
+                {ASSISTENCIAS_TECNICAS_LIST.map((f) => (
+                  <option key={f} value={f} />
+                ))}
+              </datalist>
+            </div>
+
+            <div>
+              <label
+                htmlFor="orc-cotacao"
+                className="block text-xs font-medium text-slate-700 mb-1.5"
+              >
+                Cotação N° *
+              </label>
+              <input
+                id="orc-cotacao"
+                type="text"
+                value={form.cotacaoNumero}
+                onChange={(e) => setForm((prev) => ({ ...prev, cotacaoNumero: e.target.value }))}
+                placeholder="Ex: COT-2026-309"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="orc-valor" className="block text-xs font-medium text-slate-700 mb-1.5">
+                Valor (R$) *
+              </label>
+              <input
+                id="orc-valor"
+                type="text"
+                value={form.valor}
+                onChange={(e) => setForm((prev) => ({ ...prev, valor: e.target.value }))}
+                placeholder="Ex: 680,00"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4">
+            <p className="text-xs font-semibold text-slate-700 mb-3">
+              Etapas do Orçamento (Marcar como feito)
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <label className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 cursor-pointer hover:border-blue-300 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={form.enviadoEmail}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, enviadoEmail: e.target.checked }))
+                  }
+                  className="h-4 w-4 rounded border-slate-300 text-red-700 focus:ring-red-700"
+                />
+                <span className="text-sm font-medium text-slate-800">Enviado e-mail</span>
+              </label>
+
+              <label className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 cursor-pointer hover:border-blue-300 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={form.autorizadoRegional}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, autorizadoRegional: e.target.checked }))
+                  }
+                  className="h-4 w-4 rounded border-slate-300 text-red-700 focus:ring-red-700"
+                />
+                <span className="text-sm font-medium text-slate-800">Autorizado regional</span>
+              </label>
+
+              <label className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 cursor-pointer hover:border-blue-300 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={form.autorizadoFornecedor}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, autorizadoFornecedor: e.target.checked }))
+                  }
+                  className="h-4 w-4 rounded border-slate-300 text-red-700 focus:ring-red-700"
+                />
+                <span className="text-sm font-medium text-slate-800">Autorizado fornecedor</span>
+              </label>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-4">
+            {editingOrcamento ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onClearEditing();
+                  setForm(getInitialOrcamentoForm());
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <RotateCcw className="h-4 w-4" />
+                <span>Cancelar Edição</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setForm(getInitialOrcamentoForm());
+                  setErrorMsg('');
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <RotateCcw className="h-4 w-4" />
+                <span>Limpar</span>
+              </button>
+            )}
+
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-5 py-2 text-sm font-medium text-white hover:bg-red-800 transition-colors disabled:opacity-60"
+            >
+              {editingOrcamento ? (
+                <>
+                  <Check className="h-4 w-4" />
+                  <span>Salvar Alterações</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="h-4 w-4" />
+                  <span>Salvar Orçamento</span>
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="rounded-xl border border-slate-200 bg-white">
+        <div className="flex flex-col gap-3 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="font-display text-base font-semibold text-slate-900">
+              Orçamentos Cadastrados ({filteredOrcamentos.length})
+            </h3>
+            <p className="text-xs text-slate-500">
+              Total listado:{' '}
+              <strong className="font-mono tabular-nums text-slate-800">
+                {formatCurrencyBRL(totalOrcado)}
+              </strong>{' '}
+              · Clique nas caixas abaixo para ticar as etapas concluídas.
+            </p>
+          </div>
+
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Pesquisar orçamento, OS, cotação..."
+              className="w-60 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+            />
+          </div>
+        </div>
+
+        {filteredOrcamentos.length === 0 ? (
+          <div className="p-10 text-center text-sm text-slate-500">
+            Nenhum orçamento cadastrado ainda.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                  <th className="py-3 pl-5 pr-3 whitespace-nowrap">Data</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Ordem de Serviço</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Fornecedor</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Cotação N°</th>
+                  <th className="py-3 px-3 whitespace-nowrap text-right">Valor</th>
+                  <th className="py-3 px-3 whitespace-nowrap text-center">Enviado E-mail</th>
+                  <th className="py-3 px-3 whitespace-nowrap text-center">Aut. Regional</th>
+                  <th className="py-3 px-3 whitespace-nowrap text-center">Aut. Fornecedor</th>
+                  <th className="py-3 pl-3 pr-5 text-right whitespace-nowrap">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 text-sm">
+                {filteredOrcamentos.map((orc) => (
+                  <tr key={orc.id} className="hover:bg-slate-50/70">
+                    <td className="py-3 pl-5 pr-3 font-mono text-xs tabular-nums text-slate-700 whitespace-nowrap">
+                      {formatDateBR(orc.data)}
+                    </td>
+                    <td className="py-3 px-3 font-mono text-xs font-semibold tabular-nums text-slate-900 whitespace-nowrap">
+                      {orc.ordemServico}
+                    </td>
+                    <td className="py-3 px-3">
+                      <div className="font-medium text-slate-900">{orc.fornecedor}</div>
+                      {(orc.updatedBy || orc.createdBy) && (
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          Por: {orc.updatedBy || orc.createdBy}
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-3 px-3 font-mono text-xs tabular-nums text-slate-700 whitespace-nowrap">
+                      {orc.cotacaoNumero}
+                    </td>
+                    <td className="py-3 px-3 font-mono text-xs font-semibold tabular-nums text-slate-900 text-right whitespace-nowrap">
+                      {formatCurrencyBRL(orc.valor)}
+                    </td>
+
+                    <td className="py-3 px-3 text-center">
+                      <button
+                        type="button"
+                        onClick={() => onToggleChecklist(orc.id, 'enviadoEmail')}
+                        aria-label="Alternar Enviado e-mail"
+                        className={`inline-flex items-center justify-center rounded-md p-1.5 transition-colors ${
+                          orc.enviadoEmail
+                            ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
+                            : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
+                        }`}
+                      >
+                        {orc.enviadoEmail ? (
+                          <CheckSquare className="h-4 w-4" />
+                        ) : (
+                          <Square className="h-4 w-4" />
+                        )}
+                      </button>
+                    </td>
+
+                    <td className="py-3 px-3 text-center">
+                      <button
+                        type="button"
+                        onClick={() => onToggleChecklist(orc.id, 'autorizadoRegional')}
+                        aria-label="Alternar Autorizado regional"
+                        className={`inline-flex items-center justify-center rounded-md p-1.5 transition-colors ${
+                          orc.autorizadoRegional
+                            ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
+                            : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
+                        }`}
+                      >
+                        {orc.autorizadoRegional ? (
+                          <CheckSquare className="h-4 w-4" />
+                        ) : (
+                          <Square className="h-4 w-4" />
+                        )}
+                      </button>
+                    </td>
+
+                    <td className="py-3 px-3 text-center">
+                      <button
+                        type="button"
+                        onClick={() => onToggleChecklist(orc.id, 'autorizadoFornecedor')}
+                        aria-label="Alternar Autorizado fornecedor"
+                        className={`inline-flex items-center justify-center rounded-md p-1.5 transition-colors ${
+                          orc.autorizadoFornecedor
+                            ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
+                            : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
+                        }`}
+                      >
+                        {orc.autorizadoFornecedor ? (
+                          <CheckSquare className="h-4 w-4" />
+                        ) : (
+                          <Square className="h-4 w-4" />
+                        )}
+                      </button>
+                    </td>
+
+                    <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onSelectForEdit(orc);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          <span>Editar</span>
+                        </button>
+                        {confirmDeleteId === orc.id ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onDeleteOrcamento(orc.id);
+                              setConfirmDeleteId(null);
+                            }}
+                            className="rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+                          >
+                            Confirmar
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(orc.id)}
+                            aria-label="Excluir orçamento"
+                            className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <ModuleHistoryPanel
+        title="Orçamentos"
+        entries={db.historico.filter((h) => h.module === 'orcamentos')}
+      />
+    </div>
+  );
+};

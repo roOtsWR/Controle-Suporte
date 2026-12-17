@@ -1,0 +1,694 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Pencil, Plus, RotateCcw, Search, Tag, Trash2 } from 'lucide-react';
+import { formatDateBR, getTodayISO, STATUS_LABELS } from '../constants/catalogs';
+import { getEntradaStatus, isSaidaCompleta, lookupEntradaByPatrimonio } from '../services/storage';
+import { AppDatabase, EquipmentStatus, SaidaMaterial } from '../types/inventory';
+import { EtiquetaPimacoPanel, EtiquetaPrefillData } from './EtiquetaPimacoPanel';
+import { ModuleHistoryPanel } from './ModuleHistoryPanel';
+import { StatusBadge } from './StatusBadge';
+
+interface SaidaViewProps {
+  db: AppDatabase;
+  prefillPatrimonio?: string;
+  editingSaida: SaidaMaterial | null;
+  onSaveSaida: (
+    data: Omit<SaidaMaterial, 'id' | 'createdAt' | 'updatedAt'>,
+    editingId?: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteSaida: (id: string) => void;
+  onSelectForEdit: (saida: SaidaMaterial | null) => void;
+  onClearEditing: () => void;
+  onNotify?: (msg: string) => void;
+}
+
+const getInitialSaidaForm = () => ({
+  patrimonio: '',
+  unidade: '',
+  setor: '',
+  equipamento: '',
+  descricao: '',
+  servicoExecutado: '',
+  responsavelConserto: '',
+  protocoloSaida: '',
+  dataSaida: getTodayISO(),
+});
+
+export const SaidaView: React.FC<SaidaViewProps> = ({
+  db,
+  prefillPatrimonio,
+  editingSaida,
+  onSaveSaida,
+  onDeleteSaida,
+  onSelectForEdit,
+  onClearEditing,
+  onNotify,
+}) => {
+  const [form, setForm] = useState(getInitialSaidaForm);
+  const [matchedEntradaInfo, setMatchedEntradaInfo] = useState<{
+    protocoloEntrada: string;
+    defeitoRelatado: string;
+  } | null>(null);
+  const [activeEtiquetaContext, setActiveEtiquetaContext] = useState<EtiquetaPrefillData | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [saving, setSaving] = useState(false);
+  const etiquetaRef = useRef<HTMLDivElement>(null);
+
+  const applyPatrimonioLookup = (patValue: string) => {
+    const found = lookupEntradaByPatrimonio(patValue, db);
+    if (found) {
+      setForm((prev) => ({
+        ...prev,
+        patrimonio: patValue,
+        unidade: found.unidade,
+        setor: found.setor,
+        equipamento: found.equipamento,
+        descricao: found.descricao,
+      }));
+      setMatchedEntradaInfo({
+        protocoloEntrada: found.protocoloEntrada,
+        defeitoRelatado: found.defeitoRelatado,
+      });
+      setActiveEtiquetaContext(null);
+    } else {
+      setForm((prev) => ({ ...prev, patrimonio: patValue }));
+      setMatchedEntradaInfo(null);
+      setActiveEtiquetaContext(null);
+    }
+  };
+
+  useEffect(() => {
+    if (editingSaida) {
+      setForm({
+        patrimonio: editingSaida.patrimonio,
+        unidade: editingSaida.unidade,
+        setor: editingSaida.setor,
+        equipamento: editingSaida.equipamento,
+        descricao: editingSaida.descricao,
+        servicoExecutado: editingSaida.servicoExecutado,
+        responsavelConserto: editingSaida.responsavelConserto,
+        protocoloSaida: editingSaida.protocoloSaida,
+        dataSaida: editingSaida.dataSaida || getTodayISO(),
+      });
+      const found = lookupEntradaByPatrimonio(editingSaida.patrimonio, db);
+      setMatchedEntradaInfo(
+        found
+          ? {
+              protocoloEntrada: found.protocoloEntrada,
+              defeitoRelatado: found.defeitoRelatado,
+            }
+          : null
+      );
+      if (isSaidaCompleta(editingSaida)) {
+        setActiveEtiquetaContext({
+          nome: editingSaida.equipamento,
+          pat: editingSaida.patrimonio,
+          cfg: editingSaida.descricao,
+          loc: [editingSaida.unidade, editingSaida.setor].filter(Boolean).join(' - '),
+          data: editingSaida.dataSaida,
+        });
+      }
+      setErrorMsg('');
+    } else {
+      const nextForm = getInitialSaidaForm();
+      if (prefillPatrimonio) {
+        const found = lookupEntradaByPatrimonio(prefillPatrimonio, db);
+        nextForm.patrimonio = prefillPatrimonio;
+        if (found) {
+          nextForm.unidade = found.unidade;
+          nextForm.setor = found.setor;
+          nextForm.equipamento = found.equipamento;
+          nextForm.descricao = found.descricao;
+          setMatchedEntradaInfo({
+            protocoloEntrada: found.protocoloEntrada,
+            defeitoRelatado: found.defeitoRelatado,
+          });
+        }
+      } else {
+        setMatchedEntradaInfo(null);
+      }
+      setForm(nextForm);
+    }
+  }, [editingSaida, prefillPatrimonio, db]);
+
+  const currentEquipmentStatus: EquipmentStatus | null = useMemo(() => {
+    if (form.patrimonio.trim()) {
+      const foundEntrada = lookupEntradaByPatrimonio(form.patrimonio, db);
+      if (foundEntrada) {
+        return getEntradaStatus(foundEntrada, db);
+      }
+      const foundSaida = db.saidas.find(
+        (s) => s.patrimonio.trim().toLowerCase() === form.patrimonio.trim().toLowerCase()
+      );
+      if (foundSaida && isSaidaCompleta(foundSaida)) {
+        return 'concluido';
+      }
+      return 'pendente';
+    }
+    return null;
+  }, [form.patrimonio, db]);
+
+  const isEtiquetaUnlocked = Boolean(
+    activeEtiquetaContext || currentEquipmentStatus === 'concluido'
+  );
+
+  const etiquetaPrefillData: EtiquetaPrefillData | null = useMemo(() => {
+    if (activeEtiquetaContext) return activeEtiquetaContext;
+    if (currentEquipmentStatus === 'concluido' && form.patrimonio.trim()) {
+      return {
+        nome: form.equipamento,
+        pat: form.patrimonio,
+        cfg: form.descricao,
+        loc: [form.unidade, form.setor].filter(Boolean).join(' - '),
+        data: form.dataSaida,
+      };
+    }
+    return null;
+  }, [activeEtiquetaContext, currentEquipmentStatus, form]);
+
+  const etiquetaLockLabel = useMemo(() => {
+    if (currentEquipmentStatus) {
+      return `Status atual: ${STATUS_LABELS[currentEquipmentStatus]}`;
+    }
+    return 'Nenhum equipamento concluído selecionado';
+  }, [currentEquipmentStatus]);
+
+  const patrimoniosDisponiveis = useMemo(() => {
+    const unique = new Map<string, string>();
+    for (const e of db.entradas) {
+      const key = e.patrimonio.trim();
+      if (key && !unique.has(key.toLowerCase())) {
+        unique.set(key.toLowerCase(), `${key} — ${e.equipamento} (${e.unidade})`);
+      }
+    }
+    return Array.from(unique.entries());
+  }, [db.entradas]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    if (!form.patrimonio.trim()) {
+      setErrorMsg('Informe o Patrimônio do equipamento.');
+      return;
+    }
+    if (
+      !form.unidade.trim() ||
+      !form.setor.trim() ||
+      !form.equipamento.trim() ||
+      !form.descricao.trim()
+    ) {
+      setErrorMsg(
+        'Preencha Unidade, Setor, Equipamento e Descrição (informe um patrimônio já cadastrado na Entrada para preenchimento automático).'
+      );
+      return;
+    }
+    if (!form.servicoExecutado.trim()) {
+      setErrorMsg('Descreva o Serviço Executado para concluir a devolução.');
+      return;
+    }
+    if (!form.responsavelConserto.trim()) {
+      setErrorMsg('Informe o Nome do Responsável pelo Conserto.');
+      return;
+    }
+
+    setErrorMsg('');
+    const savedPayload = {
+      patrimonio: form.patrimonio.trim(),
+      unidade: form.unidade.trim(),
+      setor: form.setor.trim(),
+      equipamento: form.equipamento.trim(),
+      descricao: form.descricao.trim(),
+      servicoExecutado: form.servicoExecutado.trim(),
+      responsavelConserto: form.responsavelConserto.trim(),
+      protocoloSaida: form.protocoloSaida.trim(),
+      dataSaida: form.dataSaida || getTodayISO(),
+    };
+
+    setSaving(true);
+    const res = await onSaveSaida(savedPayload, editingSaida?.id);
+    setSaving(false);
+
+    if (!res.ok) {
+      setErrorMsg(res.error || 'Não foi possível salvar a saída.');
+      return;
+    }
+
+    setActiveEtiquetaContext({
+      nome: savedPayload.equipamento,
+      pat: savedPayload.patrimonio,
+      cfg: savedPayload.descricao,
+      loc: [savedPayload.unidade, savedPayload.setor].filter(Boolean).join(' - '),
+      data: savedPayload.dataSaida,
+    });
+
+    if (!editingSaida) {
+      setForm(getInitialSaidaForm());
+      setMatchedEntradaInfo(null);
+    }
+  };
+
+  const handleOpenEtiquetaFromRow = (saida: SaidaMaterial) => {
+    setActiveEtiquetaContext({
+      nome: saida.equipamento,
+      pat: saida.patrimonio,
+      cfg: saida.descricao,
+      loc: [saida.unidade, saida.setor].filter(Boolean).join(' - '),
+      data: saida.dataSaida,
+    });
+    etiquetaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const filteredSaidas = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return db.saidas
+      .filter((s) => {
+        if (!q) return true;
+        const fields = [
+          s.patrimonio,
+          s.unidade,
+          s.setor,
+          s.equipamento,
+          s.descricao,
+          s.servicoExecutado,
+          s.responsavelConserto,
+          s.protocoloSaida,
+          s.dataSaida,
+          s.createdBy || '',
+          s.updatedBy || '',
+        ];
+        return fields.some((f) => f.toLowerCase().includes(q));
+      })
+      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+  }, [db.saidas, searchQuery]);
+
+  return (
+    <div className="space-y-6">
+      <section className="rounded-xl border border-slate-200 bg-white">
+        <div className="flex flex-col gap-3 border-b border-slate-200 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-display text-base font-semibold text-slate-900">
+              {editingSaida
+                ? `Editando Saída · Patrimônio ${editingSaida.patrimonio}`
+                : 'Registrar Saída de Material (Devolução)'}
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Ao informar o patrimônio da Entrada, os dados do equipamento são preenchidos
+              automaticamente. Salvar os dados de devolução conclui a entrada e ativa o Gerador de
+              Etiqueta.
+            </p>
+          </div>
+
+          {currentEquipmentStatus && (
+            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 shrink-0">
+              <span className="text-xs font-medium text-slate-600">Status:</span>
+              <StatusBadge status={currentEquipmentStatus} compact />
+            </div>
+          )}
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-5">
+          {errorMsg && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              {errorMsg}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label
+                htmlFor="saida-patrimonio"
+                className="block text-xs font-medium text-slate-700 mb-1.5"
+              >
+                Patrimônio (Busca Automática) *
+              </label>
+              <input
+                id="saida-patrimonio"
+                type="text"
+                list="patrimonios-entrada-list"
+                value={form.patrimonio}
+                onChange={(e) => applyPatrimonioLookup(e.target.value)}
+                placeholder="Digite ou selecione..."
+                className="w-full rounded-lg border border-red-300 bg-red-50/30 px-3 py-2 font-mono text-sm font-semibold text-slate-900 focus:border-red-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-700/15"
+              />
+              <datalist id="patrimonios-entrada-list">
+                {patrimoniosDisponiveis.map(([key, label]) => {
+                  const rawPat = label.split(' — ')[0];
+                  return (
+                    <option key={key} value={rawPat}>
+                      {label}
+                    </option>
+                  );
+                })}
+              </datalist>
+            </div>
+
+            <div>
+              <label htmlFor="saida-unidade" className="block text-xs font-medium text-slate-700 mb-1.5">
+                Unidade *
+              </label>
+              <input
+                id="saida-unidade"
+                type="text"
+                value={form.unidade}
+                onChange={(e) => setForm((prev) => ({ ...prev, unidade: e.target.value }))}
+                placeholder="Auto-preenchido pela entrada"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="saida-setor" className="block text-xs font-medium text-slate-700 mb-1.5">
+                Setor *
+              </label>
+              <input
+                id="saida-setor"
+                type="text"
+                value={form.setor}
+                onChange={(e) => setForm((prev) => ({ ...prev, setor: e.target.value }))}
+                placeholder="Auto-preenchido pela entrada"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="saida-equipamento"
+                className="block text-xs font-medium text-slate-700 mb-1.5"
+              >
+                Equipamento *
+              </label>
+              <input
+                id="saida-equipamento"
+                type="text"
+                value={form.equipamento}
+                onChange={(e) => setForm((prev) => ({ ...prev, equipamento: e.target.value }))}
+                placeholder="Auto-preenchido pela entrada"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:bg-white focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {matchedEntradaInfo && (
+            <div className="rounded-lg border border-red-200 bg-red-50/50 px-4 py-2.5 text-xs text-red-900 flex flex-wrap gap-x-4 gap-y-1">
+              <span>
+                <strong>Entrada vinculada:</strong> Protocolo {matchedEntradaInfo.protocoloEntrada}
+              </span>
+              {matchedEntradaInfo.defeitoRelatado && (
+                <span>
+                  <strong>Defeito relatado:</strong> {matchedEntradaInfo.defeitoRelatado}
+                </span>
+              )}
+            </div>
+          )}
+
+          <div>
+            <label htmlFor="saida-descricao" className="block text-xs font-medium text-slate-700 mb-1.5">
+              Descrição / Configuração do Equipamento *
+            </label>
+            <input
+              id="saida-descricao"
+              type="text"
+              value={form.descricao}
+              onChange={(e) => setForm((prev) => ({ ...prev, descricao: e.target.value }))}
+              placeholder="Auto-preenchida pela entrada"
+              className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <div>
+              <label
+                htmlFor="saida-responsavel"
+                className="block text-xs font-medium text-slate-700 mb-1.5"
+              >
+                Nome do Responsável pelo Conserto *
+              </label>
+              <input
+                id="saida-responsavel"
+                type="text"
+                value={form.responsavelConserto}
+                onChange={(e) =>
+                  setForm((prev) => ({ ...prev, responsavelConserto: e.target.value }))
+                }
+                placeholder="Ex: Rafael Mendes"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="saida-data" className="block text-xs font-medium text-slate-700 mb-1.5">
+                Data da Saída
+              </label>
+              <input
+                id="saida-data"
+                type="date"
+                value={form.dataSaida}
+                onChange={(e) => setForm((prev) => ({ ...prev, dataSaida: e.target.value }))}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="saida-protocolo"
+                className="block text-xs font-medium text-slate-700 mb-1.5"
+              >
+                Nº do Protocolo de Saída (Opcional)
+              </label>
+              <input
+                id="saida-protocolo"
+                type="text"
+                value={form.protocoloSaida}
+                onChange={(e) =>
+                  setForm((prev) => ({ ...prev, protocoloSaida: e.target.value }))
+                }
+                placeholder="Ex: PS-2026-0001"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="saida-servico" className="block text-xs font-medium text-slate-700 mb-1.5">
+              Serviço Executado *
+            </label>
+            <textarea
+              id="saida-servico"
+              rows={3}
+              value={form.servicoExecutado}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, servicoExecutado: e.target.value }))
+              }
+              placeholder="Descreva detalhadamente o reparo, troca de peça ou manutenção realizada..."
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
+            />
+          </div>
+
+          <div className="flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-slate-500">
+              Ao salvar a saída com os dados preenchidos, o status muda para{' '}
+              <strong>Concluído</strong> e libera o Gerador de Etiqueta abaixo.
+            </p>
+            <div className="flex items-center gap-2 shrink-0">
+              {editingSaida ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClearEditing();
+                    setForm(getInitialSaidaForm());
+                    setMatchedEntradaInfo(null);
+                    setActiveEtiquetaContext(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  <span>Cancelar Edição</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForm(getInitialSaidaForm());
+                    setMatchedEntradaInfo(null);
+                    setActiveEtiquetaContext(null);
+                    setErrorMsg('');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  <span>Limpar</span>
+                </button>
+              )}
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-5 py-2 text-sm font-medium text-white hover:bg-emerald-700 transition-colors disabled:opacity-60 whitespace-nowrap"
+              >
+                {editingSaida ? (
+                  <>
+                    <Check className="h-4 w-4" />
+                    <span>Salvar Alterações</span>
+                  </>
+                ) : (
+                  <>
+                    <Plus className="h-4 w-4" />
+                    <span>Salvar Saída e Concluir</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <div ref={etiquetaRef}>
+        <EtiquetaPimacoPanel
+          isUnlocked={isEtiquetaUnlocked}
+          statusText={etiquetaLockLabel}
+          prefillData={etiquetaPrefillData}
+          onNotify={onNotify}
+        />
+      </div>
+
+      <section className="rounded-xl border border-slate-200 bg-white">
+        <div className="flex flex-col gap-3 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="font-display text-base font-semibold text-slate-900">
+              Saídas de Material Registradas ({filteredSaidas.length})
+            </h3>
+            <p className="text-xs text-slate-500">
+              Histórico completo de devoluções concluídas. Clique em &ldquo;Etiqueta&rdquo; para
+              gerar a etiqueta Pimaco 6180 do equipamento.
+            </p>
+          </div>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Pesquisar em saídas..."
+              className="w-56 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-red-700 focus:bg-white focus:outline-none"
+            />
+          </div>
+        </div>
+
+        {filteredSaidas.length === 0 ? (
+          <div className="p-10 text-center text-sm text-slate-500">
+            Nenhuma saída de material registrada ainda.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                  <th className="py-3 pl-5 pr-3 whitespace-nowrap">Protocolo Saída</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Data</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Patrimônio</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Equipamento / Descrição</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Unidade / Setor</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Serviço Executado</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Responsável</th>
+                  <th className="py-3 pl-3 pr-5 text-right whitespace-nowrap">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 text-sm">
+                {filteredSaidas.map((saida) => {
+                  const concluida = isSaidaCompleta(saida);
+                  return (
+                    <tr key={saida.id} className="hover:bg-slate-50/70">
+                      <td className="py-3 pl-5 pr-3 font-mono text-xs font-semibold tabular-nums text-emerald-700 whitespace-nowrap">
+                        {saida.protocoloSaida || '—'}
+                      </td>
+                      <td className="py-3 px-3 font-mono text-xs tabular-nums text-slate-600 whitespace-nowrap">
+                        {formatDateBR(saida.dataSaida)}
+                      </td>
+                      <td className="py-3 px-3 font-mono text-xs font-semibold tabular-nums text-slate-900 whitespace-nowrap">
+                        {saida.patrimonio}
+                      </td>
+                      <td className="py-3 px-3 max-w-xs">
+                        <div className="font-medium text-slate-900">{saida.equipamento}</div>
+                        <div className="text-xs text-slate-500 truncate">{saida.descricao}</div>
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <div className="text-slate-900">{saida.unidade}</div>
+                        <div className="text-xs text-slate-500">{saida.setor}</div>
+                      </td>
+                      <td className="py-3 px-3 max-w-xs">
+                        <p className="text-xs text-slate-700 line-clamp-2">{saida.servicoExecutado}</p>
+                      </td>
+                      <td className="py-3 px-3 text-xs whitespace-nowrap">
+                        <div className="font-medium text-slate-800">{saida.responsavelConserto}</div>
+                        {(saida.updatedBy || saida.createdBy) && (
+                          <div className="text-[11px] text-slate-500 mt-0.5">
+                            Por: {saida.updatedBy || saida.createdBy}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={!concluida}
+                            onClick={() => handleOpenEtiquetaFromRow(saida)}
+                            title={
+                              concluida
+                                ? 'Abrir no Gerador de Etiqueta'
+                                : 'Complete a saída para gerar etiqueta'
+                            }
+                            className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-40"
+                          >
+                            <Tag className="h-3.5 w-3.5" />
+                            <span>Etiqueta</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSelectForEdit(saida);
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            <span>Editar</span>
+                          </button>
+                          {confirmDeleteId === saida.id ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onDeleteSaida(saida.id);
+                                setConfirmDeleteId(null);
+                              }}
+                              className="rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+                            >
+                              Confirmar
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(saida.id)}
+                              aria-label="Excluir saída"
+                              className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <ModuleHistoryPanel
+        title="Saída de Material"
+        entries={db.historico.filter((h) => h.module === 'saida')}
+      />
+    </div>
+  );
+};
