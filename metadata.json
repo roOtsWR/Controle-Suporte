@@ -2,5 +2,7 @@
   "name": "Controle Suporte Técnico - Antares",
   "description": "Sistema de Controle de Suporte Técnico do Colégio Antares para entradas, saídas, assistências técnicas, orçamentos e etiquetas com banco de dados online.",
   "requestFramePermissions": [],
-  "majorCapabilities": []
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
