@@ -9,7 +9,6 @@ import {
   UNIDADES_ENTRADA_LIST,
 } from '../constants/catalogs';
 import {
-  ALL_REGISTERED_COMPUTER_NAMES,
   findCatalogPatrimonioForComputer,
   findEntradaComputerConflict,
   lookupComputerNameByPatrimonio,
@@ -88,15 +87,6 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
     }
     return UNIDADES_ENTRADA_LIST;
   }, [form.unidade]);
-
-  const computerNameOptions = useMemo(() => {
-    const set = new Set<string>(ALL_REGISTERED_COMPUTER_NAMES);
-    for (const item of db.entradas) {
-      const name = (item.nomeComputador || '').trim();
-      if (name) set.add(name);
-    }
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  }, [db.entradas]);
 
   const patLookup = useMemo(
     () => lookupComputerNameByPatrimonio(form.patrimonio, db.entradas),
@@ -625,7 +615,6 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
               <input
                 id="entrada-nome-computador"
                 type="text"
-                list="computadores-opcoes"
                 value={form.nomeComputador}
                 onChange={(e) => handleNomeComputadorChange(e.target.value)}
                 placeholder="Ex: ANCEDT218001001"
@@ -635,11 +624,6 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                     : 'border-slate-300 focus:border-red-700 focus:ring-red-700/15 dark:border-neutral-700'
                 }`}
               />
-              <datalist id="computadores-opcoes">
-                {computerNameOptions.map((name) => (
-                  <option key={name} value={name} />
-                ))}
-              </datalist>
 
               {systemComputerConflict ? (
                 <p className="mt-1 text-[11px] font-medium text-red-700 dark:text-red-400">
@@ -666,49 +650,13 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                 </div>
               ) : patLookup && isNomeComputadorAuto ? (
                 <p className="mt-1 text-[11px] text-emerald-700 dark:text-emerald-400">
-                  Preenchido automaticamente ({patLookup.source === 'sistema' ? 'registro do sistema' : 'tabela de computadores'}).
+                  Preenchido automaticamente.
                 </p>
-              ) : patLookup && patLookup.alternativas.length > 0 && !form.nomeComputador.trim() ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setForm((prev) => ({ ...prev, nomeComputador: patLookup.nomeComputador }));
-                    setIsNomeComputadorAuto(true);
-                    setConfirmCatalogOverride(false);
-                  }}
-                  className="mt-1 text-[11px] font-medium text-red-700 hover:underline dark:text-red-400"
-                >
-                  Usar nome registrado: {patLookup.nomeComputador}
-                </button>
               ) : form.patrimonio.trim() && !patLookup ? (
                 <p className="mt-1 text-[11px] text-slate-500 dark:text-neutral-400">
-                  Sem vínculo automático — adicione manualmente se aplicável.
+                  Sem vínculo automático — preencha manualmente se aplicável.
                 </p>
               ) : null}
-
-              {patLookup && patLookup.alternativas.length > 1 && (
-                <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-slate-600 dark:text-neutral-400">
-                  <span>Opções na base:</span>
-                  {patLookup.alternativas.slice(0, 4).map((alt) => (
-                    <button
-                      key={alt}
-                      type="button"
-                      onClick={() => {
-                        setForm((prev) => ({ ...prev, nomeComputador: alt }));
-                        setIsNomeComputadorAuto(false);
-                        setConfirmCatalogOverride(false);
-                      }}
-                      className={`rounded border px-1.5 py-0.5 font-mono text-[10px] transition-colors ${
-                        form.nomeComputador.trim().toLowerCase() === alt.toLowerCase()
-                          ? 'border-red-700 bg-red-50 text-red-800 dark:bg-red-950/60 dark:text-red-300'
-                          : 'border-slate-300 bg-slate-200/70 text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'
-                      }`}
-                    >
-                      {alt}
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
 
             <div>
