@@ -24,12 +24,10 @@ import {
 } from '../constants/catalogs';
 import { getEntradaStatus } from '../services/storage';
 import { AppDatabase, AppSection, EntradaMaterial, EquipmentStatus } from '../types/inventory';
-import { NewsletterPanel } from './NewsletterPanel';
 import { StatusBadge } from './StatusBadge';
 
 interface DashboardViewProps {
   db: AppDatabase;
-  authToken: string;
   onNavigate: (section: AppSection) => void;
   onEditEntrada: (entrada: EntradaMaterial) => void;
   onSendToAssistencia: (patrimonio: string) => void;
@@ -56,7 +54,6 @@ function formatPendingDuration(ms: number): string {
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   db,
-  authToken,
   onNavigate,
   onEditEntrada,
   onSendToAssistencia,
@@ -330,7 +327,46 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
         </div>
 
-        <NewsletterPanel authToken={authToken} />
+        <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-8 text-center space-y-4">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-400">
+            <Package className="h-6 w-6" />
+          </div>
+          <div className="max-w-lg mx-auto space-y-1.5">
+            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-neutral-100">
+              Banco de dados compartilhado pronto para uso
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-neutral-400">
+              Tudo o que você ou qualquer colaborador adicionar fica salvo na nuvem e aparece
+              instantaneamente para toda a equipe.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => onNavigate('entrada')}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-4 py-2 text-xs font-medium text-white hover:bg-red-800 transition-colors"
+            >
+              <Package className="h-3.5 w-3.5" />
+              <span>Registrar Entrada</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('devolucao')}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-4 py-2 text-xs font-medium text-slate-800 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 transition-colors"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+              <span>Registrar Devolução</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('orcamentos')}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-4 py-2 text-xs font-medium text-slate-800 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 transition-colors"
+            >
+              <Calculator className="h-3.5 w-3.5" />
+              <span>Novo Orçamento</span>
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
@@ -1029,8 +1065,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         )}
       </section>
-
-      <NewsletterPanel authToken={authToken} />
     </div>
   );
 };

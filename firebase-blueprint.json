@@ -11,6 +11,7 @@
         "protocoloEntrada": { "type": "string", "minLength": 1, "maxLength": 100 },
         "equipamento": { "type": "string", "minLength": 1, "maxLength": 120 },
         "patrimonio": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "nomeComputador": { "type": "string", "maxLength": 120 },
         "descricao": { "type": "string", "maxLength": 1000 },
         "unidade": { "type": "string", "minLength": 1, "maxLength": 150 },
         "setor": { "type": "string", "minLength": 1, "maxLength": 150 },
@@ -36,6 +37,49 @@
         "defeitoRelatado",
         "acompanhaAlgo",
         "acompanhaDescricao",
+        "createdAt",
+        "updatedAt",
+        "ownerUid"
+      ]
+    },
+    "DevolucaoMaterial": {
+      "title": "DevolucaoMaterial",
+      "description": "Registro de devolução de material da unidade para o TI.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ano": { "type": "string", "minLength": 1, "maxLength": 10 },
+        "mes": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "protocoloDevolucao": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "equipamento": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "patrimonio": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "descricao": { "type": "string", "maxLength": 1000 },
+        "unidade": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "setor": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "motivoDevolucao": { "type": "string", "maxLength": 2000 },
+        "acompanhaAlgo": { "type": "boolean" },
+        "acompanhaDescricao": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["Devolução da unidade"] },
+        "createdBy": { "type": "string", "maxLength": 120 },
+        "updatedBy": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "minLength": 8, "maxLength": 64 },
+        "updatedAt": { "type": "string", "minLength": 8, "maxLength": 64 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "id",
+        "ano",
+        "mes",
+        "protocoloDevolucao",
+        "equipamento",
+        "patrimonio",
+        "descricao",
+        "unidade",
+        "setor",
+        "motivoDevolucao",
+        "acompanhaAlgo",
+        "acompanhaDescricao",
+        "status",
         "createdAt",
         "updatedAt",
         "ownerUid"
@@ -73,6 +117,41 @@
         "responsavelConserto",
         "protocoloSaida",
         "dataSaida",
+        "createdAt",
+        "updatedAt",
+        "ownerUid"
+      ]
+    },
+    "ProtocoloEnvioRecord": {
+      "title": "ProtocoloEnvioRecord",
+      "description": "Protocolo formal de movimentação/envio de equipamentos de TI entre unidades.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "protocolCode": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "items": { "type": "array" },
+        "observacoes": { "type": "string", "maxLength": 3000 },
+        "sedeRemetente": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "sedeDestino": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "createdAtISO": { "type": "string", "minLength": 8, "maxLength": 64 },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "motoristaName": { "type": "string", "maxLength": 120 },
+        "createdBy": { "type": "string", "maxLength": 120 },
+        "updatedBy": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "minLength": 8, "maxLength": 64 },
+        "updatedAt": { "type": "string", "minLength": 8, "maxLength": 64 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "id",
+        "protocolCode",
+        "items",
+        "observacoes",
+        "sedeRemetente",
+        "sedeDestino",
+        "createdAtISO",
+        "createdByName",
+        "motoristaName",
         "createdAt",
         "updatedAt",
         "ownerUid"
@@ -162,11 +241,14 @@
     },
     "HistoryEntry": {
       "title": "HistoryEntry",
-      "description": "Entrada de auditoria de criação, edição ou exclusão por usuário.",
+      "description": "Entrada de auditoria imutável de criação, edição ou exclusão.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "module": { "type": "string", "enum": ["entrada", "saida", "assistencias", "orcamentos"] },
+        "module": {
+          "type": "string",
+          "enum": ["entrada", "devolucao", "saida", "protocoloEnvio", "assistencias", "orcamentos"]
+        },
         "recordId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "action": { "type": "string", "enum": ["criado", "editado", "excluido"] },
         "recordTitle": { "type": "string", "minLength": 1, "maxLength": 300 },
@@ -177,57 +259,69 @@
       },
       "required": ["id", "module", "recordId", "action", "recordTitle", "timestamp", "changes", "ownerUid"]
     },
-    "AppUser": {
-      "title": "AppUser",
-      "description": "Perfil operacional interno (Nome e Senha / Master admin) sincronizado entre sessões.",
+    "CollaboratorProfile": {
+      "title": "CollaboratorProfile",
+      "description": "Perfil operacional público interno (apenas nome de exibição e perfil, sem email ou senha).",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "username": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "passwordHash": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
         "role": { "type": "string", "enum": ["master", "user"] },
-        "blocked": { "type": "boolean" },
-        "passwordResetRequired": { "type": "boolean" },
         "createdAt": { "type": "string", "minLength": 8, "maxLength": 64 },
         "lastLoginAt": { "type": "string", "maxLength": 64 },
         "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 }
       },
-      "required": [
-        "id",
-        "username",
-        "passwordHash",
-        "role",
-        "blocked",
-        "passwordResetRequired",
-        "createdAt",
-        "ownerUid"
-      ]
+      "required": ["id", "displayName", "role", "createdAt", "ownerUid"]
+    },
+    "BlockedUser": {
+      "title": "BlockedUser",
+      "description": "Registro controlado apenas pelo Master para bloquear acesso de um colaborador específico.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "blockedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "blockedAt": { "type": "string", "minLength": 8, "maxLength": 64 }
+      },
+      "required": ["id", "blockedByUid", "blockedAt"]
     }
   },
   "firestore": {
     "/entradas/{entradaId}": {
       "schema": { "$ref": "#/entities/EntradaMaterial" },
-      "description": "Coleção de entradas de materiais e equipamentos."
+      "description": "Coleção compartilhada de entradas de materiais e equipamentos."
+    },
+    "/devolucoes/{devolucaoId}": {
+      "schema": { "$ref": "#/entities/DevolucaoMaterial" },
+      "description": "Coleção compartilhada de devoluções de materiais das unidades."
     },
     "/saidas/{saidaId}": {
       "schema": { "$ref": "#/entities/SaidaMaterial" },
-      "description": "Coleção de saídas e devoluções concluídas."
+      "description": "Coleção compartilhada de saídas e conclusões."
+    },
+    "/protocolosEnvio/{protocoloId}": {
+      "schema": { "$ref": "#/entities/ProtocoloEnvioRecord" },
+      "description": "Coleção compartilhada de protocolos de envio."
     },
     "/assistencias/{assistenciaId}": {
       "schema": { "$ref": "#/entities/AssistenciaRecord" },
-      "description": "Coleção de equipamentos enviados às assistências técnicas."
+      "description": "Coleção compartilhada de equipamentos enviados às assistências técnicas."
     },
     "/orcamentos/{orcamentoId}": {
       "schema": { "$ref": "#/entities/OrcamentoRecord" },
-      "description": "Coleção de orçamentos, cotações e aprovações."
+      "description": "Coleção compartilhada de orçamentos, cotações e aprovações."
     },
     "/historico/{historyId}": {
       "schema": { "$ref": "#/entities/HistoryEntry" },
-      "description": "Histórico imutável de alterações por módulo e usuário."
+      "description": "Histórico imutável de alterações por módulo e colaborador."
     },
-    "/appUsers/{userId}": {
-      "schema": { "$ref": "#/entities/AppUser" },
-      "description": "Operadores cadastrados no aplicativo e conta Master."
+    "/collaborators/{userId}": {
+      "schema": { "$ref": "#/entities/CollaboratorProfile" },
+      "description": "Diretório de colaboradores (nome de exibição e perfil, sem credenciais ou email)."
+    },
+    "/blockedUsers/{userId}": {
+      "schema": { "$ref": "#/entities/BlockedUser" },
+      "description": "Lista de colaboradores bloqueados pelo administrador Master."
     }
   }
 }

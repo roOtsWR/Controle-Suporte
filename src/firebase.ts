@@ -3,7 +3,7 @@ import { getAuth, GoogleAuthProvider, User } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
-export const AUTHORIZED_GOOGLE_EMAILS = [
+export const MASTER_GOOGLE_EMAILS = [
   'wilton.rocha@gruposaltaedu.com',
   'wiltond187@gmail.com',
 ] as const;
@@ -14,11 +14,15 @@ export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-export function isAuthorizedGoogleUser(user: User | null): boolean {
+export function isMasterGoogleUser(user: User | null): boolean {
   if (!user || !user.email || !user.emailVerified) return false;
-  return (AUTHORIZED_GOOGLE_EMAILS as readonly string[]).includes(
+  return (MASTER_GOOGLE_EMAILS as readonly string[]).includes(
     user.email.trim().toLowerCase()
   );
+}
+
+export function isVerifiedGoogleUser(user: User | null): boolean {
+  return Boolean(user && user.email && user.emailVerified);
 }
 
 export enum OperationType {

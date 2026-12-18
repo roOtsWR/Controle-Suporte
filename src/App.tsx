@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import { CheckCircle2, X } from 'lucide-react';
 import { AssistenciasView } from './components/AssistenciasView';
 import { AuthGate } from './components/AuthGate';
@@ -14,12 +15,35 @@ import { TopBar } from './components/TopBar';
 import { UsersAdminView } from './components/UsersAdminView';
 import { STATUS_LABELS } from './constants/catalogs';
 import {
-  apiRequest,
-  AuthPayload,
-  connectRealtimeSync,
-  loadAuthToken,
-  saveAuthToken,
-} from './services/realtimeClient';
+  auth,
+  googleProvider,
+  isMasterGoogleUser,
+  isVerifiedGoogleUser,
+} from './firebase';
+import {
+  checkIsUserBlocked,
+  CollaboratorProfileDoc,
+  deleteAssistenciaCloud,
+  deleteCollaboratorProfile,
+  deleteDevolucaoCloud,
+  deleteEntradaCloud,
+  deleteOrcamentoCloud,
+  deleteProtocoloEnvioCloud,
+  deleteSaidaCloud,
+  saveAssistenciaCloud,
+  saveDevolucaoCloud,
+  saveDevolucoesBatchCloud,
+  saveEntradaCloud,
+  saveEntradasBatchCloud,
+  saveOrcamentoCloud,
+  saveProtocoloEnvioCloud,
+  saveSaidaCloud,
+  setCollaboratorBlocked,
+  subscribeToCloudCollections,
+  toggleOrcamentoChecklistCloud,
+  uploadFullDatabaseToCloud,
+  upsertCollaboratorProfile,
+} from './services/firestoreSync';
 import { EMPTY_DATABASE, getEntradaStatus } from './services/storage';
 import { useThemeMode } from './services/theme';
 import {
@@ -35,12 +59,31 @@ import {
   SaidaMaterial,
 } from './types/inventory';
 
+function mapCollaboratorsToUsers(
+  collaborators: CollaboratorProfileDoc[],
+  blockedIds: Set<string>
+): AppUser[] {
+  return collaborators.map((c) => ({
+    id: c.id,
+    username: c.displayName || 'Colaborador',
+    passwordHash: '',
+    role: c.role === 'master' ? 'master' : 'user',
+    blocked: c.role === 'master' ? false : blockedIds.has(c.id),
+    passwordResetRequired: false,
+    createdAt: c.createdAt,
+    lastLoginAt: c.lastLoginAt,
+  }));
+}
+
 export default function App() {
-  const [db, setDb] = useState<AppDatabase>(EMPTY_DATABASE);
-  const [authToken, setAuthToken] = useState<string | null>(() => loadAuthToken());
-  const [sessionUserId, setSessionUserId] = useState<string | null>(null);
-  const [hasStandardUsers, setHasStandardUsers] = useState(false);
-  const [initializing, setInitializing] = useState(true);
+  const [db, setDb] = useState<AppDatabase>({ ...EMPTY_DATABASE, users: [] });
+  const [collaborators, setCollaborators] = useState<CollaboratorProfileDoc[]>([]);
+  const [blockedIds, setBlockedIds] = useState<Set<string>>(() => new Set());
+
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [syncReady, setSyncReady] = useState(false);
+  const [authError, setAuthError] = useState('');
 
   const [activeSection, setActiveSection] = useState<AppSection>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -59,174 +102,200 @@ export default function App() {
   const [prefillAssistenciaPatrimonio, setPrefillAssistenciaPatrimonio] = useState<string>('');
 
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   const showToast = (message: string) => {
     setToast(message);
-    window.setTimeout(() => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
       setToast((prev) => (prev === message ? null : prev));
-    }, 3600);
+    }, 3800);
   };
 
   useEffect(() => {
-    let active = true;
-    const bootstrap = async () => {
-      const statusRes = await apiRequest<{ hasStandardUsers?: boolean }>('/api/auth/status');
-      if (active && statusRes.ok && statusRes.data) {
-        setHasStandardUsers(Boolean(statusRes.data.hasStandardUsers));
-      }
-
-      const savedToken = loadAuthToken();
-      if (savedToken) {
-        const dbRes = await apiRequest<{ user?: AppUser; db?: AppDatabase }>(
-          '/api/db',
-          { method: 'GET' },
-          savedToken
-        );
-        if (active) {
-          if (dbRes.ok && dbRes.data?.db && dbRes.data.user) {
-            setDb(dbRes.data.db);
-            setSessionUserId(dbRes.data.user.id);
-            setAuthToken(savedToken);
-          } else {
-            saveAuthToken(null);
-            setAuthToken(null);
-            setSessionUserId(null);
-          }
-        }
-      }
-
-      if (active) {
-        setInitializing(false);
-      }
-    };
-
-    void bootstrap();
     return () => {
-      active = false;
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
     };
   }, []);
 
-  const currentUser = useMemo(() => {
-    if (!sessionUserId || !authToken) return null;
-    const found = db.users.find((u) => u.id === sessionUserId) ?? null;
-    if (!found || found.blocked || found.passwordResetRequired) return null;
-    return found;
-  }, [db.users, sessionUserId, authToken]);
-
+  // Auth readiness & profile sync
   useEffect(() => {
-    if (!authToken || !currentUser) return;
+    let active = true;
+    const unsub = onAuthStateChanged(auth, (user) => {
+      void (async () => {
+        if (!active) return;
 
-    const disconnect = connectRealtimeSync(authToken, {
-      onSync: (nextDb, event) => {
-        setDb(nextDb);
-        const me = nextDb.users.find((u) => u.id === currentUser.id);
-        if (!me || me.blocked || me.passwordResetRequired) {
-          saveAuthToken(null);
-          setAuthToken(null);
-          setSessionUserId(null);
+        if (!user) {
+          setFirebaseUser(null);
+          setCollaborators([]);
+          setBlockedIds(new Set());
+          setDb({ ...EMPTY_DATABASE, users: [] });
+          setSyncReady(false);
+          setAuthReady(true);
           return;
         }
-        if (event?.message && event.actor && event.actor !== currentUser.username) {
-          showToast(`${event.actor}: ${event.message}`);
+
+        if (!isVerifiedGoogleUser(user)) {
+          setAuthError('Sua conta Google precisa ter um e-mail verificado para acessar o aplicativo.');
+          await signOut(auth);
+          setFirebaseUser(null);
+          setAuthReady(true);
+          return;
         }
+
+        try {
+          const blocked = await checkIsUserBlocked(user);
+          if (!active) return;
+          if (blocked) {
+            setAuthError('Seu acesso foi bloqueado pelo administrador Master.');
+            await signOut(auth);
+            setFirebaseUser(null);
+            setAuthReady(true);
+            return;
+          }
+
+          await upsertCollaboratorProfile(user);
+          if (!active) return;
+
+          setAuthError('');
+          setFirebaseUser(user);
+          setAuthReady(true);
+        } catch (err) {
+          if (!active) return;
+          console.error('Erro ao validar sessão Google:', err);
+          setAuthError(
+            'Não foi possível validar sua conta no banco de dados. Tente novamente em instantes.'
+          );
+          await signOut(auth);
+          setFirebaseUser(null);
+          setAuthReady(true);
+        }
+      })();
+    });
+
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, []);
+
+  const isMaster = useMemo(() => isMasterGoogleUser(firebaseUser), [firebaseUser]);
+
+  const currentUser: AppUser | null = useMemo(() => {
+    if (!firebaseUser) return null;
+    const displayName =
+      firebaseUser.displayName?.trim() || firebaseUser.email?.split('@')[0] || 'Colaborador';
+    return {
+      id: firebaseUser.uid,
+      username: displayName,
+      passwordHash: '',
+      role: isMaster ? 'master' : 'user',
+      blocked: false,
+      passwordResetRequired: false,
+      createdAt: firebaseUser.metadata.creationTime || new Date().toISOString(),
+      lastLoginAt: firebaseUser.metadata.lastSignInTime || new Date().toISOString(),
+    };
+  }, [firebaseUser, isMaster]);
+
+  // Keep db.users synchronized with collaborators + blockedIds
+  useEffect(() => {
+    setDb((prev) => ({
+      ...prev,
+      users: mapCollaboratorsToUsers(collaborators, blockedIds),
+    }));
+  }, [collaborators, blockedIds]);
+
+  // Real-time Firestore subscriptions across all collaborators
+  useEffect(() => {
+    if (!authReady || !firebaseUser) return;
+
+    const unsubscribe = subscribeToCloudCollections({
+      currentUid: firebaseUser.uid,
+      isMaster,
+      onData: (partial) => {
+        if (partial.collaborators) {
+          setCollaborators(partial.collaborators);
+        }
+        if (partial.blockedIds) {
+          setBlockedIds(partial.blockedIds);
+        }
+        setDb((prev) => ({
+          ...prev,
+          ...(partial.entradas !== undefined ? { entradas: partial.entradas } : {}),
+          ...(partial.devolucoes !== undefined ? { devolucoes: partial.devolucoes } : {}),
+          ...(partial.saidas !== undefined ? { saidas: partial.saidas } : {}),
+          ...(partial.protocolosEnvio !== undefined
+            ? { protocolosEnvio: partial.protocolosEnvio }
+            : {}),
+          ...(partial.assistencias !== undefined ? { assistencias: partial.assistencias } : {}),
+          ...(partial.orcamentos !== undefined ? { orcamentos: partial.orcamentos } : {}),
+          ...(partial.historico !== undefined ? { historico: partial.historico } : {}),
+        }));
       },
-      onAuthRejected: () => {
-        saveAuthToken(null);
-        setAuthToken(null);
-        setSessionUserId(null);
+      onBlockedSelf: () => {
+        setAuthError('Seu acesso foi bloqueado pelo administrador Master.');
+        void signOut(auth);
+      },
+      onRemoteUpdate: (msg) => {
+        showToast(msg);
+      },
+      onReady: () => {
+        setSyncReady(true);
       },
     });
 
-    return disconnect;
-  }, [authToken, currentUser?.id, currentUser?.username]);
+    return unsubscribe;
+  }, [authReady, firebaseUser?.uid, isMaster]);
 
   useEffect(() => {
-    if (activeSection === 'usuarios' && currentUser?.role !== 'master') {
+    if (activeSection === 'usuarios' && !isMaster) {
       setActiveSection('dashboard');
     }
-  }, [activeSection, currentUser]);
+  }, [activeSection, isMaster]);
 
-  const handleCheckUserReset = async (username: string): Promise<AppUser | null> => {
-    const res = await apiRequest<{ passwordResetRequired?: boolean; user?: AppUser }>(
-      '/api/auth/check-user',
-      {
-        method: 'POST',
-        body: JSON.stringify({ username }),
+  const handleGoogleSignIn = async (): Promise<{ ok: boolean; error?: string }> => {
+    setAuthError('');
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      if (!isVerifiedGoogleUser(cred.user)) {
+        await signOut(auth);
+        return {
+          ok: false,
+          error: 'A conta Google selecionada não possui e-mail verificado.',
+        };
       }
-    );
-    if (res.ok && res.data?.passwordResetRequired && res.data.user) {
-      return res.data.user;
+      const blocked = await checkIsUserBlocked(cred.user);
+      if (blocked) {
+        await signOut(auth);
+        return {
+          ok: false,
+          error: 'Seu acesso foi bloqueado pelo administrador Master.',
+        };
+      }
+      const name = cred.user.displayName?.trim() || cred.user.email?.split('@')[0] || 'Colaborador';
+      showToast(`Bem-vindo, ${name}! Seus dados estão sincronizados na nuvem.`);
+      return { ok: true };
+    } catch (err) {
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return { ok: false, error: 'Login cancelado. Clique em "Entrar com Google" para tentar novamente.' };
+      }
+      if (code === 'auth/popup-blocked') {
+        return {
+          ok: false,
+          error: 'O navegador bloqueou a janela de login do Google. Permita pop-ups para este site e tente novamente.',
+        };
+      }
+      console.error('Erro no login Google:', err);
+      return { ok: false, error: 'Não foi possível entrar com o Google. Tente novamente.' };
     }
-    return null;
   };
 
-  const handleLogin = async (username: string, password: string) => {
-    const res = await apiRequest<AuthPayload>('/api/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ username, password }),
-    });
-
-    if (res.data?.needsNewPasswordFor) {
-      return { ok: false, needsNewPasswordFor: res.data.needsNewPasswordFor };
-    }
-
-    if (!res.ok || !res.data?.token || !res.data.user || !res.data.db) {
-      return { ok: false, error: res.error || 'Não foi possível entrar.' };
-    }
-
-    saveAuthToken(res.data.token);
-    setAuthToken(res.data.token);
-    setDb(res.data.db);
-    setSessionUserId(res.data.user.id);
-    setActiveSection('dashboard');
-    showToast(`Bem-vindo, ${res.data.user.username}!`);
-    return { ok: true };
-  };
-
-  const handleRegister = async (username: string, password: string) => {
-    const res = await apiRequest<AuthPayload>('/api/auth/register', {
-      method: 'POST',
-      body: JSON.stringify({ username, password }),
-    });
-
-    if (!res.ok || !res.data?.token || !res.data.user || !res.data.db) {
-      return { ok: false, error: res.error || 'Não foi possível criar o usuário.' };
-    }
-
-    saveAuthToken(res.data.token);
-    setAuthToken(res.data.token);
-    setDb(res.data.db);
-    setSessionUserId(res.data.user.id);
-    setHasStandardUsers(true);
-    setActiveSection('dashboard');
-    showToast(`Usuário ${res.data.user.username} criado e conectado!`);
-    return { ok: true };
-  };
-
-  const handleSetNewPassword = async (userId: string, newPassword: string) => {
-    const res = await apiRequest<AuthPayload>('/api/auth/set-new-password', {
-      method: 'POST',
-      body: JSON.stringify({ userId, newPassword }),
-    });
-
-    if (!res.ok || !res.data?.token || !res.data.user || !res.data.db) {
-      return { ok: false, error: res.error || 'Não foi possível redefinir a senha.' };
-    }
-
-    saveAuthToken(res.data.token);
-    setAuthToken(res.data.token);
-    setDb(res.data.db);
-    setSessionUserId(res.data.user.id);
-    setActiveSection('dashboard');
-    showToast(`Nova senha definida para ${res.data.user.username}!`);
-    return { ok: true };
-  };
-
-  const handleLogout = () => {
-    saveAuthToken(null);
-    setAuthToken(null);
-    setSessionUserId(null);
-    setDb(EMPTY_DATABASE);
+  const handleLogout = async () => {
     setEditingEntrada(null);
     setEditingDevolucao(null);
     setEditingSaida(null);
@@ -234,96 +303,29 @@ export default function App() {
     setEditingAssistencia(null);
     setEditingOrcamento(null);
     setActiveSection('dashboard');
-  };
-
-  const handleAdminCreateUser = async (username: string, password: string) => {
-    const res = await apiRequest<{ ok?: boolean; user?: AppUser; db?: AppDatabase }>(
-      '/api/users',
-      {
-        method: 'POST',
-        body: JSON.stringify({ username, password }),
-      },
-      authToken
-    );
-    if (res.db) setDb(res.db);
-    if (!res.ok) {
-      return { ok: false, error: res.error || 'Erro ao criar usuário.' };
-    }
-    showToast(`Usuário ${res.data?.user?.username || username} criado pelo Master.`);
-    return { ok: true };
+    await signOut(auth);
   };
 
   const handleToggleBlockUser = async (userId: string) => {
+    if (!currentUser || !isMaster) return;
     const target = db.users.find((u) => u.id === userId);
-    const res = await apiRequest<{ blocked?: boolean; db?: AppDatabase }>(
-      `/api/users/${encodeURIComponent(userId)}/block`,
-      { method: 'PATCH' },
-      authToken
-    );
-    if (res.db) setDb(res.db);
-    if (!res.ok) {
-      showToast(res.error || 'Não foi possível alterar bloqueio.');
-      return;
-    }
-    if (target) {
-      showToast(
-        res.data?.blocked
-          ? `Usuário ${target.username} bloqueado.`
-          : `Usuário ${target.username} desbloqueado.`
-      );
-    }
-  };
+    if (!target || target.role === 'master') return;
 
-  const handleAdminChangePassword = async (userId: string, newPassword: string) => {
-    const target = db.users.find((u) => u.id === userId);
-    const res = await apiRequest<{ db?: AppDatabase }>(
-      `/api/users/${encodeURIComponent(userId)}/password`,
-      {
-        method: 'PATCH',
-        body: JSON.stringify({ newPassword }),
-      },
-      authToken
+    const nextBlocked = !target.blocked;
+    await setCollaboratorBlocked(userId, nextBlocked, currentUser.id);
+    showToast(
+      nextBlocked
+        ? `Colaborador ${target.username} bloqueado.`
+        : `Colaborador ${target.username} desbloqueado.`
     );
-    if (res.db) setDb(res.db);
-    if (!res.ok) {
-      return { ok: false, error: res.error || 'Erro ao alterar senha.' };
-    }
-    if (target) showToast(`Senha de ${target.username} alterada com sucesso.`);
-    return { ok: true };
-  };
-
-  const handleAdminRemovePassword = async (userId: string) => {
-    const target = db.users.find((u) => u.id === userId);
-    const res = await apiRequest<{ db?: AppDatabase }>(
-      `/api/users/${encodeURIComponent(userId)}/remove-password`,
-      { method: 'PATCH' },
-      authToken
-    );
-    if (res.db) setDb(res.db);
-    if (!res.ok) {
-      showToast(res.error || 'Não foi possível remover a senha.');
-      return;
-    }
-    if (target) {
-      showToast(
-        `Senha de ${target.username} removida. No próximo acesso o usuário criará uma nova senha.`
-      );
-    }
   };
 
   const handleDeleteUser = async (userId: string) => {
+    if (!isMaster) return;
     const target = db.users.find((u) => u.id === userId);
-    const res = await apiRequest<{ db?: AppDatabase }>(
-      `/api/users/${encodeURIComponent(userId)}`,
-      { method: 'DELETE' },
-      authToken
-    );
-    if (res.db) setDb(res.db);
-    if (!res.ok) {
-      showToast(res.error || 'Não foi possível remover usuário.');
-      return;
-    }
-    if (target) showToast(`Usuário ${target.username} removido.`);
+    if (!target || target.role === 'master') return;
+    await deleteCollaboratorProfile(userId);
+    showToast(`Perfil de ${target.username} removido da lista.`);
   };
 
   const handleSaveEntrada = async (
@@ -332,28 +334,25 @@ export default function App() {
     },
     editingId?: string
   ): Promise<{ ok: boolean; error?: string }> => {
-    const url = editingId ? `/api/entradas/${encodeURIComponent(editingId)}` : '/api/entradas';
-    const method = editingId ? 'PUT' : 'POST';
-    const payload = editingId
-      ? { ...data, expectedUpdatedAt: editingEntrada?.updatedAt }
-      : data;
+    if (!currentUser) return { ok: false, error: 'Sessão expirada.' };
+    const editingTarget = editingId
+      ? db.entradas.find((e) => e.id === editingId) ?? editingEntrada
+      : null;
 
-    const res = await apiRequest<{ db?: AppDatabase }>(
-      url,
-      { method, body: JSON.stringify(payload) },
-      authToken
+    const res = await saveEntradaCloud(
+      db,
+      data,
+      currentUser.username,
+      currentUser.id,
+      editingTarget
     );
-    if (res.db) setDb(res.db);
-
-    if (!res.ok) {
-      return { ok: false, error: res.error || 'Não foi possível salvar a entrada.' };
-    }
+    if (!res.ok) return res;
 
     if (editingId) {
       setEditingEntrada(null);
-      showToast('Entrada de material atualizada com sucesso.');
+      showToast('Entrada de material atualizada na nuvem.');
     } else {
-      showToast('Entrada de material salva e sincronizada em tempo real.');
+      showToast('Entrada de material salva e compartilhada em tempo real.');
     }
     return { ok: true };
   };
@@ -363,36 +362,23 @@ export default function App() {
       confirmComputerReassignment?: boolean;
     })[]
   ): Promise<{ ok: boolean; error?: string }> => {
-    const res = await apiRequest<{ db?: AppDatabase }>(
-      '/api/entradas/batch',
-      { method: 'POST', body: JSON.stringify({ items }) },
-      authToken
-    );
-    if (res.db) setDb(res.db);
-
-    if (!res.ok) {
-      return { ok: false, error: res.error || 'Não foi possível salvar os itens do protocolo.' };
-    }
+    if (!currentUser) return { ok: false, error: 'Sessão expirada.' };
+    const res = await saveEntradasBatchCloud(db, items, currentUser.username, currentUser.id);
+    if (!res.ok) return res;
 
     const proto = items[0]?.protocoloEntrada || '';
     showToast(
-      `${items.length} ${items.length === 1 ? 'item salvo' : 'itens salvos'} no protocolo ${proto} e sincronizados em tempo real.`
+      `${items.length} ${items.length === 1 ? 'item salvo' : 'itens salvos'} no protocolo ${proto} e compartilhados em tempo real.`
     );
     return { ok: true };
   };
 
   const handleDeleteEntrada = async (id: string) => {
-    const res = await apiRequest<{ db?: AppDatabase }>(
-      `/api/entradas/${encodeURIComponent(id)}`,
-      { method: 'DELETE' },
-      authToken
-    );
-    if (res.db) setDb(res.db);
+    if (!currentUser) return;
+    const target = db.entradas.find((e) => e.id === id);
+    if (!target) return;
+    await deleteEntradaCloud(target, currentUser.username, currentUser.id);
     if (editingEntrada?.id === id) setEditingEntrada(null);
-    if (!res.ok) {
-      showToast(res.error || 'Erro ao excluir entrada.');
-      return;
-    }
     showToast('Registro de entrada excluído.');
   };
 
@@ -400,28 +386,25 @@ export default function App() {
     data: Omit<DevolucaoMaterial, 'id' | 'createdAt' | 'updatedAt'>,
     editingId?: string
   ): Promise<{ ok: boolean; error?: string }> => {
-    const url = editingId ? `/api/devolucoes/${encodeURIComponent(editingId)}` : '/api/devolucoes';
-    const method = editingId ? 'PUT' : 'POST';
-    const payload = editingId
-      ? { ...data, expectedUpdatedAt: editingDevolucao?.updatedAt }
-      : data;
+    if (!currentUser) return { ok: false, error: 'Sessão expirada.' };
+    const editingTarget = editingId
+      ? db.devolucoes.find((d) => d.id === editingId) ?? editingDevolucao
+      : null;
 
-    const res = await apiRequest<{ db?: AppDatabase }>(
-      url,
-      { method, body: JSON.stringify(payload) },
-      authToken
+    const res = await saveDevolucaoCloud(
+      db,
+      data,
+      currentUser.username,
+      currentUser.id,
+      editingTarget
     );
-    if (res.db) setDb(res.db);
-
-    if (!res.ok) {
-      return { ok: false, error: res.error || 'Não foi possível salvar a devolução.' };
-    }
+    if (!res.ok) return res;
 
     if (editingId) {
       setEditingDevolucao(null);
-      showToast('Devolução atualizada com sucesso.');
+      showToast('Devolução atualizada na nuvem.');
     } else {
-      showToast('Devolução salva e sincronizada em tempo real.');
+      showToast('Devolução salva e compartilhada em tempo real.');
     }
     return { ok: true };
   };
@@ -429,39 +412,23 @@ export default function App() {
   const handleSaveDevolucoesBatch = async (
     items: Omit<DevolucaoMaterial, 'id' | 'createdAt' | 'updatedAt'>[]
   ): Promise<{ ok: boolean; error?: string }> => {
-    const res = await apiRequest<{ db?: AppDatabase }>(
-      '/api/devolucoes/batch',
-      { method: 'POST', body: JSON.stringify({ items }) },
-      authToken
-    );
-    if (res.db) setDb(res.db);
-
-    if (!res.ok) {
-      return {
-        ok: false,
-        error: res.error || 'Não foi possível salvar os itens do protocolo de devolução.',
-      };
-    }
+    if (!currentUser) return { ok: false, error: 'Sessão expirada.' };
+    const res = await saveDevolucoesBatchCloud(db, items, currentUser.username, currentUser.id);
+    if (!res.ok) return res;
 
     const proto = items[0]?.protocoloDevolucao || '';
     showToast(
-      `${items.length} ${items.length === 1 ? 'item salvo' : 'itens salvos'} na devolução ${proto} e sincronizados em tempo real.`
+      `${items.length} ${items.length === 1 ? 'item salvo' : 'itens salvos'} na devolução ${proto} e compartilhados em tempo real.`
     );
     return { ok: true };
   };
 
   const handleDeleteDevolucao = async (id: string) => {
-    const res = await apiRequest<{ db?: AppDatabase }>(
-      `/api/devolucoes/${encodeURIComponent(id)}`,
-      { method: 'DELETE' },
-      authToken
-    );
-    if (res.db) setDb(res.db);
+    if (!currentUser) return;
+    const target = db.devolucoes.find((d) => d.id === id);
+    if (!target) return;
+    await deleteDevolucaoCloud(target, currentUser.username, currentUser.id);
     if (editingDevolucao?.id === id) setEditingDevolucao(null);
-    if (!res.ok) {
-      showToast(res.error || 'Erro ao excluir devolução.');
-      return;
-    }
     showToast('Registro de devolução excluído.');
   };
 
@@ -469,45 +436,30 @@ export default function App() {
     data: Omit<SaidaMaterial, 'id' | 'createdAt' | 'updatedAt'>,
     editingId?: string
   ): Promise<{ ok: boolean; error?: string }> => {
-    const url = editingId ? `/api/saidas/${encodeURIComponent(editingId)}` : '/api/saidas';
-    const method = editingId ? 'PUT' : 'POST';
-    const payload = editingId
-      ? { ...data, expectedUpdatedAt: editingSaida?.updatedAt }
-      : data;
+    if (!currentUser) return { ok: false, error: 'Sessão expirada.' };
+    const editingTarget = editingId
+      ? db.saidas.find((s) => s.id === editingId) ?? editingSaida
+      : null;
 
-    const res = await apiRequest<{ db?: AppDatabase }>(
-      url,
-      { method, body: JSON.stringify(payload) },
-      authToken
-    );
-    if (res.db) setDb(res.db);
-
-    if (!res.ok) {
-      return { ok: false, error: res.error || 'Não foi possível salvar a saída.' };
-    }
+    const res = await saveSaidaCloud(data, currentUser.username, currentUser.id, editingTarget);
+    if (!res.ok) return res;
 
     if (editingId) {
       setEditingSaida(null);
       showToast('Saída de material atualizada.');
     } else {
       setPrefillSaidaPatrimonio('');
-      showToast('Saída salva! Status atualizado para Concluído para todos os usuários.');
+      showToast('Saída salva! Status atualizado para Concluído para toda a equipe.');
     }
     return { ok: true };
   };
 
   const handleDeleteSaida = async (id: string) => {
-    const res = await apiRequest<{ db?: AppDatabase }>(
-      `/api/saidas/${encodeURIComponent(id)}`,
-      { method: 'DELETE' },
-      authToken
-    );
-    if (res.db) setDb(res.db);
+    if (!currentUser) return;
+    const target = db.saidas.find((s) => s.id === id);
+    if (!target) return;
+    await deleteSaidaCloud(target, currentUser.username, currentUser.id);
     if (editingSaida?.id === id) setEditingSaida(null);
-    if (!res.ok) {
-      showToast(res.error || 'Erro ao excluir saída.');
-      return;
-    }
     showToast('Registro de saída excluído.');
   };
 
@@ -515,46 +467,35 @@ export default function App() {
     data: Omit<ProtocoloEnvioRecord, 'id' | 'createdAt' | 'updatedAt'>,
     editingId?: string
   ): Promise<{ ok: boolean; error?: string }> => {
-    const url = editingId
-      ? `/api/protocolos-envio/${encodeURIComponent(editingId)}`
-      : '/api/protocolos-envio';
-    const method = editingId ? 'PUT' : 'POST';
-    const payload = editingId
-      ? { ...data, expectedUpdatedAt: editingProtocoloEnvio?.updatedAt }
-      : data;
+    if (!currentUser) return { ok: false, error: 'Sessão expirada.' };
+    const editingTarget = editingId
+      ? db.protocolosEnvio.find((p) => p.id === editingId) ?? editingProtocoloEnvio
+      : null;
 
-    const res = await apiRequest<{ db?: AppDatabase }>(
-      url,
-      { method, body: JSON.stringify(payload) },
-      authToken
+    const res = await saveProtocoloEnvioCloud(
+      db,
+      data,
+      currentUser.username,
+      currentUser.id,
+      editingTarget
     );
-    if (res.db) setDb(res.db);
-
-    if (!res.ok) {
-      return { ok: false, error: res.error || 'Não foi possível salvar o protocolo de envio.' };
-    }
+    if (!res.ok) return res;
 
     if (editingId) {
       setEditingProtocoloEnvio(null);
-      showToast('Protocolo de envio atualizado.');
+      showToast('Protocolo de envio atualizado na nuvem.');
     } else {
-      showToast('Protocolo de envio salvo e sincronizado em tempo real.');
+      showToast('Protocolo de envio salvo e compartilhado em tempo real.');
     }
     return { ok: true };
   };
 
   const handleDeleteProtocoloEnvio = async (id: string) => {
-    const res = await apiRequest<{ db?: AppDatabase }>(
-      `/api/protocolos-envio/${encodeURIComponent(id)}`,
-      { method: 'DELETE' },
-      authToken
-    );
-    if (res.db) setDb(res.db);
+    if (!currentUser) return;
+    const target = db.protocolosEnvio.find((p) => p.id === id);
+    if (!target) return;
+    await deleteProtocoloEnvioCloud(target, currentUser.username, currentUser.id);
     if (editingProtocoloEnvio?.id === id) setEditingProtocoloEnvio(null);
-    if (!res.ok) {
-      showToast(res.error || 'Erro ao excluir protocolo de envio.');
-      return;
-    }
     showToast('Protocolo de envio excluído.');
   };
 
@@ -562,47 +503,35 @@ export default function App() {
     data: Omit<AssistenciaRecord, 'id' | 'createdAt' | 'updatedAt'>,
     editingId?: string
   ): Promise<{ ok: boolean; error?: string }> => {
-    const url = editingId
-      ? `/api/assistencias/${encodeURIComponent(editingId)}`
-      : '/api/assistencias';
-    const method = editingId ? 'PUT' : 'POST';
-    const payload = editingId
-      ? { ...data, expectedUpdatedAt: editingAssistencia?.updatedAt }
-      : data;
+    if (!currentUser) return { ok: false, error: 'Sessão expirada.' };
+    const editingTarget = editingId
+      ? db.assistencias.find((a) => a.id === editingId) ?? editingAssistencia
+      : null;
 
-    const res = await apiRequest<{ db?: AppDatabase }>(
-      url,
-      { method, body: JSON.stringify(payload) },
-      authToken
+    const res = await saveAssistenciaCloud(
+      data,
+      currentUser.username,
+      currentUser.id,
+      editingTarget
     );
-    if (res.db) setDb(res.db);
-
-    if (!res.ok) {
-      return { ok: false, error: res.error || 'Não foi possível salvar a assistência.' };
-    }
+    if (!res.ok) return res;
 
     if (editingId) {
       setEditingAssistencia(null);
-      showToast('Assistência atualizada com sucesso.');
+      showToast('Assistência atualizada na nuvem.');
     } else {
       setPrefillAssistenciaPatrimonio('');
-      showToast('Assistência salva! Status atualizado para todos os usuários.');
+      showToast('Assistência salva! Status atualizado para toda a equipe.');
     }
     return { ok: true };
   };
 
   const handleDeleteAssistencia = async (id: string) => {
-    const res = await apiRequest<{ db?: AppDatabase }>(
-      `/api/assistencias/${encodeURIComponent(id)}`,
-      { method: 'DELETE' },
-      authToken
-    );
-    if (res.db) setDb(res.db);
+    if (!currentUser) return;
+    const target = db.assistencias.find((a) => a.id === id);
+    if (!target) return;
+    await deleteAssistenciaCloud(target, currentUser.username, currentUser.id);
     if (editingAssistencia?.id === id) setEditingAssistencia(null);
-    if (!res.ok) {
-      showToast(res.error || 'Erro ao excluir assistência.');
-      return;
-    }
     showToast('Registro de assistência excluído.');
   };
 
@@ -610,35 +539,25 @@ export default function App() {
     data: Omit<OrcamentoRecord, 'id' | 'createdAt' | 'updatedAt'>,
     editingId?: string
   ): Promise<{ ok: boolean; error?: string }> => {
-    const url = editingId
-      ? `/api/orcamentos/${encodeURIComponent(editingId)}`
-      : '/api/orcamentos';
-    const method = editingId ? 'PUT' : 'POST';
-    const existingTarget = editingId
-      ? editingOrcamento?.id === editingId
-        ? editingOrcamento
-        : db.orcamentos.find((o) => o.id === editingId)
-      : undefined;
-    const payload = editingId
-      ? { ...data, expectedUpdatedAt: existingTarget?.updatedAt }
-      : data;
+    if (!currentUser) return { ok: false, error: 'Sessão expirada.' };
+    const editingTarget = editingId
+      ? db.orcamentos.find((o) => o.id === editingId) ?? editingOrcamento
+      : null;
 
-    const res = await apiRequest<{ db?: AppDatabase }>(
-      url,
-      { method, body: JSON.stringify(payload) },
-      authToken
+    const res = await saveOrcamentoCloud(
+      db,
+      data,
+      currentUser.username,
+      currentUser.id,
+      editingTarget
     );
-    if (res.db) setDb(res.db);
-
-    if (!res.ok) {
-      return { ok: false, error: res.error || 'Não foi possível salvar o orçamento.' };
-    }
+    if (!res.ok) return res;
 
     if (editingId) {
       setEditingOrcamento(null);
       showToast('Orçamento atualizado.');
     } else {
-      showToast('Orçamento cadastrado e sincronizado.');
+      showToast('Orçamento cadastrado e compartilhado em tempo real.');
     }
     return { ok: true };
   };
@@ -647,32 +566,18 @@ export default function App() {
     id: string,
     field: 'enviadoEmail' | 'autorizadoRegional' | 'autorizadoFornecedor'
   ) => {
-    const res = await apiRequest<{ db?: AppDatabase }>(
-      `/api/orcamentos/${encodeURIComponent(id)}/checklist`,
-      {
-        method: 'PATCH',
-        body: JSON.stringify({ field }),
-      },
-      authToken
-    );
-    if (res.db) setDb(res.db);
-    if (!res.ok) {
-      showToast(res.error || 'Não foi possível atualizar a etapa.');
-    }
+    if (!currentUser) return;
+    const target = db.orcamentos.find((o) => o.id === id);
+    if (!target) return;
+    await toggleOrcamentoChecklistCloud(target, field, currentUser.username, currentUser.id);
   };
 
   const handleDeleteOrcamento = async (id: string) => {
-    const res = await apiRequest<{ db?: AppDatabase }>(
-      `/api/orcamentos/${encodeURIComponent(id)}`,
-      { method: 'DELETE' },
-      authToken
-    );
-    if (res.db) setDb(res.db);
+    if (!currentUser) return;
+    const target = db.orcamentos.find((o) => o.id === id);
+    if (!target) return;
+    await deleteOrcamentoCloud(target, currentUser.username, currentUser.id);
     if (editingOrcamento?.id === id) setEditingOrcamento(null);
-    if (!res.ok) {
-      showToast(res.error || 'Erro ao excluir orçamento.');
-      return;
-    }
     showToast('Orçamento excluído.');
   };
 
@@ -716,6 +621,7 @@ export default function App() {
   };
 
   const handleImportJSON = (file: File) => {
+    if (!currentUser || !isMaster) return;
     const reader = new FileReader();
     reader.onload = async () => {
       try {
@@ -724,22 +630,10 @@ export default function App() {
           showToast('Arquivo de backup inválido.');
           return;
         }
-        const res = await apiRequest<{ db?: AppDatabase }>(
-          '/api/db/import',
-          {
-            method: 'POST',
-            body: JSON.stringify(parsed),
-          },
-          authToken
-        );
-        if (res.db) setDb(res.db);
-        if (!res.ok) {
-          showToast(res.error || 'Erro ao restaurar backup.');
-          return;
-        }
-        showToast('Backup restaurado no servidor compartilhado.');
+        await uploadFullDatabaseToCloud(parsed, currentUser.id);
+        showToast('Backup restaurado no banco compartilhado na nuvem.');
       } catch {
-        showToast('Não foi possível ler o arquivo JSON.');
+        showToast('Não foi possível restaurar o arquivo JSON.');
       }
     };
     reader.readAsText(file);
@@ -809,30 +703,27 @@ export default function App() {
     showToast('Planilha CSV baixada com sucesso.');
   };
 
-  if (initializing) {
+  if (!authReady || (firebaseUser && !syncReady)) {
     return (
       <div className="min-h-screen bg-slate-200 dark:bg-neutral-950 flex items-center justify-center px-4">
         <div className="text-center space-y-2">
           <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-red-700 border-t-transparent" />
           <p className="text-xs font-medium text-slate-600 dark:text-neutral-400">
-            Conectando ao servidor compartilhado...
+            Conectando ao banco de dados na nuvem...
           </p>
         </div>
       </div>
     );
   }
 
-  if (!currentUser || !authToken) {
+  if (!currentUser || !firebaseUser) {
     return (
       <>
         <AuthGate
-          hasStandardUsers={hasStandardUsers}
           themeMode={themeMode}
           onChangeThemeMode={setThemeMode}
-          onCheckUserReset={handleCheckUserReset}
-          onLogin={handleLogin}
-          onRegister={handleRegister}
-          onSetNewPassword={handleSetNewPassword}
+          externalError={authError}
+          onGoogleSignIn={handleGoogleSignIn}
         />
         {toast && (
           <div
@@ -864,7 +755,7 @@ export default function App() {
         }}
         db={db}
         currentUser={currentUser}
-        onLogout={handleLogout}
+        onLogout={() => void handleLogout()}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
         onExportJSON={handleExportJSON}
@@ -884,7 +775,7 @@ export default function App() {
             setEditingEntrada(null);
             setActiveSection('entrada');
           }}
-          onLogout={handleLogout}
+          onLogout={() => void handleLogout()}
           themeMode={themeMode}
           onChangeThemeMode={setThemeMode}
         />
@@ -893,7 +784,6 @@ export default function App() {
           {activeSection === 'dashboard' && (
             <DashboardView
               db={db}
-              authToken={authToken}
               onNavigate={setActiveSection}
               onEditEntrada={(entrada) => {
                 setEditingEntrada(entrada);
@@ -1002,16 +892,11 @@ export default function App() {
             />
           )}
 
-          {activeSection === 'usuarios' && currentUser.role === 'master' && (
+          {activeSection === 'usuarios' && isMaster && (
             <UsersAdminView
               users={db.users}
               currentUser={currentUser}
-              authToken={authToken}
-              onNotify={showToast}
-              onCreateUser={handleAdminCreateUser}
               onToggleBlockUser={(id) => void handleToggleBlockUser(id)}
-              onAdminChangePassword={handleAdminChangePassword}
-              onAdminRemovePassword={(id) => void handleAdminRemovePassword(id)}
               onDeleteUser={(id) => void handleDeleteUser(id)}
             />
           )}

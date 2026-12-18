@@ -1,7 +1,9 @@
+import { User } from 'firebase/auth';
 import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   limit,
   onSnapshot,
@@ -10,31 +12,78 @@ import {
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
-import { firestore, handleFirestoreError, OperationType } from '../firebase';
-import { ensureMasterUser } from './auth';
+import { normalizePatrimonio } from '../constants/catalogs';
+import {
+  findEntradaComputerConflict,
+  normalizeComputerKey,
+} from '../constants/computerCatalog';
+import {
+  firestore,
+  handleFirestoreError,
+  isMasterGoogleUser,
+  OperationType,
+} from '../firebase';
 import {
   AppDatabase,
-  AppUser,
   AssistenciaRecord,
+  DevolucaoMaterial,
   EntradaMaterial,
+  FieldChange,
   HistoryEntry,
+  HistoryModule,
   OrcamentoRecord,
+  ProtocolItem,
+  ProtocoloEnvioRecord,
   SaidaMaterial,
 } from '../types/inventory';
+import {
+  buildAssistenciaDiff,
+  buildDevolucaoDiff,
+  buildEntradaDiff,
+  buildOrcamentoDiff,
+  buildSaidaDiff,
+  generateId,
+  getEntradaStatus,
+} from './storage';
+
+export interface CollaboratorProfileDoc {
+  id: string;
+  displayName: string;
+  role: 'master' | 'user';
+  createdAt: string;
+  lastLoginAt?: string;
+  ownerUid: string;
+}
+
+export interface BlockedUserDoc {
+  id: string;
+  blockedByUid: string;
+  reason?: string;
+  blockedAt: string;
+}
 
 const sanitizeId = (raw: string): string => {
   const cleaned = (raw || '').replace(/[^a-zA-Z0-9_-]/g, '-');
   return (cleaned || `rec-${Date.now()}`).slice(0, 128);
 };
 
-const clip = (val: string | undefined, maxLen: number): string =>
+const clip = (val: string | undefined | null, maxLen: number): string =>
   (val ?? '').toString().slice(0, maxLen);
+
+const sanitizeProtocolItems = (items: ProtocolItem[]): ProtocolItem[] =>
+  (items || []).slice(0, 100).map((it) => ({
+    id: sanitizeId(it.id || generateId()),
+    material: clip(it.material, 250),
+    configuracao: clip(it.configuracao, 1000),
+    servicoExecutado: clip(it.servicoExecutado, 1000),
+    numeroPatrimonio: clip(it.numeroPatrimonio, 100),
+  }));
 
 export function toFirestoreEntrada(item: EntradaMaterial, ownerUid: string) {
   return {
     id: sanitizeId(item.id),
-    ano: clip(item.ano, 10) || '2026',
-    mes: clip(item.mes, 30) || '01',
+    ano: clip(item.ano, 10) || String(new Date().getFullYear()),
+    mes: clip(item.mes, 30) || String(new Date().getMonth() + 1).padStart(2, '0'),
     protocoloEntrada: clip(item.protocoloEntrada, 100) || '-',
     equipamento: clip(item.equipamento, 120) || 'Equipamento',
     patrimonio: clip(item.patrimonio, 100) || '-',
@@ -45,6 +94,29 @@ export function toFirestoreEntrada(item: EntradaMaterial, ownerUid: string) {
     defeitoRelatado: clip(item.defeitoRelatado, 2000),
     acompanhaAlgo: Boolean(item.acompanhaAlgo),
     acompanhaDescricao: clip(item.acompanhaDescricao, 1000),
+    createdBy: clip(item.createdBy, 120),
+    updatedBy: clip(item.updatedBy, 120),
+    createdAt: clip(item.createdAt, 64),
+    updatedAt: clip(item.updatedAt, 64),
+    ownerUid,
+  };
+}
+
+export function toFirestoreDevolucao(item: DevolucaoMaterial, ownerUid: string) {
+  return {
+    id: sanitizeId(item.id),
+    ano: clip(item.ano, 10) || String(new Date().getFullYear()),
+    mes: clip(item.mes, 30) || String(new Date().getMonth() + 1).padStart(2, '0'),
+    protocoloDevolucao: clip(item.protocoloDevolucao, 100) || '-',
+    equipamento: clip(item.equipamento, 120) || 'Equipamento',
+    patrimonio: clip(item.patrimonio, 100) || '-',
+    descricao: clip(item.descricao, 1000),
+    unidade: clip(item.unidade, 150) || '-',
+    setor: clip(item.setor, 150) || '-',
+    motivoDevolucao: clip(item.motivoDevolucao, 2000),
+    acompanhaAlgo: Boolean(item.acompanhaAlgo),
+    acompanhaDescricao: clip(item.acompanhaDescricao, 1000),
+    status: 'Devolução da unidade' as const,
     createdBy: clip(item.createdBy, 120),
     updatedBy: clip(item.updatedBy, 120),
     createdAt: clip(item.createdAt, 64),
@@ -73,6 +145,25 @@ export function toFirestoreSaida(item: SaidaMaterial, ownerUid: string) {
   };
 }
 
+export function toFirestoreProtocoloEnvio(item: ProtocoloEnvioRecord, ownerUid: string) {
+  return {
+    id: sanitizeId(item.id),
+    protocolCode: clip(item.protocolCode, 100) || '-',
+    items: sanitizeProtocolItems(item.items),
+    observacoes: clip(item.observacoes, 3000),
+    sedeRemetente: clip(item.sedeRemetente, 150) || '-',
+    sedeDestino: clip(item.sedeDestino, 150) || '-',
+    createdAtISO: clip(item.createdAtISO || item.createdAt, 64),
+    createdByName: clip(item.createdByName, 120),
+    motoristaName: clip(item.motoristaName, 120),
+    createdBy: clip(item.createdBy, 120),
+    updatedBy: clip(item.updatedBy, 120),
+    createdAt: clip(item.createdAt, 64),
+    updatedAt: clip(item.updatedAt, 64),
+    ownerUid,
+  };
+}
+
 export function toFirestoreAssistencia(item: AssistenciaRecord, ownerUid: string) {
   return {
     id: sanitizeId(item.id),
@@ -88,8 +179,9 @@ export function toFirestoreAssistencia(item: AssistenciaRecord, ownerUid: string
     descricaoServico: clip(item.descricaoServico, 2000),
     dataAutorizacao: clip(item.dataAutorizacao, 32),
     dataRecebimento: clip(item.dataRecebimento, 32),
-    situacaoConserto: item.situacaoConserto,
-    situacaoServico: item.situacaoServico,
+    situacaoConserto:
+      item.situacaoConserto === 'Sem conserto' ? 'Sem conserto' : 'Conserto realizado',
+    situacaoServico: item.situacaoServico === 'Recebido' ? 'Recebido' : 'Na autorizada',
     createdBy: clip(item.createdBy, 120),
     updatedBy: clip(item.updatedBy, 120),
     createdAt: clip(item.createdAt, 64),
@@ -135,60 +227,1267 @@ export function toFirestoreHistorico(item: HistoryEntry, ownerUid: string) {
   };
 }
 
-export function toFirestoreAppUser(item: AppUser, ownerUid: string) {
-  const payload: Record<string, unknown> = {
-    id: sanitizeId(item.id),
-    username: clip(item.username, 120),
-    passwordHash: clip(item.passwordHash, 128),
-    role: item.role,
-    blocked: Boolean(item.blocked),
-    passwordResetRequired: Boolean(item.passwordResetRequired),
-    createdAt: clip(item.createdAt, 64),
-    ownerUid,
+function buildHistoryDoc(
+  module: HistoryModule,
+  recordId: string,
+  action: 'criado' | 'editado' | 'excluido',
+  recordTitle: string,
+  performedBy: string,
+  ownerUid: string,
+  changes: FieldChange[],
+  timestamp: string
+) {
+  const id = sanitizeId(`h-${generateId()}`);
+  const entry: HistoryEntry = {
+    id,
+    module,
+    recordId: sanitizeId(recordId),
+    action,
+    recordTitle: clip(recordTitle, 300) || 'Registro',
+    performedBy: clip(performedBy, 120),
+    timestamp,
+    changes: changes.slice(0, 25),
   };
-  if (item.lastLoginAt) {
-    payload.lastLoginAt = clip(item.lastLoginAt, 64);
-  }
-  return payload;
+  return { id, data: toFirestoreHistorico(entry, ownerUid) };
 }
 
-export async function createCloudDoc(
-  colName: string,
-  id: string,
-  payload: Record<string, unknown>
+export async function checkIsUserBlocked(user: User): Promise<boolean> {
+  if (isMasterGoogleUser(user)) return false;
+  const uid = sanitizeId(user.uid);
+  try {
+    const snap = await getDoc(doc(firestore, 'blockedUsers', uid));
+    return snap.exists();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, `blockedUsers/${uid}`);
+  }
+}
+
+export async function upsertCollaboratorProfile(user: User): Promise<CollaboratorProfileDoc> {
+  const uid = sanitizeId(user.uid);
+  const now = new Date().toISOString();
+  const displayName =
+    clip(user.displayName?.trim() || user.email?.split('@')[0] || 'Colaborador', 120) ||
+    'Colaborador';
+  const role: 'master' | 'user' = isMasterGoogleUser(user) ? 'master' : 'user';
+  const ref = doc(firestore, 'collaborators', uid);
+
+  try {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      const payload: CollaboratorProfileDoc = {
+        id: uid,
+        displayName,
+        role,
+        createdAt: now,
+        lastLoginAt: now,
+        ownerUid: uid,
+      };
+      await setDoc(ref, payload);
+      return payload;
+    }
+
+    const existing = snap.data() as CollaboratorProfileDoc;
+    await updateDoc(ref, {
+      displayName,
+      lastLoginAt: now,
+    });
+    return {
+      ...existing,
+      displayName,
+      lastLoginAt: now,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `collaborators/${uid}`);
+  }
+}
+
+export async function setCollaboratorBlocked(
+  targetUid: string,
+  blocked: boolean,
+  masterUid: string,
+  reason = ''
 ): Promise<void> {
-  const safeId = sanitizeId(id);
+  const safeUid = sanitizeId(targetUid);
+  const ref = doc(firestore, 'blockedUsers', safeUid);
   try {
-    await setDoc(doc(firestore, colName, safeId), payload);
+    if (blocked) {
+      const payload: BlockedUserDoc = {
+        id: safeUid,
+        blockedByUid: sanitizeId(masterUid),
+        reason: clip(reason, 300),
+        blockedAt: new Date().toISOString(),
+      };
+      await setDoc(ref, payload);
+    } else {
+      await deleteDoc(ref);
+    }
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, `${colName}/${safeId}`);
+    handleFirestoreError(error, blocked ? OperationType.CREATE : OperationType.DELETE, `blockedUsers/${safeUid}`);
   }
 }
 
-export async function updateCloudDoc(
-  colName: string,
-  id: string,
-  patch: Record<string, unknown>
+export async function deleteCollaboratorProfile(targetUid: string): Promise<void> {
+  const safeUid = sanitizeId(targetUid);
+  try {
+    await deleteDoc(doc(firestore, 'collaborators', safeUid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `collaborators/${safeUid}`);
+  }
+}
+
+// ==========================================
+// ENTRADAS
+// ==========================================
+
+export async function saveEntradaCloud(
+  db: AppDatabase,
+  data: Omit<EntradaMaterial, 'id' | 'createdAt' | 'updatedAt'> & {
+    confirmComputerReassignment?: boolean;
+  },
+  actorName: string,
+  actorUid: string,
+  editing?: EntradaMaterial | null
+): Promise<{ ok: boolean; error?: string }> {
+  const pat = (data.patrimonio || '').trim();
+  const equip = (data.equipamento || '').trim();
+  const unidade = (data.unidade || '').trim();
+  const setor = (data.setor || '').trim();
+  const proto = (data.protocoloEntrada || '').trim();
+  const nomeComp = (data.nomeComputador || '').trim();
+
+  if (!proto || !equip || !pat || !unidade || !setor) {
+    return {
+      ok: false,
+      error: 'Preencha todos os campos obrigatórios (Protocolo, Equipamento, Patrimônio, Unidade e Setor).',
+    };
+  }
+
+  const patKey = normalizePatrimonio(pat);
+  const protoKey = proto.toLowerCase();
+
+  const dupProtoPat = db.entradas.find(
+    (e) =>
+      e.id !== editing?.id &&
+      e.protocoloEntrada.trim().toLowerCase() === protoKey &&
+      normalizePatrimonio(e.patrimonio) === patKey
+  );
+  if (dupProtoPat) {
+    return {
+      ok: false,
+      error: `Já existe uma entrada para o patrimônio ${pat} no protocolo ${proto}.`,
+    };
+  }
+
+  if (!editing) {
+    const openSamePat = db.entradas.find(
+      (e) =>
+        normalizePatrimonio(e.patrimonio) === patKey &&
+        getEntradaStatus(e, db) !== 'concluido'
+    );
+    if (openSamePat) {
+      return {
+        ok: false,
+        error: `O patrimônio ${pat} já possui uma entrada em aberto (Protocolo ${openSamePat.protocoloEntrada}). Conclua a saída antes de abrir nova entrada.`,
+      };
+    }
+  }
+
+  if (nomeComp && !data.confirmComputerReassignment) {
+    const conflict = findEntradaComputerConflict(nomeComp, pat, db.entradas, editing?.id);
+    if (conflict) {
+      return {
+        ok: false,
+        error: `O nome de computador "${nomeComp}" já está vinculado ao patrimônio ${conflict.patrimonio}. Confirme a reatribuição antes de salvar.`,
+      };
+    }
+  }
+
+  const now = new Date().toISOString();
+  const batch = writeBatch(firestore);
+  const cleanPayload = {
+    ano: (data.ano || '').trim() || String(new Date().getFullYear()),
+    mes: (data.mes || '').trim() || String(new Date().getMonth() + 1).padStart(2, '0'),
+    protocoloEntrada: proto,
+    equipamento: equip,
+    patrimonio: pat,
+    nomeComputador: nomeComp,
+    descricao: (data.descricao || '').trim(),
+    unidade,
+    setor,
+    defeitoRelatado: (data.defeitoRelatado || '').trim(),
+    acompanhaAlgo: Boolean(data.acompanhaAlgo),
+    acompanhaDescricao: data.acompanhaAlgo ? (data.acompanhaDescricao || '').trim() : '',
+  };
+
+  if (editing) {
+    const id = sanitizeId(editing.id);
+    const diffs = buildEntradaDiff(editing, cleanPayload);
+    const patch = {
+      ano: clip(cleanPayload.ano, 10),
+      mes: clip(cleanPayload.mes, 30),
+      protocoloEntrada: clip(cleanPayload.protocoloEntrada, 100),
+      equipamento: clip(cleanPayload.equipamento, 120),
+      patrimonio: clip(cleanPayload.patrimonio, 100),
+      nomeComputador: clip(cleanPayload.nomeComputador, 120),
+      descricao: clip(cleanPayload.descricao, 1000),
+      unidade: clip(cleanPayload.unidade, 150),
+      setor: clip(cleanPayload.setor, 150),
+      defeitoRelatado: clip(cleanPayload.defeitoRelatado, 2000),
+      acompanhaAlgo: cleanPayload.acompanhaAlgo,
+      acompanhaDescricao: clip(cleanPayload.acompanhaDescricao, 1000),
+      updatedBy: clip(actorName, 120),
+      updatedAt: now,
+    };
+    batch.update(doc(firestore, 'entradas', id), patch);
+    const h = buildHistoryDoc(
+      'entrada',
+      id,
+      'editado',
+      `${equip} · ${pat}`,
+      actorName,
+      actorUid,
+      diffs.length > 0 ? diffs : [{ field: 'Registro', from: 'Salvo', to: 'Regravado' }],
+      now
+    );
+    batch.set(doc(firestore, 'historico', h.id), h.data);
+  } else {
+    const id = sanitizeId(generateId());
+    const rec: EntradaMaterial = {
+      id,
+      ...cleanPayload,
+      createdBy: actorName,
+      updatedBy: actorName,
+      createdAt: now,
+      updatedAt: now,
+    };
+    batch.set(doc(firestore, 'entradas', id), toFirestoreEntrada(rec, actorUid));
+    const h = buildHistoryDoc(
+      'entrada',
+      id,
+      'criado',
+      `${equip} · ${pat}`,
+      actorName,
+      actorUid,
+      [
+        { field: 'Protocolo de Entrada', from: '', to: proto },
+        { field: 'Unidade / Setor', from: '', to: `${unidade} · ${setor}` },
+        ...(nomeComp ? [{ field: 'Nome do Computador', from: '', to: nomeComp }] : []),
+      ],
+      now
+    );
+    batch.set(doc(firestore, 'historico', h.id), h.data);
+  }
+
+  try {
+    await batch.commit();
+    return { ok: true };
+  } catch (error) {
+    handleFirestoreError(error, editing ? OperationType.UPDATE : OperationType.CREATE, 'entradas');
+  }
+}
+
+export async function saveEntradasBatchCloud(
+  db: AppDatabase,
+  items: (Omit<EntradaMaterial, 'id' | 'createdAt' | 'updatedAt'> & {
+    confirmComputerReassignment?: boolean;
+  })[],
+  actorName: string,
+  actorUid: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!items.length) {
+    return { ok: false, error: 'Adicione pelo menos um item para salvar.' };
+  }
+
+  const seenProtoPat = new Set<string>();
+  const seenComp = new Map<string, string>();
+  const now = new Date().toISOString();
+  const batch = writeBatch(firestore);
+
+  for (const raw of items) {
+    const pat = (raw.patrimonio || '').trim();
+    const equip = (raw.equipamento || '').trim();
+    const unidade = (raw.unidade || '').trim();
+    const setor = (raw.setor || '').trim();
+    const proto = (raw.protocoloEntrada || '').trim();
+    const nomeComp = (raw.nomeComputador || '').trim();
+
+    if (!proto || !equip || !pat || !unidade || !setor) {
+      return {
+        ok: false,
+        error: 'Todos os itens devem ter Protocolo, Equipamento, Patrimônio, Unidade e Setor preenchidos.',
+      };
+    }
+
+    const patKey = normalizePatrimonio(pat);
+    const protoPatKey = `${proto.toLowerCase()}::${patKey}`;
+    if (seenProtoPat.has(protoPatKey)) {
+      return {
+        ok: false,
+        error: `O patrimônio ${pat} está repetido no mesmo lote de envio.`,
+      };
+    }
+    seenProtoPat.add(protoPatKey);
+
+    const dupExisting = db.entradas.find(
+      (e) =>
+        e.protocoloEntrada.trim().toLowerCase() === proto.toLowerCase() &&
+        normalizePatrimonio(e.patrimonio) === patKey
+    );
+    if (dupExisting) {
+      return {
+        ok: false,
+        error: `O patrimônio ${pat} já está registrado no protocolo ${proto}.`,
+      };
+    }
+
+    const openSamePat = db.entradas.find(
+      (e) =>
+        normalizePatrimonio(e.patrimonio) === patKey &&
+        getEntradaStatus(e, db) !== 'concluido'
+    );
+    if (openSamePat) {
+      return {
+        ok: false,
+        error: `O patrimônio ${pat} já possui uma entrada em aberto (Protocolo ${openSamePat.protocoloEntrada}).`,
+      };
+    }
+
+    if (nomeComp) {
+      const compKey = normalizeComputerKey(nomeComp);
+      const prevPatInBatch = seenComp.get(compKey);
+      if (prevPatInBatch && prevPatInBatch !== patKey) {
+        return {
+          ok: false,
+          error: `O nome de computador "${nomeComp}" está repetido para patrimônios diferentes neste protocolo.`,
+        };
+      }
+      seenComp.set(compKey, patKey);
+
+      if (!raw.confirmComputerReassignment) {
+        const conflict = findEntradaComputerConflict(nomeComp, pat, db.entradas);
+        if (conflict) {
+          return {
+            ok: false,
+            error: `O nome de computador "${nomeComp}" já está vinculado ao patrimônio ${conflict.patrimonio}.`,
+          };
+        }
+      }
+    }
+
+    const id = sanitizeId(generateId());
+    const rec: EntradaMaterial = {
+      id,
+      ano: (raw.ano || '').trim() || String(new Date().getFullYear()),
+      mes: (raw.mes || '').trim() || String(new Date().getMonth() + 1).padStart(2, '0'),
+      protocoloEntrada: proto,
+      equipamento: equip,
+      patrimonio: pat,
+      nomeComputador: nomeComp,
+      descricao: (raw.descricao || '').trim(),
+      unidade,
+      setor,
+      defeitoRelatado: (raw.defeitoRelatado || '').trim(),
+      acompanhaAlgo: Boolean(raw.acompanhaAlgo),
+      acompanhaDescricao: raw.acompanhaAlgo ? (raw.acompanhaDescricao || '').trim() : '',
+      createdBy: actorName,
+      updatedBy: actorName,
+      createdAt: now,
+      updatedAt: now,
+    };
+    batch.set(doc(firestore, 'entradas', id), toFirestoreEntrada(rec, actorUid));
+    const h = buildHistoryDoc(
+      'entrada',
+      id,
+      'criado',
+      `${equip} · ${pat}`,
+      actorName,
+      actorUid,
+      [
+        { field: 'Protocolo de Entrada', from: '', to: proto },
+        { field: 'Unidade / Setor', from: '', to: `${unidade} · ${setor}` },
+        ...(nomeComp ? [{ field: 'Nome do Computador', from: '', to: nomeComp }] : []),
+      ],
+      now
+    );
+    batch.set(doc(firestore, 'historico', h.id), h.data);
+  }
+
+  try {
+    await batch.commit();
+    return { ok: true };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'entradas_batch');
+  }
+}
+
+export async function deleteEntradaCloud(
+  record: EntradaMaterial,
+  actorName: string,
+  actorUid: string
 ): Promise<void> {
-  const safeId = sanitizeId(id);
+  const id = sanitizeId(record.id);
+  const now = new Date().toISOString();
+  const batch = writeBatch(firestore);
+  batch.delete(doc(firestore, 'entradas', id));
+  const h = buildHistoryDoc(
+    'entrada',
+    id,
+    'excluido',
+    `${record.equipamento} · ${record.patrimonio}`,
+    actorName,
+    actorUid,
+    [{ field: 'Protocolo de Entrada', from: record.protocoloEntrada, to: 'Excluído' }],
+    now
+  );
+  batch.set(doc(firestore, 'historico', h.id), h.data);
+
   try {
-    await updateDoc(doc(firestore, colName, safeId), patch);
+    await batch.commit();
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `${colName}/${safeId}`);
+    handleFirestoreError(error, OperationType.DELETE, `entradas/${id}`);
   }
 }
 
-export async function deleteCloudDoc(colName: string, id: string): Promise<void> {
-  const safeId = sanitizeId(id);
+// ==========================================
+// DEVOLUÇÕES
+// ==========================================
+
+export async function saveDevolucaoCloud(
+  db: AppDatabase,
+  data: Omit<DevolucaoMaterial, 'id' | 'createdAt' | 'updatedAt'>,
+  actorName: string,
+  actorUid: string,
+  editing?: DevolucaoMaterial | null
+): Promise<{ ok: boolean; error?: string }> {
+  const pat = (data.patrimonio || '').trim();
+  const equip = (data.equipamento || '').trim();
+  const unidade = (data.unidade || '').trim();
+  const setor = (data.setor || '').trim();
+  const proto = (data.protocoloDevolucao || '').trim();
+
+  if (!proto || !equip || !pat || !unidade || !setor) {
+    return {
+      ok: false,
+      error: 'Preencha todos os campos obrigatórios da devolução (Protocolo, Equipamento, Patrimônio, Unidade e Setor).',
+    };
+  }
+
+  const patKey = normalizePatrimonio(pat);
+  const dup = db.devolucoes.find(
+    (d) =>
+      d.id !== editing?.id &&
+      d.protocoloDevolucao.trim().toLowerCase() === proto.toLowerCase() &&
+      normalizePatrimonio(d.patrimonio) === patKey
+  );
+  if (dup) {
+    return {
+      ok: false,
+      error: `Já existe uma devolução para o patrimônio ${pat} no protocolo ${proto}.`,
+    };
+  }
+
+  const now = new Date().toISOString();
+  const batch = writeBatch(firestore);
+  const cleanPayload = {
+    ano: (data.ano || '').trim() || String(new Date().getFullYear()),
+    mes: (data.mes || '').trim() || String(new Date().getMonth() + 1).padStart(2, '0'),
+    protocoloDevolucao: proto,
+    equipamento: equip,
+    patrimonio: pat,
+    descricao: (data.descricao || '').trim(),
+    unidade,
+    setor,
+    motivoDevolucao: (data.motivoDevolucao || '').trim(),
+    acompanhaAlgo: Boolean(data.acompanhaAlgo),
+    acompanhaDescricao: data.acompanhaAlgo ? (data.acompanhaDescricao || '').trim() : '',
+    status: 'Devolução da unidade' as const,
+  };
+
+  if (editing) {
+    const id = sanitizeId(editing.id);
+    const diffs = buildDevolucaoDiff(editing, cleanPayload);
+    batch.update(doc(firestore, 'devolucoes', id), {
+      ano: clip(cleanPayload.ano, 10),
+      mes: clip(cleanPayload.mes, 30),
+      protocoloDevolucao: clip(cleanPayload.protocoloDevolucao, 100),
+      equipamento: clip(cleanPayload.equipamento, 120),
+      patrimonio: clip(cleanPayload.patrimonio, 100),
+      descricao: clip(cleanPayload.descricao, 1000),
+      unidade: clip(cleanPayload.unidade, 150),
+      setor: clip(cleanPayload.setor, 150),
+      motivoDevolucao: clip(cleanPayload.motivoDevolucao, 2000),
+      acompanhaAlgo: cleanPayload.acompanhaAlgo,
+      acompanhaDescricao: clip(cleanPayload.acompanhaDescricao, 1000),
+      status: 'Devolução da unidade',
+      updatedBy: clip(actorName, 120),
+      updatedAt: now,
+    });
+    const h = buildHistoryDoc(
+      'devolucao',
+      id,
+      'editado',
+      `${equip} · ${pat}`,
+      actorName,
+      actorUid,
+      diffs.length > 0 ? diffs : [{ field: 'Registro', from: 'Salvo', to: 'Regravado' }],
+      now
+    );
+    batch.set(doc(firestore, 'historico', h.id), h.data);
+  } else {
+    const id = sanitizeId(generateId());
+    const rec: DevolucaoMaterial = {
+      id,
+      ...cleanPayload,
+      createdBy: actorName,
+      updatedBy: actorName,
+      createdAt: now,
+      updatedAt: now,
+    };
+    batch.set(doc(firestore, 'devolucoes', id), toFirestoreDevolucao(rec, actorUid));
+    const h = buildHistoryDoc(
+      'devolucao',
+      id,
+      'criado',
+      `${equip} · ${pat}`,
+      actorName,
+      actorUid,
+      [
+        { field: 'Protocolo de Devolução', from: '', to: proto },
+        { field: 'Unidade / Setor', from: '', to: `${unidade} · ${setor}` },
+      ],
+      now
+    );
+    batch.set(doc(firestore, 'historico', h.id), h.data);
+  }
+
   try {
-    await deleteDoc(doc(firestore, colName, safeId));
+    await batch.commit();
+    return { ok: true };
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, `${colName}/${safeId}`);
+    handleFirestoreError(error, editing ? OperationType.UPDATE : OperationType.CREATE, 'devolucoes');
   }
 }
+
+export async function saveDevolucoesBatchCloud(
+  db: AppDatabase,
+  items: Omit<DevolucaoMaterial, 'id' | 'createdAt' | 'updatedAt'>[],
+  actorName: string,
+  actorUid: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!items.length) {
+    return { ok: false, error: 'Adicione pelo menos um item para salvar a devolução.' };
+  }
+
+  const seen = new Set<string>();
+  const now = new Date().toISOString();
+  const batch = writeBatch(firestore);
+
+  for (const raw of items) {
+    const pat = (raw.patrimonio || '').trim();
+    const equip = (raw.equipamento || '').trim();
+    const unidade = (raw.unidade || '').trim();
+    const setor = (raw.setor || '').trim();
+    const proto = (raw.protocoloDevolucao || '').trim();
+
+    if (!proto || !equip || !pat || !unidade || !setor) {
+      return {
+        ok: false,
+        error: 'Todos os itens da devolução devem ter Protocolo, Equipamento, Patrimônio, Unidade e Setor.',
+      };
+    }
+
+    const key = `${proto.toLowerCase()}::${normalizePatrimonio(pat)}`;
+    if (seen.has(key)) {
+      return { ok: false, error: `Patrimônio ${pat} repetido no mesmo lote de devolução.` };
+    }
+    seen.add(key);
+
+    const dupExisting = db.devolucoes.find(
+      (d) =>
+        d.protocoloDevolucao.trim().toLowerCase() === proto.toLowerCase() &&
+        normalizePatrimonio(d.patrimonio) === normalizePatrimonio(pat)
+    );
+    if (dupExisting) {
+      return {
+        ok: false,
+        error: `O patrimônio ${pat} já está registrado na devolução ${proto}.`,
+      };
+    }
+
+    const id = sanitizeId(generateId());
+    const rec: DevolucaoMaterial = {
+      id,
+      ano: (raw.ano || '').trim() || String(new Date().getFullYear()),
+      mes: (raw.mes || '').trim() || String(new Date().getMonth() + 1).padStart(2, '0'),
+      protocoloDevolucao: proto,
+      equipamento: equip,
+      patrimonio: pat,
+      descricao: (raw.descricao || '').trim(),
+      unidade,
+      setor,
+      motivoDevolucao: (raw.motivoDevolucao || '').trim(),
+      acompanhaAlgo: Boolean(raw.acompanhaAlgo),
+      acompanhaDescricao: raw.acompanhaAlgo ? (raw.acompanhaDescricao || '').trim() : '',
+      status: 'Devolução da unidade',
+      createdBy: actorName,
+      updatedBy: actorName,
+      createdAt: now,
+      updatedAt: now,
+    };
+    batch.set(doc(firestore, 'devolucoes', id), toFirestoreDevolucao(rec, actorUid));
+    const h = buildHistoryDoc(
+      'devolucao',
+      id,
+      'criado',
+      `${equip} · ${pat}`,
+      actorName,
+      actorUid,
+      [
+        { field: 'Protocolo de Devolução', from: '', to: proto },
+        { field: 'Unidade / Setor', from: '', to: `${unidade} · ${setor}` },
+      ],
+      now
+    );
+    batch.set(doc(firestore, 'historico', h.id), h.data);
+  }
+
+  try {
+    await batch.commit();
+    return { ok: true };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'devolucoes_batch');
+  }
+}
+
+export async function deleteDevolucaoCloud(
+  record: DevolucaoMaterial,
+  actorName: string,
+  actorUid: string
+): Promise<void> {
+  const id = sanitizeId(record.id);
+  const now = new Date().toISOString();
+  const batch = writeBatch(firestore);
+  batch.delete(doc(firestore, 'devolucoes', id));
+  const h = buildHistoryDoc(
+    'devolucao',
+    id,
+    'excluido',
+    `${record.equipamento} · ${record.patrimonio}`,
+    actorName,
+    actorUid,
+    [{ field: 'Protocolo de Devolução', from: record.protocoloDevolucao, to: 'Excluído' }],
+    now
+  );
+  batch.set(doc(firestore, 'historico', h.id), h.data);
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `devolucoes/${id}`);
+  }
+}
+
+// ==========================================
+// SAÍDAS
+// ==========================================
+
+export async function saveSaidaCloud(
+  data: Omit<SaidaMaterial, 'id' | 'createdAt' | 'updatedAt'>,
+  actorName: string,
+  actorUid: string,
+  editing?: SaidaMaterial | null
+): Promise<{ ok: boolean; error?: string }> {
+  const pat = (data.patrimonio || '').trim();
+  const unidade = (data.unidade || '').trim();
+  const setor = (data.setor || '').trim();
+  const equip = (data.equipamento || '').trim();
+  const servico = (data.servicoExecutado || '').trim();
+  const responsavel = (data.responsavelConserto || '').trim();
+
+  if (!pat || !unidade || !setor || !equip || !servico || !responsavel) {
+    return {
+      ok: false,
+      error: 'Preencha todos os campos obrigatórios da saída de material.',
+    };
+  }
+
+  const now = new Date().toISOString();
+  const batch = writeBatch(firestore);
+  const cleanPayload = {
+    patrimonio: pat,
+    unidade,
+    setor,
+    equipamento: equip,
+    descricao: (data.descricao || '').trim(),
+    servicoExecutado: servico,
+    responsavelConserto: responsavel,
+    protocoloSaida: (data.protocoloSaida || '').trim(),
+    dataSaida: (data.dataSaida || '').trim() || now.slice(0, 10),
+  };
+
+  if (editing) {
+    const id = sanitizeId(editing.id);
+    const diffs = buildSaidaDiff(editing, cleanPayload);
+    batch.update(doc(firestore, 'saidas', id), {
+      patrimonio: clip(cleanPayload.patrimonio, 100),
+      unidade: clip(cleanPayload.unidade, 150),
+      setor: clip(cleanPayload.setor, 150),
+      equipamento: clip(cleanPayload.equipamento, 120),
+      descricao: clip(cleanPayload.descricao, 1000),
+      servicoExecutado: clip(cleanPayload.servicoExecutado, 2000),
+      responsavelConserto: clip(cleanPayload.responsavelConserto, 150),
+      protocoloSaida: clip(cleanPayload.protocoloSaida, 100),
+      dataSaida: clip(cleanPayload.dataSaida, 32),
+      updatedBy: clip(actorName, 120),
+      updatedAt: now,
+    });
+    const h = buildHistoryDoc(
+      'saida',
+      id,
+      'editado',
+      `${equip} · ${pat}`,
+      actorName,
+      actorUid,
+      diffs.length > 0 ? diffs : [{ field: 'Registro', from: 'Salvo', to: 'Regravado' }],
+      now
+    );
+    batch.set(doc(firestore, 'historico', h.id), h.data);
+  } else {
+    const id = sanitizeId(generateId());
+    const rec: SaidaMaterial = {
+      id,
+      ...cleanPayload,
+      createdBy: actorName,
+      updatedBy: actorName,
+      createdAt: now,
+      updatedAt: now,
+    };
+    batch.set(doc(firestore, 'saidas', id), toFirestoreSaida(rec, actorUid));
+    const h = buildHistoryDoc(
+      'saida',
+      id,
+      'criado',
+      `${equip} · ${pat}`,
+      actorName,
+      actorUid,
+      [
+        { field: 'Responsável pelo Conserto', from: '', to: responsavel },
+        { field: 'Serviço Executado', from: '', to: servico },
+      ],
+      now
+    );
+    batch.set(doc(firestore, 'historico', h.id), h.data);
+  }
+
+  try {
+    await batch.commit();
+    return { ok: true };
+  } catch (error) {
+    handleFirestoreError(error, editing ? OperationType.UPDATE : OperationType.CREATE, 'saidas');
+  }
+}
+
+export async function deleteSaidaCloud(
+  record: SaidaMaterial,
+  actorName: string,
+  actorUid: string
+): Promise<void> {
+  const id = sanitizeId(record.id);
+  const now = new Date().toISOString();
+  const batch = writeBatch(firestore);
+  batch.delete(doc(firestore, 'saidas', id));
+  const h = buildHistoryDoc(
+    'saida',
+    id,
+    'excluido',
+    `${record.equipamento} · ${record.patrimonio}`,
+    actorName,
+    actorUid,
+    [{ field: 'Protocolo de Saída', from: record.protocoloSaida || '—', to: 'Excluído' }],
+    now
+  );
+  batch.set(doc(firestore, 'historico', h.id), h.data);
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `saidas/${id}`);
+  }
+}
+
+// ==========================================
+// PROTOCOLOS DE ENVIO
+// ==========================================
+
+export async function saveProtocoloEnvioCloud(
+  db: AppDatabase,
+  data: Omit<ProtocoloEnvioRecord, 'id' | 'createdAt' | 'updatedAt'>,
+  actorName: string,
+  actorUid: string,
+  editing?: ProtocoloEnvioRecord | null
+): Promise<{ ok: boolean; error?: string }> {
+  const code = (data.protocolCode || '').trim();
+  const rem = (data.sedeRemetente || '').trim();
+  const dest = (data.sedeDestino || '').trim();
+  const items = sanitizeProtocolItems(data.items || []);
+
+  if (!code || !rem || !dest) {
+    return { ok: false, error: 'Informe o número do protocolo, unidade remetente e destino.' };
+  }
+  if (items.length === 0) {
+    return { ok: false, error: 'Preencha pelo menos um item no protocolo de envio.' };
+  }
+
+  const dup = db.protocolosEnvio.find(
+    (p) =>
+      p.id !== editing?.id && p.protocolCode.trim().toLowerCase() === code.toLowerCase()
+  );
+  if (dup) {
+    return {
+      ok: false,
+      error: `Já existe um protocolo de envio salvo com o número "${code}".`,
+    };
+  }
+
+  const now = new Date().toISOString();
+  const batch = writeBatch(firestore);
+
+  if (editing) {
+    const id = sanitizeId(editing.id);
+    batch.update(doc(firestore, 'protocolosEnvio', id), {
+      protocolCode: clip(code, 100),
+      items,
+      observacoes: clip(data.observacoes, 3000),
+      sedeRemetente: clip(rem, 150),
+      sedeDestino: clip(dest, 150),
+      createdAtISO: clip(data.createdAtISO || editing.createdAtISO || editing.createdAt, 64),
+      createdByName: clip(data.createdByName || actorName, 120),
+      motoristaName: clip(data.motoristaName, 120),
+      updatedBy: clip(actorName, 120),
+      updatedAt: now,
+    });
+    const h = buildHistoryDoc(
+      'protocoloEnvio',
+      id,
+      'editado',
+      `Protocolo ${code}`,
+      actorName,
+      actorUid,
+      [
+        { field: 'Destino', from: editing.sedeDestino, to: dest },
+        { field: 'Qtd. de itens', from: String(editing.items?.length || 0), to: String(items.length) },
+      ],
+      now
+    );
+    batch.set(doc(firestore, 'historico', h.id), h.data);
+  } else {
+    const id = sanitizeId(generateId());
+    const rec: ProtocoloEnvioRecord = {
+      id,
+      protocolCode: code,
+      items,
+      observacoes: (data.observacoes || '').trim(),
+      sedeRemetente: rem,
+      sedeDestino: dest,
+      createdAtISO: data.createdAtISO || now,
+      createdByName: (data.createdByName || actorName).trim(),
+      motoristaName: (data.motoristaName || '').trim(),
+      createdBy: actorName,
+      updatedBy: actorName,
+      createdAt: now,
+      updatedAt: now,
+    };
+    batch.set(doc(firestore, 'protocolosEnvio', id), toFirestoreProtocoloEnvio(rec, actorUid));
+    const h = buildHistoryDoc(
+      'protocoloEnvio',
+      id,
+      'criado',
+      `Protocolo ${code}`,
+      actorName,
+      actorUid,
+      [
+        { field: 'Remetente → Destino', from: '', to: `${rem} → ${dest}` },
+        { field: 'Qtd. de itens', from: '', to: String(items.length) },
+      ],
+      now
+    );
+    batch.set(doc(firestore, 'historico', h.id), h.data);
+  }
+
+  try {
+    await batch.commit();
+    return { ok: true };
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      editing ? OperationType.UPDATE : OperationType.CREATE,
+      'protocolosEnvio'
+    );
+  }
+}
+
+export async function deleteProtocoloEnvioCloud(
+  record: ProtocoloEnvioRecord,
+  actorName: string,
+  actorUid: string
+): Promise<void> {
+  const id = sanitizeId(record.id);
+  const now = new Date().toISOString();
+  const batch = writeBatch(firestore);
+  batch.delete(doc(firestore, 'protocolosEnvio', id));
+  const h = buildHistoryDoc(
+    'protocoloEnvio',
+    id,
+    'excluido',
+    `Protocolo ${record.protocolCode}`,
+    actorName,
+    actorUid,
+    [{ field: 'Destino', from: record.sedeDestino, to: 'Excluído' }],
+    now
+  );
+  batch.set(doc(firestore, 'historico', h.id), h.data);
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `protocolosEnvio/${id}`);
+  }
+}
+
+// ==========================================
+// ASSISTÊNCIAS
+// ==========================================
+
+export async function saveAssistenciaCloud(
+  data: Omit<AssistenciaRecord, 'id' | 'createdAt' | 'updatedAt'>,
+  actorName: string,
+  actorUid: string,
+  editing?: AssistenciaRecord | null
+): Promise<{ ok: boolean; error?: string }> {
+  const pat = (data.patrimonio || '').trim();
+  const equip = (data.equipamento || '').trim();
+  const unidade = (data.unidade || '').trim();
+  const setor = (data.setor || '').trim();
+  const dataEnvio = (data.dataEnvio || '').trim();
+  const assistencia = (data.assistenciaTecnica || '').trim();
+
+  if (!pat || !equip || !unidade || !setor || !dataEnvio || !assistencia) {
+    return {
+      ok: false,
+      error: 'Preencha todos os campos obrigatórios da assistência técnica.',
+    };
+  }
+
+  const now = new Date().toISOString();
+  const batch = writeBatch(firestore);
+  const cleanPayload = {
+    patrimonio: pat,
+    equipamento: equip,
+    descricao: (data.descricao || '').trim(),
+    unidade,
+    setor,
+    dataEnvio,
+    ordemServico: (data.ordemServico || '').trim(),
+    assistenciaTecnica: assistencia,
+    valorServico: (data.valorServico || '').trim(),
+    descricaoServico: (data.descricaoServico || '').trim(),
+    dataAutorizacao: (data.dataAutorizacao || '').trim(),
+    dataRecebimento: (data.dataRecebimento || '').trim(),
+    situacaoConserto:
+      data.situacaoConserto === 'Sem conserto'
+        ? ('Sem conserto' as const)
+        : ('Conserto realizado' as const),
+    situacaoServico:
+      data.situacaoServico === 'Recebido' ? ('Recebido' as const) : ('Na autorizada' as const),
+  };
+
+  if (editing) {
+    const id = sanitizeId(editing.id);
+    const diffs = buildAssistenciaDiff(editing, cleanPayload);
+    batch.update(doc(firestore, 'assistencias', id), {
+      patrimonio: clip(cleanPayload.patrimonio, 100),
+      equipamento: clip(cleanPayload.equipamento, 120),
+      descricao: clip(cleanPayload.descricao, 1000),
+      unidade: clip(cleanPayload.unidade, 150),
+      setor: clip(cleanPayload.setor, 150),
+      dataEnvio: clip(cleanPayload.dataEnvio, 32),
+      ordemServico: clip(cleanPayload.ordemServico, 100),
+      assistenciaTecnica: clip(cleanPayload.assistenciaTecnica, 150),
+      valorServico: clip(cleanPayload.valorServico, 60),
+      descricaoServico: clip(cleanPayload.descricaoServico, 2000),
+      dataAutorizacao: clip(cleanPayload.dataAutorizacao, 32),
+      dataRecebimento: clip(cleanPayload.dataRecebimento, 32),
+      situacaoConserto: cleanPayload.situacaoConserto,
+      situacaoServico: cleanPayload.situacaoServico,
+      updatedBy: clip(actorName, 120),
+      updatedAt: now,
+    });
+    const h = buildHistoryDoc(
+      'assistencias',
+      id,
+      'editado',
+      `${assistencia} · ${pat}`,
+      actorName,
+      actorUid,
+      diffs.length > 0 ? diffs : [{ field: 'Registro', from: 'Salvo', to: 'Regravado' }],
+      now
+    );
+    batch.set(doc(firestore, 'historico', h.id), h.data);
+  } else {
+    const id = sanitizeId(generateId());
+    const rec: AssistenciaRecord = {
+      id,
+      ...cleanPayload,
+      createdBy: actorName,
+      updatedBy: actorName,
+      createdAt: now,
+      updatedAt: now,
+    };
+    batch.set(doc(firestore, 'assistencias', id), toFirestoreAssistencia(rec, actorUid));
+    const h = buildHistoryDoc(
+      'assistencias',
+      id,
+      'criado',
+      `${assistencia} · ${pat}`,
+      actorName,
+      actorUid,
+      [
+        { field: 'Ordem de Serviço', from: '', to: cleanPayload.ordemServico || '—' },
+        { field: 'Situação do Serviço', from: '', to: cleanPayload.situacaoServico },
+      ],
+      now
+    );
+    batch.set(doc(firestore, 'historico', h.id), h.data);
+  }
+
+  try {
+    await batch.commit();
+    return { ok: true };
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      editing ? OperationType.UPDATE : OperationType.CREATE,
+      'assistencias'
+    );
+  }
+}
+
+export async function deleteAssistenciaCloud(
+  record: AssistenciaRecord,
+  actorName: string,
+  actorUid: string
+): Promise<void> {
+  const id = sanitizeId(record.id);
+  const now = new Date().toISOString();
+  const batch = writeBatch(firestore);
+  batch.delete(doc(firestore, 'assistencias', id));
+  const h = buildHistoryDoc(
+    'assistencias',
+    id,
+    'excluido',
+    `${record.assistenciaTecnica} · ${record.patrimonio}`,
+    actorName,
+    actorUid,
+    [{ field: 'Ordem de Serviço', from: record.ordemServico || '—', to: 'Excluído' }],
+    now
+  );
+  batch.set(doc(firestore, 'historico', h.id), h.data);
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `assistencias/${id}`);
+  }
+}
+
+// ==========================================
+// ORÇAMENTOS
+// ==========================================
+
+export async function saveOrcamentoCloud(
+  db: AppDatabase,
+  data: Omit<OrcamentoRecord, 'id' | 'createdAt' | 'updatedAt'>,
+  actorName: string,
+  actorUid: string,
+  editing?: OrcamentoRecord | null
+): Promise<{ ok: boolean; error?: string }> {
+  const dataStr = (data.data || '').trim();
+  const os = (data.ordemServico || '').trim();
+  const fornecedor = (data.fornecedor || '').trim();
+  const cotacao = (data.cotacaoNumero || '').trim();
+  const valor = (data.valor || '').trim();
+
+  if (!dataStr || !os || !fornecedor || !cotacao || !valor) {
+    return {
+      ok: false,
+      error: 'Preencha todos os 5 campos obrigatórios (Data, Ordem de Serviço, Fornecedor, Cotação N° e Valor).',
+    };
+  }
+
+  const dup = db.orcamentos.find(
+    (o) =>
+      o.id !== editing?.id &&
+      o.cotacaoNumero.trim().toLowerCase() === cotacao.toLowerCase() &&
+      o.fornecedor.trim().toLowerCase() === fornecedor.toLowerCase()
+  );
+  if (dup) {
+    return {
+      ok: false,
+      error: `Já existe um orçamento salvo para o fornecedor "${fornecedor}" com a cotação "${cotacao}".`,
+    };
+  }
+
+  const now = new Date().toISOString();
+  const batch = writeBatch(firestore);
+  const cleanPayload = {
+    data: dataStr,
+    ordemServico: os,
+    fornecedor,
+    cotacaoNumero: cotacao,
+    valor,
+    enviadoEmail: Boolean(data.enviadoEmail),
+    autorizadoRegional: Boolean(data.autorizadoRegional),
+    autorizadoFornecedor: Boolean(data.autorizadoFornecedor),
+  };
+
+  if (editing) {
+    const id = sanitizeId(editing.id);
+    const diffs = buildOrcamentoDiff(editing, cleanPayload);
+    batch.update(doc(firestore, 'orcamentos', id), {
+      data: clip(cleanPayload.data, 32),
+      ordemServico: clip(cleanPayload.ordemServico, 100),
+      fornecedor: clip(cleanPayload.fornecedor, 150),
+      cotacaoNumero: clip(cleanPayload.cotacaoNumero, 100),
+      valor: clip(cleanPayload.valor, 60),
+      enviadoEmail: cleanPayload.enviadoEmail,
+      autorizadoRegional: cleanPayload.autorizadoRegional,
+      autorizadoFornecedor: cleanPayload.autorizadoFornecedor,
+      updatedBy: clip(actorName, 120),
+      updatedAt: now,
+    });
+    const h = buildHistoryDoc(
+      'orcamentos',
+      id,
+      'editado',
+      `${fornecedor} · ${cotacao}`,
+      actorName,
+      actorUid,
+      diffs.length > 0 ? diffs : [{ field: 'Registro', from: 'Salvo', to: 'Regravado' }],
+      now
+    );
+    batch.set(doc(firestore, 'historico', h.id), h.data);
+  } else {
+    const id = sanitizeId(generateId());
+    const rec: OrcamentoRecord = {
+      id,
+      ...cleanPayload,
+      createdBy: actorName,
+      updatedBy: actorName,
+      createdAt: now,
+      updatedAt: now,
+    };
+    batch.set(doc(firestore, 'orcamentos', id), toFirestoreOrcamento(rec, actorUid));
+    const h = buildHistoryDoc(
+      'orcamentos',
+      id,
+      'criado',
+      `${fornecedor} · ${cotacao}`,
+      actorName,
+      actorUid,
+      [
+        { field: 'Ordem de Serviço', from: '', to: os },
+        { field: 'Valor', from: '', to: valor },
+      ],
+      now
+    );
+    batch.set(doc(firestore, 'historico', h.id), h.data);
+  }
+
+  try {
+    await batch.commit();
+    return { ok: true };
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      editing ? OperationType.UPDATE : OperationType.CREATE,
+      'orcamentos'
+    );
+  }
+}
+
+export async function toggleOrcamentoChecklistCloud(
+  record: OrcamentoRecord,
+  field: 'enviadoEmail' | 'autorizadoRegional' | 'autorizadoFornecedor',
+  actorName: string,
+  actorUid: string
+): Promise<void> {
+  const id = sanitizeId(record.id);
+  const now = new Date().toISOString();
+  const nextVal = !record[field];
+  const labelMap = {
+    enviadoEmail: 'Enviado e-mail',
+    autorizadoRegional: 'Autorizado regional',
+    autorizadoFornecedor: 'Autorizado fornecedor',
+  };
+  const batch = writeBatch(firestore);
+  batch.update(doc(firestore, 'orcamentos', id), {
+    [field]: nextVal,
+    updatedBy: clip(actorName, 120),
+    updatedAt: now,
+  });
+  const h = buildHistoryDoc(
+    'orcamentos',
+    id,
+    'editado',
+    `${record.fornecedor} · ${record.cotacaoNumero}`,
+    actorName,
+    actorUid,
+    [{ field: labelMap[field], from: record[field] ? 'Sim' : 'Não', to: nextVal ? 'Sim' : 'Não' }],
+    now
+  );
+  batch.set(doc(firestore, 'historico', h.id), h.data);
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `orcamentos/${id}`);
+  }
+}
+
+export async function deleteOrcamentoCloud(
+  record: OrcamentoRecord,
+  actorName: string,
+  actorUid: string
+): Promise<void> {
+  const id = sanitizeId(record.id);
+  const now = new Date().toISOString();
+  const batch = writeBatch(firestore);
+  batch.delete(doc(firestore, 'orcamentos', id));
+  const h = buildHistoryDoc(
+    'orcamentos',
+    id,
+    'excluido',
+    `${record.fornecedor} · ${record.cotacaoNumero}`,
+    actorName,
+    actorUid,
+    [{ field: 'Ordem de Serviço', from: record.ordemServico, to: 'Excluído' }],
+    now
+  );
+  batch.set(doc(firestore, 'historico', h.id), h.data);
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `orcamentos/${id}`);
+  }
+}
+
+// ==========================================
+// BULK BACKUP IMPORT
+// ==========================================
 
 export async function uploadFullDatabaseToCloud(
-  dbData: AppDatabase,
+  dbData: Partial<AppDatabase>,
   ownerUid: string
 ): Promise<void> {
   const getExistingIds = async (colName: string, maxDocs = 500): Promise<Set<string>> => {
@@ -202,18 +1501,20 @@ export async function uploadFullDatabaseToCloud(
 
   const [
     existingEntradas,
+    existingDevolucoes,
     existingSaidas,
+    existingProtocolos,
     existingAssistencias,
     existingOrcamentos,
     existingHistorico,
-    existingUsers,
   ] = await Promise.all([
     getExistingIds('entradas', 500),
+    getExistingIds('devolucoes', 500),
     getExistingIds('saidas', 500),
+    getExistingIds('protocolosEnvio', 500),
     getExistingIds('assistencias', 500),
     getExistingIds('orcamentos', 500),
     getExistingIds('historico', 500),
-    getExistingIds('appUsers', 200),
   ]);
 
   type BatchOp = {
@@ -225,7 +1526,7 @@ export async function uploadFullDatabaseToCloud(
 
   const operations: BatchOp[] = [];
 
-  for (const e of dbData.entradas) {
+  for (const e of dbData.entradas || []) {
     const id = sanitizeId(e.id);
     const full = toFirestoreEntrada(e, ownerUid);
     if (existingEntradas.has(id)) {
@@ -239,6 +1540,7 @@ export async function uploadFullDatabaseToCloud(
           protocoloEntrada: full.protocoloEntrada,
           equipamento: full.equipamento,
           patrimonio: full.patrimonio,
+          nomeComputador: full.nomeComputador,
           descricao: full.descricao,
           unidade: full.unidade,
           setor: full.setor,
@@ -254,7 +1556,37 @@ export async function uploadFullDatabaseToCloud(
     }
   }
 
-  for (const s of dbData.saidas) {
+  for (const d of dbData.devolucoes || []) {
+    const id = sanitizeId(d.id);
+    const full = toFirestoreDevolucao(d, ownerUid);
+    if (existingDevolucoes.has(id)) {
+      operations.push({
+        type: 'update',
+        col: 'devolucoes',
+        id,
+        data: {
+          ano: full.ano,
+          mes: full.mes,
+          protocoloDevolucao: full.protocoloDevolucao,
+          equipamento: full.equipamento,
+          patrimonio: full.patrimonio,
+          descricao: full.descricao,
+          unidade: full.unidade,
+          setor: full.setor,
+          motivoDevolucao: full.motivoDevolucao,
+          acompanhaAlgo: full.acompanhaAlgo,
+          acompanhaDescricao: full.acompanhaDescricao,
+          status: full.status,
+          updatedBy: full.updatedBy,
+          updatedAt: full.updatedAt,
+        },
+      });
+    } else {
+      operations.push({ type: 'set', col: 'devolucoes', id, data: full });
+    }
+  }
+
+  for (const s of dbData.saidas || []) {
     const id = sanitizeId(s.id);
     const full = toFirestoreSaida(s, ownerUid);
     if (existingSaidas.has(id)) {
@@ -281,7 +1613,33 @@ export async function uploadFullDatabaseToCloud(
     }
   }
 
-  for (const a of dbData.assistencias) {
+  for (const p of dbData.protocolosEnvio || []) {
+    const id = sanitizeId(p.id);
+    const full = toFirestoreProtocoloEnvio(p, ownerUid);
+    if (existingProtocolos.has(id)) {
+      operations.push({
+        type: 'update',
+        col: 'protocolosEnvio',
+        id,
+        data: {
+          protocolCode: full.protocolCode,
+          items: full.items,
+          observacoes: full.observacoes,
+          sedeRemetente: full.sedeRemetente,
+          sedeDestino: full.sedeDestino,
+          createdAtISO: full.createdAtISO,
+          createdByName: full.createdByName,
+          motoristaName: full.motoristaName,
+          updatedBy: full.updatedBy,
+          updatedAt: full.updatedAt,
+        },
+      });
+    } else {
+      operations.push({ type: 'set', col: 'protocolosEnvio', id, data: full });
+    }
+  }
+
+  for (const a of dbData.assistencias || []) {
     const id = sanitizeId(a.id);
     const full = toFirestoreAssistencia(a, ownerUid);
     if (existingAssistencias.has(id)) {
@@ -313,7 +1671,7 @@ export async function uploadFullDatabaseToCloud(
     }
   }
 
-  for (const o of dbData.orcamentos) {
+  for (const o of dbData.orcamentos || []) {
     const id = sanitizeId(o.id);
     const full = toFirestoreOrcamento(o, ownerUid);
     if (existingOrcamentos.has(id)) {
@@ -339,7 +1697,7 @@ export async function uploadFullDatabaseToCloud(
     }
   }
 
-  for (const h of dbData.historico) {
+  for (const h of dbData.historico || []) {
     const id = sanitizeId(h.id);
     if (!existingHistorico.has(id)) {
       operations.push({
@@ -348,29 +1706,6 @@ export async function uploadFullDatabaseToCloud(
         id,
         data: toFirestoreHistorico(h, ownerUid),
       });
-    }
-  }
-
-  for (const u of dbData.users) {
-    const id = sanitizeId(u.id);
-    const full = toFirestoreAppUser(u, ownerUid);
-    if (existingUsers.has(id)) {
-      const userPatch: Record<string, unknown> = {
-        passwordHash: full.passwordHash,
-        blocked: u.role === 'master' ? false : Boolean(full.blocked),
-        passwordResetRequired: Boolean(full.passwordResetRequired),
-      };
-      if (full.lastLoginAt) {
-        userPatch.lastLoginAt = full.lastLoginAt;
-      }
-      operations.push({
-        type: 'update',
-        col: 'appUsers',
-        id,
-        data: userPatch,
-      });
-    } else {
-      operations.push({ type: 'set', col: 'appUsers', id, data: full });
     }
   }
 
@@ -394,130 +1729,166 @@ export async function uploadFullDatabaseToCloud(
   }
 }
 
-export async function fetchFullDatabaseFromCloud(): Promise<AppDatabase> {
-  const fetchCol = async <T,>(colName: string, maxDocs = 500): Promise<T[]> => {
-    try {
-      const snap = await getDocs(query(collection(firestore, colName), limit(maxDocs)));
-      return snap.docs.map((d) => d.data() as T);
-    } catch (error) {
-      handleFirestoreError(error, OperationType.LIST, colName);
-    }
-  };
+// ==========================================
+// REAL-TIME LISTENERS
+// ==========================================
 
-  const [entradas, saidas, assistencias, orcamentos, historico, users] = await Promise.all([
-    fetchCol<EntradaMaterial>('entradas', 500),
-    fetchCol<SaidaMaterial>('saidas', 500),
-    fetchCol<AssistenciaRecord>('assistencias', 500),
-    fetchCol<OrcamentoRecord>('orcamentos', 500),
-    fetchCol<HistoryEntry>('historico', 500),
-    fetchCol<AppUser>('appUsers', 200),
-  ]);
-
-  return {
-    entradas,
-    devolucoes: [],
-    saidas,
-    protocolosEnvio: [],
-    assistencias,
-    orcamentos,
-    historico,
-    users: ensureMasterUser(users),
-  };
+export interface CloudSubscriptionCallbacks {
+  currentUid: string;
+  isMaster: boolean;
+  onData: (partial: {
+    entradas?: EntradaMaterial[];
+    devolucoes?: DevolucaoMaterial[];
+    saidas?: SaidaMaterial[];
+    protocolosEnvio?: ProtocoloEnvioRecord[];
+    assistencias?: AssistenciaRecord[];
+    orcamentos?: OrcamentoRecord[];
+    historico?: HistoryEntry[];
+    collaborators?: CollaboratorProfileDoc[];
+    blockedIds?: Set<string>;
+  }) => void;
+  onBlockedSelf?: () => void;
+  onRemoteUpdate?: (message: string) => void;
+  onReady?: () => void;
 }
 
-export function subscribeToCloudCollections(
-  onUpdate: (partial: Partial<AppDatabase>) => void,
-  onSyncReady?: () => void
-): () => void {
+export function subscribeToCloudCollections(cb: CloudSubscriptionCallbacks): () => void {
+  let disposed = false;
   const readyState = {
     entradas: false,
+    devolucoes: false,
     saidas: false,
+    protocolosEnvio: false,
     assistencias: false,
     orcamentos: false,
     historico: false,
-    users: false,
+    collaborators: false,
   };
-  let notified = false;
+  let notifiedReady = false;
+
   const markReady = (key: keyof typeof readyState) => {
     readyState[key] = true;
-    if (!notified && Object.values(readyState).every(Boolean)) {
-      notified = true;
-      onSyncReady?.();
+    if (!notifiedReady && Object.values(readyState).every(Boolean)) {
+      notifiedReady = true;
+      cb.onReady?.();
     }
   };
 
-  const unsubEntradas = onSnapshot(
-    query(collection(firestore, 'entradas'), limit(500)),
-    (snap) => {
-      onUpdate({
-        entradas: snap.docs.map((d) => d.data() as EntradaMaterial),
-      });
-      markReady('entradas');
-    },
-    (err) => handleFirestoreError(err, OperationType.LIST, 'entradas')
-  );
+  const labelMap: Record<keyof typeof readyState, string> = {
+    entradas: 'Entradas de material atualizadas por outro colaborador.',
+    devolucoes: 'Devoluções atualizadas por outro colaborador.',
+    saidas: 'Saídas atualizadas por outro colaborador.',
+    protocolosEnvio: 'Protocolos de envio atualizados por outro colaborador.',
+    assistencias: 'Assistências atualizadas por outro colaborador.',
+    orcamentos: 'Orçamentos atualizados por outro colaborador.',
+    historico: '',
+    collaborators: '',
+  };
 
-  const unsubSaidas = onSnapshot(
-    query(collection(firestore, 'saidas'), limit(500)),
-    (snap) => {
-      onUpdate({
-        saidas: snap.docs.map((d) => d.data() as SaidaMaterial),
-      });
-      markReady('saidas');
-    },
-    (err) => handleFirestoreError(err, OperationType.LIST, 'saidas')
-  );
+  const attachCol = <T,>(
+    key: keyof typeof readyState,
+    colName: string,
+    maxDocs: number,
+    mapper: (items: T[]) => void
+  ) => {
+    let initialized = false;
+    return onSnapshot(
+      query(collection(firestore, colName), limit(maxDocs)),
+      (snap) => {
+        if (disposed) return;
+        const docs = snap.docs.map((d) => d.data() as T);
+        mapper(docs);
+        if (
+          initialized &&
+          !snap.metadata.hasPendingWrites &&
+          snap.docChanges().length > 0 &&
+          labelMap[key]
+        ) {
+          cb.onRemoteUpdate?.(labelMap[key]);
+        }
+        initialized = true;
+        markReady(key);
+      },
+      (err) => {
+        if (disposed) return;
+        handleFirestoreError(err, OperationType.LIST, colName);
+      }
+    );
+  };
 
-  const unsubAssistencias = onSnapshot(
-    query(collection(firestore, 'assistencias'), limit(500)),
-    (snap) => {
-      onUpdate({
-        assistencias: snap.docs.map((d) => d.data() as AssistenciaRecord),
-      });
-      markReady('assistencias');
-    },
-    (err) => handleFirestoreError(err, OperationType.LIST, 'assistencias')
-  );
+  const unsubs: (() => void)[] = [
+    attachCol<EntradaMaterial>('entradas', 'entradas', 500, (entradas) =>
+      cb.onData({ entradas })
+    ),
+    attachCol<DevolucaoMaterial>('devolucoes', 'devolucoes', 500, (devolucoes) =>
+      cb.onData({ devolucoes })
+    ),
+    attachCol<SaidaMaterial>('saidas', 'saidas', 500, (saidas) => cb.onData({ saidas })),
+    attachCol<ProtocoloEnvioRecord>(
+      'protocolosEnvio',
+      'protocolosEnvio',
+      500,
+      (protocolosEnvio) => cb.onData({ protocolosEnvio })
+    ),
+    attachCol<AssistenciaRecord>('assistencias', 'assistencias', 500, (assistencias) =>
+      cb.onData({ assistencias })
+    ),
+    attachCol<OrcamentoRecord>('orcamentos', 'orcamentos', 500, (orcamentos) =>
+      cb.onData({ orcamentos })
+    ),
+    attachCol<HistoryEntry>('historico', 'historico', 500, (historico) =>
+      cb.onData({
+        historico: historico.sort(
+          (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+        ),
+      })
+    ),
+    attachCol<CollaboratorProfileDoc>(
+      'collaborators',
+      'collaborators',
+      200,
+      (collaborators) => cb.onData({ collaborators })
+    ),
+  ];
 
-  const unsubOrcamentos = onSnapshot(
-    query(collection(firestore, 'orcamentos'), limit(500)),
-    (snap) => {
-      onUpdate({
-        orcamentos: snap.docs.map((d) => d.data() as OrcamentoRecord),
-      });
-      markReady('orcamentos');
-    },
-    (err) => handleFirestoreError(err, OperationType.LIST, 'orcamentos')
-  );
-
-  const unsubHistorico = onSnapshot(
-    query(collection(firestore, 'historico'), limit(500)),
-    (snap) => {
-      onUpdate({
-        historico: snap.docs.map((d) => d.data() as HistoryEntry),
-      });
-      markReady('historico');
-    },
-    (err) => handleFirestoreError(err, OperationType.LIST, 'historico')
-  );
-
-  const unsubUsers = onSnapshot(
-    query(collection(firestore, 'appUsers'), limit(200)),
-    (snap) => {
-      onUpdate({
-        users: snap.docs.map((d) => d.data() as AppUser),
-      });
-      markReady('users');
-    },
-    (err) => handleFirestoreError(err, OperationType.LIST, 'appUsers')
-  );
+  if (cb.isMaster) {
+    unsubs.push(
+      onSnapshot(
+        query(collection(firestore, 'blockedUsers'), limit(200)),
+        (snap) => {
+          if (disposed) return;
+          cb.onData({ blockedIds: new Set(snap.docs.map((d) => d.id)) });
+        },
+        (err) => {
+          if (disposed) return;
+          handleFirestoreError(err, OperationType.LIST, 'blockedUsers');
+        }
+      )
+    );
+  } else {
+    const safeUid = sanitizeId(cb.currentUid);
+    unsubs.push(
+      onSnapshot(
+        doc(firestore, 'blockedUsers', safeUid),
+        (snap) => {
+          if (disposed) return;
+          if (snap.exists()) {
+            disposed = true;
+            cb.onBlockedSelf?.();
+          }
+        },
+        (err) => {
+          if (disposed) return;
+          handleFirestoreError(err, OperationType.GET, `blockedUsers/${safeUid}`);
+        }
+      )
+    );
+  }
 
   return () => {
-    unsubEntradas();
-    unsubSaidas();
-    unsubAssistencias();
-    unsubOrcamentos();
-    unsubHistorico();
-    unsubUsers();
+    disposed = true;
+    for (const u of unsubs) {
+      u();
+    }
   };
 }
