@@ -610,6 +610,7 @@ export default function App() {
   };
 
   const handleExportJSON = () => {
+    if (!currentUser || !isMaster) return;
     const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -640,10 +641,12 @@ export default function App() {
   };
 
   const handleExportCSV = () => {
+    if (!currentUser || !isMaster) return;
     const headers = [
       'Patrimonio',
       'Nome do Computador',
       'Protocolo Entrada',
+      'Data de Entrada',
       'Ano',
       'Mes',
       'Equipamento',
@@ -662,6 +665,7 @@ export default function App() {
         e.patrimonio,
         e.nomeComputador || '',
         e.protocoloEntrada,
+        e.dataEntrada || e.createdAt.slice(0, 10),
         e.ano,
         e.mes,
         e.equipamento,
@@ -678,6 +682,7 @@ export default function App() {
         d.patrimonio,
         '',
         d.protocoloDevolucao,
+        d.createdAt.slice(0, 10),
         d.ano,
         d.mes,
         d.equipamento,
@@ -801,6 +806,7 @@ export default function App() {
               }}
               onExportJSON={handleExportJSON}
               onExportCSV={handleExportCSV}
+              isMaster={isMaster}
             />
           )}
 

@@ -3,6 +3,11 @@ import { Check, Layers, Pencil, Plus, RotateCcw, Search, Trash2 } from 'lucide-r
 import {
   EQUIPAMENTOS_LIST,
   formatDateBR,
+  formatPendingDuration,
+  getDaysElapsed,
+  getEntradaDateISO,
+  getEntradaStartMs,
+  getTodayISO,
   MESES_LIST,
   normalizePatrimonio,
   STATUS_LABELS,
@@ -43,6 +48,7 @@ const getInitialForm = () => {
   return {
     ano: String(now.getFullYear()),
     mes: String(now.getMonth() + 1).padStart(2, '0'),
+    dataEntrada: getTodayISO(),
     protocoloEntrada: '',
     equipamento: '',
     patrimonio: '',
@@ -127,6 +133,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
       setForm({
         ano: editingEntrada.ano,
         mes: editingEntrada.mes,
+        dataEntrada: getEntradaDateISO(editingEntrada) || getTodayISO(),
         protocoloEntrada: editingEntrada.protocoloEntrada,
         equipamento: editingEntrada.equipamento,
         patrimonio: editingEntrada.patrimonio,
@@ -252,6 +259,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
       data: {
         ano: form.ano.trim(),
         mes: form.mes.trim(),
+        dataEntrada: form.dataEntrada.trim() || getTodayISO(),
         protocoloEntrada: form.protocoloEntrada.trim(),
         equipamento: form.equipamento,
         patrimonio: form.patrimonio.trim(),
@@ -321,6 +329,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
         ...item,
         ano: validated.data.ano,
         mes: validated.data.mes,
+        dataEntrada: validated.data.dataEntrada,
         protocoloEntrada: validated.data.protocoloEntrada,
       })),
       { ...validated.data, tempId: generateId() },
@@ -346,6 +355,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
     setForm({
       ano: target.ano,
       mes: target.mes,
+      dataEntrada: target.dataEntrada || getTodayISO(),
       protocoloEntrada: target.protocoloEntrada,
       equipamento: target.equipamento,
       patrimonio: target.patrimonio,
@@ -410,6 +420,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
 
     const headerAno = form.ano.trim() || pendingItems[0].ano;
     const headerMes = form.mes.trim() || pendingItems[0].mes;
+    const headerDataEntrada = form.dataEntrada.trim() || pendingItems[0].dataEntrada || getTodayISO();
     const headerProto = form.protocoloEntrada.trim() || pendingItems[0].protocoloEntrada;
 
     if (!headerAno || !headerMes) {
@@ -425,6 +436,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
       ...rest,
       ano: headerAno,
       mes: headerMes,
+      dataEntrada: headerDataEntrada,
       protocoloEntrada: headerProto,
     }));
 
@@ -528,7 +540,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <label htmlFor="entrada-ano" className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5">
                 Ano *
@@ -565,6 +577,34 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                   </option>
                 ))}
               </datalist>
+            </div>
+
+            <div>
+              <label
+                htmlFor="entrada-data"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
+              >
+                Data de Entrada *
+              </label>
+              <input
+                id="entrada-data"
+                type="date"
+                value={form.dataEntrada}
+                onChange={(e) => {
+                  const nextDate = e.target.value;
+                  setForm((prev) => ({
+                    ...prev,
+                    dataEntrada: nextDate,
+                    ...( /^\d{4}-\d{2}-\d{2}$/.test(nextDate)
+                      ? {
+                          ano: nextDate.slice(0, 4),
+                          mes: nextDate.slice(5, 7),
+                        }
+                      : {}),
+                  }));
+                }}
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm tabular-nums text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+              />
             </div>
 
             <div>
@@ -1048,7 +1088,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-300 bg-slate-200/75 text-xs font-medium text-slate-600 dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-300">
-                  <th className="py-3 pl-5 pr-3 whitespace-nowrap">Ano / Mês</th>
+                  <th className="py-3 pl-5 pr-3 whitespace-nowrap">Data / Período</th>
                   <th className="py-3 px-3 whitespace-nowrap">Protocolo</th>
                   <th className="py-3 px-3 whitespace-nowrap">Patrimônio / Computador</th>
                   <th className="py-3 px-3 whitespace-nowrap">Equipamento / Descrição</th>
@@ -1059,15 +1099,24 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-300/75 dark:divide-neutral-800 text-sm">
-                {filteredEntries.map(({ entrada, status }) => (
+                {filteredEntries.map(({ entrada, status }) => {
+                  const entradaDateISO = getEntradaDateISO(entrada);
+                  const elapsedMs = Math.max(0, Date.now() - getEntradaStartMs(entrada));
+                  const daysOpen = getDaysElapsed(elapsedMs);
+                  return (
                   <tr
                     key={entrada.id}
                     className={`transition-colors ${
                       editingEntrada?.id === entrada.id ? 'bg-red-100/50 dark:bg-red-950/35' : 'hover:bg-slate-200/50 dark:hover:bg-neutral-800/60'
                     }`}
                   >
-                    <td className="py-3 pl-5 pr-3 font-mono text-xs tabular-nums text-slate-700 dark:text-neutral-300 whitespace-nowrap">
-                      {entrada.mes}/{entrada.ano}
+                    <td className="py-3 pl-5 pr-3 font-mono text-xs tabular-nums whitespace-nowrap">
+                      <div className="font-medium text-slate-900 dark:text-neutral-100">
+                        {formatDateBR(entradaDateISO)}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-neutral-400">
+                        {entrada.mes}/{entrada.ano}
+                      </div>
                     </td>
                     <td className="py-3 px-3 font-mono text-xs tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
                       {entrada.protocoloEntrada}
@@ -1103,9 +1152,19 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                     </td>
                     <td className="py-3 px-3 whitespace-nowrap">
                       <StatusBadge status={status} compact />
-                      <div className="text-[11px] text-slate-400 dark:text-neutral-500 mt-1 font-mono tabular-nums">
-                        {formatDateBR(entrada.updatedAt)}
-                      </div>
+                      {status !== 'concluido' && (
+                        <div
+                          className={`text-[11px] mt-1 font-mono font-semibold tabular-nums ${
+                            daysOpen >= 15
+                              ? 'text-red-700 dark:text-red-400'
+                              : daysOpen >= 7
+                                ? 'text-amber-700 dark:text-amber-400'
+                                : 'text-slate-600 dark:text-neutral-300'
+                          }`}
+                        >
+                          Há {formatPendingDuration(elapsedMs)}
+                        </div>
+                      )}
                       {(entrada.updatedBy || entrada.createdBy) && (
                         <div className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5 truncate max-w-[140px]">
                           Por: {entrada.updatedBy || entrada.createdBy}
@@ -1149,7 +1208,8 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

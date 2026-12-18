@@ -52,9 +52,9 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'id', 'ano', 'mes', 'protocoloEntrada', 'equipamento', 'patrimonio',
-          'nomeComputador', 'descricao', 'unidade', 'setor', 'defeitoRelatado',
-          'acompanhaAlgo', 'acompanhaDescricao', 'createdBy', 'updatedBy',
-          'createdAt', 'updatedAt', 'ownerUid'
+          'nomeComputador', 'dataEntrada', 'descricao', 'unidade', 'setor',
+          'defeitoRelatado', 'acompanhaAlgo', 'acompanhaDescricao', 'createdBy',
+          'updatedBy', 'createdAt', 'updatedAt', 'ownerUid'
         ])
         && isValidId(data.id)
         && data.ano is string && data.ano.size() >= 1 && data.ano.size() <= 10
@@ -63,6 +63,7 @@ service cloud.firestore {
         && data.equipamento is string && data.equipamento.size() >= 1 && data.equipamento.size() <= 120
         && data.patrimonio is string && data.patrimonio.size() >= 1 && data.patrimonio.size() <= 100
         && isOptionalString(data, 'nomeComputador', 120)
+        && isOptionalString(data, 'dataEntrada', 32)
         && data.descricao is string && data.descricao.size() <= 1000
         && data.unidade is string && data.unidade.size() >= 1 && data.unidade.size() <= 150
         && data.setor is string && data.setor.size() >= 1 && data.setor.size() <= 150
@@ -286,8 +287,8 @@ service cloud.firestore {
         && incoming().ownerUid == existing().ownerUid
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'ano', 'mes', 'protocoloEntrada', 'equipamento', 'patrimonio',
-          'nomeComputador', 'descricao', 'unidade', 'setor', 'defeitoRelatado',
-          'acompanhaAlgo', 'acompanhaDescricao', 'updatedBy', 'updatedAt'
+          'nomeComputador', 'dataEntrada', 'descricao', 'unidade', 'setor',
+          'defeitoRelatado', 'acompanhaAlgo', 'acompanhaDescricao', 'updatedBy', 'updatedAt'
         ]);
       allow delete: if isActiveCollaborator() && isValidId(entradaId);
     }

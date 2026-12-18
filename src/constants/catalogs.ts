@@ -214,3 +214,57 @@ export function formatDateTimePtBR(isoStr: string): string {
     minute: '2-digit',
   });
 }
+
+export function getEntradaDateISO(entrada: { dataEntrada?: string; createdAt: string }): string {
+  if (entrada.dataEntrada && /^\d{4}-\d{2}-\d{2}$/.test(entrada.dataEntrada)) {
+    return entrada.dataEntrada;
+  }
+  if (entrada.createdAt && entrada.createdAt.length >= 10) {
+    return entrada.createdAt.slice(0, 10);
+  }
+  return '';
+}
+
+export function getEntradaStartMs(
+  entrada: { dataEntrada?: string; createdAt: string },
+  fallbackMs = Date.now()
+): number {
+  const createdMs = new Date(entrada.createdAt).getTime();
+  if (entrada.dataEntrada && /^\d{4}-\d{2}-\d{2}$/.test(entrada.dataEntrada)) {
+    if (!Number.isNaN(createdMs) && entrada.createdAt.startsWith(entrada.dataEntrada)) {
+      return createdMs;
+    }
+    const localMs = new Date(`${entrada.dataEntrada}T08:00:00`).getTime();
+    if (!Number.isNaN(localMs)) return localMs;
+  }
+  return Number.isNaN(createdMs) ? fallbackMs : createdMs;
+}
+
+export function getDateOnlyStartMs(dateStr: string | undefined, fallbackMs: number): number {
+  if (dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    const ms = new Date(`${dateStr}T08:00:00`).getTime();
+    if (!Number.isNaN(ms)) return ms;
+  }
+  return fallbackMs;
+}
+
+export function formatPendingDuration(ms: number): string {
+  const safeMs = Math.max(0, ms);
+  const totalMinutes = Math.floor(safeMs / 60000);
+  const days = Math.floor(totalMinutes / (60 * 24));
+  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+  const mins = totalMinutes % 60;
+
+  if (days > 0) {
+    return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
+  }
+  if (hours > 0) {
+    return `${hours}h ${mins}m`;
+  }
+  return mins > 0 ? `${mins}m` : '< 1m';
+}
+
+export function getDaysElapsed(ms: number): number {
+  return Math.floor(Math.max(0, ms) / 86400000);
+}
+

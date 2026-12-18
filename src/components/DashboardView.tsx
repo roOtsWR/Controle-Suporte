@@ -1,22 +1,25 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowRight,
   ArrowUpFromLine,
-  Award,
-  Calculator,
-  CheckCircle2,
   Clock,
   Download,
   FileSpreadsheet,
+  FileText,
   Package,
   Pencil,
   Search,
   Undo2,
   Wrench,
-  X,
 } from 'lucide-react';
 import {
   formatCurrencyBRL,
   formatDateBR,
+  formatPendingDuration,
+  getDateOnlyStartMs,
+  getDaysElapsed,
+  getEntradaDateISO,
+  getEntradaStartMs,
   MESES_LIST,
   normalizePatrimonio,
   parseCurrencyValue,
@@ -34,23 +37,11 @@ interface DashboardViewProps {
   onSendToSaida: (patrimonio: string) => void;
   onExportJSON: () => void;
   onExportCSV: () => void;
+  isMaster?: boolean;
 }
 
-function formatPendingDuration(ms: number): string {
-  const safeMs = Math.max(0, ms);
-  const totalMinutes = Math.floor(safeMs / 60000);
-  const days = Math.floor(totalMinutes / (60 * 24));
-  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
-  const mins = totalMinutes % 60;
-
-  if (days > 0) {
-    return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
-  }
-  if (hours > 0) {
-    return `${hours}h ${mins}m`;
-  }
-  return mins > 0 ? `${mins}m` : '< 1m';
-}
+type AttentionScope = 'all' | 'pendente' | 'assistencia';
+type BottomTab = 'equipamentos' | 'frequentes' | 'produtividade';
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   db,
@@ -60,8 +51,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onSendToSaida,
   onExportJSON,
   onExportCSV,
+  isMaster = false,
 }) => {
   const [statusFilter, setStatusFilter] = useState<'all' | EquipmentStatus>('all');
+  const [attentionScope, setAttentionScope] = useState<AttentionScope>('all');
+  const [expandAttention, setExpandAttention] = useState(false);
+  const [bottomTab, setBottomTab] = useState<BottomTab>('equipamentos');
   const [quickFilter, setQuickFilter] = useState('');
   const [unidadeFilter, setUnidadeFilter] = useState('all');
 
@@ -96,128 +91,120 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     };
   }, [entriesWithStatus]);
 
-  // Top 10 oldest equipments when clicking "Pendentes" or "Em Assistência"
-  const top10LongestOpen = useMemo(() => {
-    if (statusFilter !== 'pendente' && statusFilter !== 'assistencia') return [];
-
+  const openItemsSorted = useMemo(() => {
     return entriesWithStatus
-      .filter((item) => item.status === statusFilter)
+      .filter((item) => item.status === 'pendente' || item.status === 'assistencia')
       .map((item) => {
-        const entradaCreatedMs = new Date(item.entrada.createdAt).getTime();
-        let refStartMs = Number.isNaN(entradaCreatedMs) ? nowMs : entradaCreatedMs;
+        const entradaDateISO = getEntradaDateISO(item.entrada);
+        const entradaStartMs = getEntradaStartMs(item.entrada, nowMs);
+        const elapsedMs = Math.max(0, nowMs - entradaStartMs);
+        const daysOpen = getDaysElapsed(elapsedMs);
 
-        if (statusFilter === 'assistencia') {
+        let assistRecord = undefined;
+        let envioDateISO = '';
+        let assistElapsedMs = 0;
+        let assistDays = 0;
+
+        if (item.status === 'assistencia') {
           const patKey = normalizePatrimonio(item.entrada.patrimonio);
-          const assist = db.assistencias.find(
-            (a) => normalizePatrimonio(a.patrimonio) === patKey
-          );
-          if (assist?.dataEnvio) {
-            const envioMs = new Date(`${assist.dataEnvio}T08:00:00`).getTime();
-            if (!Number.isNaN(envioMs) && envioMs < refStartMs) {
-              refStartMs = envioMs;
-            }
+          const entradaCreatedMs = new Date(item.entrada.createdAt).getTime();
+          const candidates = db.assistencias
+            .filter((a) => normalizePatrimonio(a.patrimonio) === patKey)
+            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+          assistRecord =
+            candidates.find((a) => new Date(a.createdAt).getTime() >= entradaCreatedMs) ??
+            candidates[0];
+          if (assistRecord?.dataEnvio) {
+            envioDateISO = assistRecord.dataEnvio;
+            const envioMs = getDateOnlyStartMs(assistRecord.dataEnvio, entradaStartMs);
+            assistElapsedMs = Math.max(0, nowMs - envioMs);
+            assistDays = getDaysElapsed(assistElapsedMs);
           }
         }
 
-        const elapsedMs = Math.max(0, nowMs - refStartMs);
-        const daysOpen = Math.floor(elapsedMs / 86400000);
         return {
           ...item,
-          refStartMs,
+          entradaDateISO,
+          entradaStartMs,
           elapsedMs,
           daysOpen,
+          envioDateISO,
+          assistElapsedMs,
+          assistDays,
+          assistenciaTecnica: assistRecord?.assistenciaTecnica || '',
         };
       })
-      .sort((a, b) => b.elapsedMs - a.elapsedMs)
-      .slice(0, 10);
-  }, [entriesWithStatus, statusFilter, db.assistencias, nowMs]);
+      .sort((a, b) => b.elapsedMs - a.elapsedMs);
+  }, [entriesWithStatus, db.assistencias, nowMs]);
 
-  // Ranking of users who filled in the most information in the application
-  const userContributionRanking = useMemo(() => {
-    const map = new Map<
-      string,
-      { username: string; criados: number; editados: number; total: number }
-    >();
-
-    const ensureUserBucket = (rawName?: string) => {
-      const name = (rawName || '').trim();
-      if (!name || name === 'Sistema') return null;
-      const key = name.toLowerCase();
-      if (!map.has(key)) {
-        map.set(key, { username: name, criados: 0, editados: 0, total: 0 });
-      }
-      return map.get(key)!;
-    };
-
-    for (const u of db.users) {
-      ensureUserBucket(u.username);
-    }
-
-    if (db.historico.length > 0) {
-      for (const h of db.historico) {
-        if (h.action === 'excluido') continue;
-        const bucket = ensureUserBucket(h.performedBy);
-        if (!bucket) continue;
-        if (h.action === 'criado') {
-          bucket.criados += 1;
-          bucket.total += 1;
-        } else if (h.action === 'editado') {
-          bucket.editados += 1;
-          bucket.total += 1;
-        }
-      }
-    } else {
-      const allRecords = [
-        ...db.entradas,
-        ...db.devolucoes,
-        ...db.saidas,
-        ...db.protocolosEnvio,
-        ...db.assistencias,
-        ...db.orcamentos,
-      ];
-      for (const rec of allRecords) {
-        const bucket = ensureUserBucket(rec.updatedBy || rec.createdBy);
-        if (bucket) {
-          bucket.criados += 1;
-          bucket.total += 1;
-        }
-      }
-    }
-
-    return Array.from(map.values()).sort(
-      (a, b) => b.total - a.total || b.criados - a.criados || a.username.localeCompare(b.username, 'pt-BR')
-    );
-  }, [db]);
-
-  const maxUserContribution = useMemo(
-    () => Math.max(1, ...userContributionRanking.map((u) => u.total)),
-    [userContributionRanking]
+  const longestSuporte = useMemo(
+    () => openItemsSorted.find((i) => i.status === 'pendente') ?? null,
+    [openItemsSorted]
   );
 
-  const orcamentosStats = useMemo(() => {
-    let totalValor = 0;
-    let pendentesAutorizacao = 0;
-    for (const orc of db.orcamentos) {
-      totalValor += parseCurrencyValue(orc.valor);
-      if (!orc.autorizadoRegional || !orc.autorizadoFornecedor) {
-        pendentesAutorizacao += 1;
-      }
-    }
-    return {
-      total: db.orcamentos.length,
-      totalValor,
-      pendentesAutorizacao,
-    };
-  }, [db.orcamentos]);
+  const longestAssistencia = useMemo(
+    () => openItemsSorted.find((i) => i.status === 'assistencia') ?? null,
+    [openItemsSorted]
+  );
+
+  const filteredAttention = useMemo(() => {
+    const base =
+      attentionScope === 'all'
+        ? openItemsSorted
+        : openItemsSorted.filter((i) => i.status === attentionScope);
+    return base.slice(0, 10);
+  }, [openItemsSorted, attentionScope]);
+
+  const visibleAttention = expandAttention
+    ? filteredAttention
+    : filteredAttention.slice(0, 5);
+
+  const longestOpenDays = openItemsSorted[0]?.daysOpen ?? 0;
 
   const assistenciaStats = useMemo(() => {
-    const naAutorizada = db.assistencias.filter((a) => a.situacaoServico === 'Na autorizada').length;
+    const naAutorizada = db.assistencias.filter(
+      (a) => a.situacaoServico === 'Na autorizada'
+    ).length;
     const valorTotal = db.assistencias.reduce(
       (sum, a) => sum + parseCurrencyValue(a.valorServico),
       0
     );
     return { naAutorizada, valorTotal };
   }, [db.assistencias]);
+
+  const orcamentosStats = useMemo(() => {
+    let totalValor = 0;
+    let valorAprovado = 0;
+    let pendentesAutorizacao = 0;
+    for (const orc of db.orcamentos) {
+      const val = parseCurrencyValue(orc.valor);
+      totalValor += val;
+      if (orc.autorizadoRegional && orc.autorizadoFornecedor) {
+        valorAprovado += val;
+      } else {
+        pendentesAutorizacao += 1;
+      }
+    }
+    return {
+      total: db.orcamentos.length,
+      totalValor,
+      valorAprovado,
+      pendentesAutorizacao,
+    };
+  }, [db.orcamentos]);
+
+  const volumeByUnidade = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const e of db.entradas) {
+      const u = e.unidade.trim() || 'Sem unidade';
+      map.set(u, (map.get(u) ?? 0) + 1);
+    }
+    return Array.from(map.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR'))
+      .slice(0, 5);
+  }, [db.entradas]);
+
+  const maxUnidadeVolume = Math.max(1, volumeByUnidade[0]?.[1] ?? 1);
 
   const unidades = useMemo(() => {
     const set = new Set<string>();
@@ -230,38 +217,79 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const topEquipamentos = useMemo(() => {
     const map = new Map<string, number>();
     for (const e of db.entradas) {
-      map.set(e.equipamento, (map.get(e.equipamento) ?? 0) + 1);
+      const nome = e.equipamento.trim() || 'Não informado';
+      map.set(nome, (map.get(nome) ?? 0) + 1);
     }
     return Array.from(map.entries())
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 5);
+      .slice(0, 6);
   }, [db.entradas]);
 
   const devolucoesStats = useMemo(() => {
     const byMaterial = new Map<string, number>();
     const unidadesSet = new Set<string>();
-    const protocolosSet = new Set<string>();
 
     for (const d of db.devolucoes) {
       const equip = d.equipamento.trim() || 'Não informado';
       byMaterial.set(equip, (byMaterial.get(equip) ?? 0) + 1);
       if (d.unidade.trim()) unidadesSet.add(d.unidade.trim());
-      if (d.protocoloDevolucao.trim()) {
-        protocolosSet.add(d.protocoloDevolucao.trim().toLowerCase());
-      }
     }
 
     const topMateriais = Array.from(byMaterial.entries())
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR'))
-      .slice(0, 5);
+      .slice(0, 6);
 
     return {
       total: db.devolucoes.length,
       unidadesCount: unidadesSet.size,
-      protocolosCount: protocolosSet.size,
       topMateriais,
     };
   }, [db.devolucoes]);
+
+  const userContributionRanking = useMemo(() => {
+    const map = new Map<
+      string,
+      { username: string; criados: number; editados: number; total: number }
+    >();
+
+    const ensureBucket = (rawName?: string) => {
+      const name = (rawName || '').trim();
+      if (!name || name === 'Sistema') return null;
+      const key = name.toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, { username: name, criados: 0, editados: 0, total: 0 });
+      }
+      return map.get(key)!;
+    };
+
+    for (const u of db.users) {
+      ensureBucket(u.username);
+    }
+
+    if (db.historico.length > 0) {
+      for (const h of db.historico) {
+        if (h.action === 'excluido') continue;
+        const bucket = ensureBucket(h.performedBy);
+        if (!bucket) continue;
+        if (h.action === 'criado') {
+          bucket.criados += 1;
+          bucket.total += 1;
+        } else if (h.action === 'editado') {
+          bucket.editados += 1;
+          bucket.total += 1;
+        }
+      }
+    }
+
+    return Array.from(map.values()).sort(
+      (a, b) =>
+        b.total - a.total ||
+        b.criados - a.criados ||
+        a.username.localeCompare(b.username, 'pt-BR')
+    );
+  }, [db]);
+
+  const maxUserContribution = Math.max(1, userContributionRanking[0]?.total ?? 1);
 
   const filteredQueue = useMemo(() => {
     const q = quickFilter.trim().toLowerCase();
@@ -275,6 +303,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         entrada.protocoloEntrada,
         entrada.equipamento,
         entrada.patrimonio,
+        entrada.nomeComputador || '',
         entrada.descricao,
         entrada.unidade,
         entrada.setor,
@@ -288,549 +317,606 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     });
   }, [entriesWithStatus, statusFilter, unidadeFilter, quickFilter]);
 
+  const pct = (value: number) =>
+    counts.total > 0 ? Math.round((value / counts.total) * 100) : 0;
+
   const monthLabel = (mes: string) => {
     const found = MESES_LIST.find((m) => m.value === mes);
     return found ? found.label.split(' - ')[1] : mes;
   };
 
-  if (db.entradas.length === 0 && db.orcamentos.length === 0 && db.devolucoes.length === 0) {
+  const handleKpiSelect = (next: 'all' | EquipmentStatus) => {
+    setStatusFilter(statusFilter === next ? 'all' : next);
+    setBottomTab('equipamentos');
+  };
+
+  const isEmpty =
+    db.entradas.length === 0 &&
+    db.orcamentos.length === 0 &&
+    db.devolucoes.length === 0 &&
+    db.protocolosEnvio.length === 0;
+
+  if (isEmpty) {
     return (
       <div className="space-y-6">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-5">
-            <p className="text-xs font-medium text-slate-500 dark:text-neutral-400">Total de Entradas</p>
-            <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">0</p>
-          </div>
-          <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-5">
-            <p className="text-xs font-medium text-amber-700 dark:text-amber-400">Pendentes</p>
-            <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">0</p>
-          </div>
-          <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-5">
-            <p className="text-xs font-medium text-blue-700 dark:text-blue-400">Em Assistência</p>
-            <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">0</p>
-          </div>
-          <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-5">
-            <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Concluídos</p>
-            <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">0</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('devolucao')}
-            className="text-left rounded-xl border border-slate-300 bg-slate-100 hover:border-indigo-400 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-indigo-600 p-5 transition-colors"
-          >
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-indigo-700 dark:text-indigo-400">Devoluções</p>
-              <Undo2 className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+        <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {[
+            { label: 'Entradas', sub: 'Sem registros', accent: 'text-slate-900 dark:text-neutral-100' },
+            { label: 'Pendentes', sub: 'Aguardando ação', accent: 'text-amber-700 dark:text-amber-400' },
+            { label: 'Em Assistência', sub: 'Na autorizada', accent: 'text-blue-700 dark:text-blue-400' },
+            { label: 'Concluídos', sub: 'Saída finalizada', accent: 'text-emerald-700 dark:text-emerald-400' },
+            { label: 'Devoluções', sub: 'Unidades', accent: 'text-slate-900 dark:text-neutral-100' },
+          ].map((kpi) => (
+            <div
+              key={kpi.label}
+              className="rounded-xl border border-slate-300/80 bg-white dark:border-neutral-800 dark:bg-neutral-900 px-5 py-4"
+            >
+              <p className={`text-xs font-medium ${kpi.accent}`}>{kpi.label}</p>
+              <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
+                0
+              </p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-neutral-400">{kpi.sub}</p>
             </div>
-            <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">0</p>
-            <p className="mt-1 text-xs text-slate-500 dark:text-neutral-400">Devolução da unidade</p>
-          </button>
-        </div>
+          ))}
+        </section>
 
-        <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-8 text-center space-y-4">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-400">
-            <Package className="h-6 w-6" />
-          </div>
-          <div className="max-w-lg mx-auto space-y-1.5">
-            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-neutral-100">
-              Banco de dados compartilhado pronto para uso
+        <section className="rounded-xl border border-slate-300/80 bg-white dark:border-neutral-800 dark:bg-neutral-900 p-8 sm:p-10">
+          <div className="max-w-xl mx-auto text-center space-y-5">
+            <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-neutral-100">
+              Comece registrando a primeira movimentação
             </h2>
-            <p className="text-sm text-slate-600 dark:text-neutral-400">
-              Tudo o que você ou qualquer colaborador adicionar fica salvo na nuvem e aparece
-              instantaneamente para toda a equipe.
-            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => onNavigate('entrada')}
+                className="inline-flex items-center gap-2 rounded-lg bg-red-700 px-4 py-2.5 text-xs font-medium text-white hover:bg-red-800 transition-colors whitespace-nowrap"
+              >
+                <Package className="h-3.5 w-3.5" />
+                <span>Nova Entrada</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('devolucao')}
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-4 py-2.5 text-xs font-medium text-slate-800 hover:bg-slate-100 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 transition-colors whitespace-nowrap"
+              >
+                <Undo2 className="h-3.5 w-3.5" />
+                <span>Devolução</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('protocoloEnvio')}
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-4 py-2.5 text-xs font-medium text-slate-800 hover:bg-slate-100 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 transition-colors whitespace-nowrap"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                <span>Protocolo de Envio</span>
+              </button>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-            <button
-              type="button"
-              onClick={() => onNavigate('entrada')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-4 py-2 text-xs font-medium text-white hover:bg-red-800 transition-colors"
-            >
-              <Package className="h-3.5 w-3.5" />
-              <span>Registrar Entrada</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('devolucao')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-4 py-2 text-xs font-medium text-slate-800 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 transition-colors"
-            >
-              <Undo2 className="h-3.5 w-3.5" />
-              <span>Registrar Devolução</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('orcamentos')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-4 py-2 text-xs font-medium text-slate-800 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 transition-colors"
-            >
-              <Calculator className="h-3.5 w-3.5" />
-              <span>Novo Orçamento</span>
-            </button>
-          </div>
-        </div>
+        </section>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="text-xs text-slate-600 dark:text-neutral-400">
-          <span className="font-semibold text-red-700 dark:text-red-400">Colégio Antares</span>
-          <span className="mx-2 text-slate-300 dark:text-neutral-700">·</span>
-          <span>
-            Clique em <strong>Pendentes</strong> ou <strong>Em Assistência</strong> abaixo para ver
-            os 10 equipamentos com mais tempo em aberto.
-          </span>
+      {/* Top Executive Summary Header + Export */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-0.5">
+          <p className="text-xs font-medium text-slate-500 dark:text-neutral-400">
+            Colégio Antares · {unidades.length}{' '}
+            {unidades.length === 1 ? 'unidade ativa' : 'unidades ativas'}
+            {db.protocolosEnvio.length > 0 && (
+              <>
+                {' '}
+                · {db.protocolosEnvio.length}{' '}
+                {db.protocolosEnvio.length === 1 ? 'protocolo emitido' : 'protocolos emitidos'}
+              </>
+            )}
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={onExportCSV}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-red-300 hover:bg-red-50/70 hover:text-red-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-700 dark:hover:bg-neutral-700 dark:hover:text-white transition-colors whitespace-nowrap"
-          >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-red-700 dark:text-red-400" />
-            <span>Baixar Planilha (CSV)</span>
-          </button>
-          <button
-            type="button"
-            onClick={onExportJSON}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-red-300 hover:bg-red-50/70 hover:text-red-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-700 dark:hover:bg-neutral-700 dark:hover:text-white transition-colors whitespace-nowrap"
-          >
-            <Download className="h-3.5 w-3.5 text-red-700 dark:text-red-400" />
-            <span>Baixar JSON</span>
-          </button>
-        </div>
+        {isMaster && (
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onExportCSV}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-slate-400 hover:text-slate-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800 transition-colors whitespace-nowrap"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5 text-red-700 dark:text-red-400" />
+              <span>Exportar CSV</span>
+            </button>
+            <button
+              type="button"
+              onClick={onExportJSON}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-slate-400 hover:text-slate-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800 transition-colors whitespace-nowrap"
+            >
+              <Download className="h-3.5 w-3.5 text-slate-600 dark:text-neutral-400" />
+              <span>Backup JSON</span>
+            </button>
+          </div>
+        )}
       </div>
 
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      {/* Block 1: 5 Clean Executive KPIs */}
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <button
           type="button"
-          onClick={() => setStatusFilter('all')}
-          className={`text-left rounded-xl border p-5 transition-colors ${
+          onClick={() => handleKpiSelect('all')}
+          className={`text-left rounded-xl border px-5 py-4 transition-colors ${
             statusFilter === 'all'
-              ? 'border-red-700 bg-slate-100 ring-1 ring-red-700/15 dark:border-red-600 dark:bg-neutral-900 dark:ring-red-600/25'
-              : 'border-slate-300 bg-slate-100 hover:border-red-300 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-red-700'
+              ? 'border-red-700 bg-white dark:border-red-600 dark:bg-neutral-900'
+              : 'border-slate-300/80 bg-white hover:border-slate-400 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-neutral-600'
           }`}
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500 dark:text-neutral-400">Total de Equipamentos</span>
-            <Package className="h-4 w-4 text-red-700 dark:text-red-400" />
-          </div>
+          <span className="text-xs font-medium text-slate-500 dark:text-neutral-400">
+            Entradas
+          </span>
           <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
             {counts.total}
           </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-neutral-400">
-            {unidades.length} {unidades.length === 1 ? 'unidade atendida' : 'unidades atendidas'}
+          <p className="mt-1 text-xs text-slate-500 dark:text-neutral-400 tabular-nums">
+            {openItemsSorted.length} em aberto
           </p>
         </button>
 
         <button
           type="button"
-          onClick={() => setStatusFilter(statusFilter === 'pendente' ? 'all' : 'pendente')}
-          className={`text-left rounded-xl border p-5 transition-colors ${
+          onClick={() => handleKpiSelect('pendente')}
+          className={`text-left rounded-xl border px-5 py-4 transition-colors ${
             statusFilter === 'pendente'
-              ? 'border-amber-500 bg-amber-100/50 ring-1 ring-amber-500/25 dark:border-amber-500 dark:bg-amber-950/35'
-              : 'border-slate-300 bg-slate-100 hover:border-amber-400 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-amber-600'
+              ? 'border-amber-500 bg-amber-50/70 dark:border-amber-500 dark:bg-amber-950/30'
+              : 'border-slate-300/80 bg-white hover:border-amber-400 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-amber-600'
           }`}
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-amber-800 dark:text-amber-300">Pendentes</span>
-            <Clock className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-          </div>
+          <span className="text-xs font-medium text-amber-800 dark:text-amber-300">
+            Pendentes
+          </span>
           <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
             {counts.pendente}
           </p>
-          <p className="mt-1 text-xs text-amber-800 dark:text-amber-400 font-medium">
-            Clique para ver Top 10 mais antigos
+          <p className="mt-1 text-xs text-slate-500 dark:text-neutral-400 tabular-nums">
+            {pct(counts.pendente)}% do total
+            {openItemsSorted.length > 0 && longestOpenDays > 0
+              ? ` · até ${longestOpenDays}d`
+              : ''}
           </p>
         </button>
 
         <button
           type="button"
-          onClick={() => setStatusFilter(statusFilter === 'assistencia' ? 'all' : 'assistencia')}
-          className={`text-left rounded-xl border p-5 transition-colors ${
+          onClick={() => handleKpiSelect('assistencia')}
+          className={`text-left rounded-xl border px-5 py-4 transition-colors ${
             statusFilter === 'assistencia'
-              ? 'border-blue-600 bg-blue-100/50 ring-1 ring-blue-600/25 dark:border-blue-500 dark:bg-blue-950/35'
-              : 'border-slate-300 bg-slate-100 hover:border-blue-400 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-blue-600'
+              ? 'border-blue-600 bg-blue-50/70 dark:border-blue-500 dark:bg-blue-950/30'
+              : 'border-slate-300/80 bg-white hover:border-blue-400 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-blue-600'
           }`}
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-blue-800 dark:text-blue-300">Em Assistência</span>
-            <Wrench className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-          </div>
+          <span className="text-xs font-medium text-blue-800 dark:text-blue-300">
+            Em Assistência
+          </span>
           <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
             {counts.assistencia}
           </p>
-          <p className="mt-1 text-xs text-blue-800 dark:text-blue-400 font-medium">
-            {assistenciaStats.naAutorizada} na autorizada · Top 10 mais antigos
+          <p className="mt-1 text-xs text-slate-500 dark:text-neutral-400 tabular-nums">
+            {assistenciaStats.naAutorizada} na autorizada
           </p>
         </button>
 
         <button
           type="button"
-          onClick={() => setStatusFilter(statusFilter === 'concluido' ? 'all' : 'concluido')}
-          className={`text-left rounded-xl border p-5 transition-colors ${
+          onClick={() => handleKpiSelect('concluido')}
+          className={`text-left rounded-xl border px-5 py-4 transition-colors ${
             statusFilter === 'concluido'
-              ? 'border-emerald-600 bg-emerald-100/50 ring-1 ring-emerald-600/25 dark:border-emerald-500 dark:bg-emerald-950/35'
-              : 'border-slate-300 bg-slate-100 hover:border-emerald-400 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-emerald-600'
+              ? 'border-emerald-600 bg-emerald-50/70 dark:border-emerald-500 dark:bg-emerald-950/30'
+              : 'border-slate-300/80 bg-white hover:border-emerald-400 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-emerald-600'
           }`}
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-emerald-800 dark:text-emerald-300">Concluídos</span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-          </div>
+          <span className="text-xs font-medium text-emerald-800 dark:text-emerald-300">
+            Concluídos
+          </span>
           <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
             {counts.concluido}
           </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-neutral-400">Saída registrada e concluída</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-neutral-400 tabular-nums">
+            {pct(counts.concluido)}% finalizado
+          </p>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('devolucao')}
-          className="text-left rounded-xl border border-slate-300 bg-slate-100 hover:border-indigo-400 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-indigo-600 p-5 transition-colors"
+          className="text-left rounded-xl border border-slate-300/80 bg-white hover:border-slate-400 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-neutral-600 px-5 py-4 transition-colors"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-indigo-800 dark:text-indigo-300">Devoluções</span>
-            <Undo2 className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-          </div>
+          <span className="text-xs font-medium text-slate-600 dark:text-neutral-300">
+            Devoluções
+          </span>
           <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
             {devolucoesStats.total}
           </p>
-          <p className="mt-1 text-xs text-indigo-800 dark:text-indigo-400 font-medium">
-            {devolucoesStats.total === 0
-              ? 'Nenhum material devolvido'
-              : `${devolucoesStats.unidadesCount} ${
-                  devolucoesStats.unidadesCount === 1 ? 'unidade' : 'unidades'
-                } · ${devolucoesStats.protocolosCount} ${
-                  devolucoesStats.protocolosCount === 1 ? 'protocolo' : 'protocolos'
-                }`}
+          <p className="mt-1 text-xs text-slate-500 dark:text-neutral-400 tabular-nums">
+            {devolucoesStats.unidadesCount}{' '}
+            {devolucoesStats.unidadesCount === 1 ? 'unidade' : 'unidades'}
           </p>
         </button>
       </section>
 
-      {(statusFilter === 'pendente' || statusFilter === 'assistencia') && (
-        <section className="rounded-xl border border-red-300 bg-slate-100 dark:border-red-800/70 dark:bg-neutral-900">
-          <div className="flex flex-col gap-3 border-b border-slate-300 dark:border-neutral-800 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="font-display text-base font-semibold text-slate-900 dark:text-neutral-100">
-                Top 10 Equipamentos com Mais Tempo de Pendência —{' '}
-                {statusFilter === 'pendente' ? 'Pendentes' : 'Em Assistência'}
-              </h2>
-              <p className="text-xs text-slate-600 dark:text-neutral-400 mt-0.5">
-                Ordenados do maior tempo em aberto para o menor, para acompanhar prazos de conserto
-                e agilizar a devolução.
-              </p>
+      {/* Longest Waiting Highlight: Suporte Técnico vs Assistência */}
+      {(longestSuporte || longestAssistencia) && (
+        <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="rounded-xl border border-slate-300/80 bg-white dark:border-neutral-800 dark:bg-neutral-900 p-5 flex flex-col justify-between gap-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-amber-800 dark:text-amber-300">
+                  <Clock className="h-3.5 w-3.5 shrink-0" />
+                  <span>Mais tempo no Suporte Técnico</span>
+                </div>
+                {longestSuporte ? (
+                  <>
+                    <div className="flex items-baseline gap-2 min-w-0">
+                      <span className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-neutral-100 shrink-0">
+                        {longestSuporte.entrada.patrimonio}
+                      </span>
+                      <span className="text-slate-300 dark:text-neutral-600">·</span>
+                      <span className="text-sm font-medium text-slate-800 dark:text-neutral-200 truncate">
+                        {longestSuporte.entrada.equipamento}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-neutral-400 truncate">
+                      {longestSuporte.entrada.unidade} · {longestSuporte.entrada.setor} · Entrada:{' '}
+                      <span className="font-mono tabular-nums">
+                        {formatDateBR(longestSuporte.entradaDateISO)}
+                      </span>
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-xs text-slate-500 dark:text-neutral-400 pt-1">
+                    Nenhum equipamento aguardando no suporte técnico.
+                  </p>
+                )}
+              </div>
+
+              {longestSuporte && (
+                <div className="text-right shrink-0">
+                  <p
+                    className={`font-mono text-2xl font-semibold tabular-nums leading-none ${
+                      longestSuporte.daysOpen >= 15
+                        ? 'text-red-700 dark:text-red-400'
+                        : longestSuporte.daysOpen >= 7
+                          ? 'text-amber-700 dark:text-amber-400'
+                          : 'text-slate-900 dark:text-neutral-100'
+                    }`}
+                  >
+                    {formatPendingDuration(longestSuporte.elapsedMs)}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-neutral-400 mt-1">
+                    desde a entrada
+                  </p>
+                </div>
+              )}
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() =>
-                  setStatusFilter(statusFilter === 'pendente' ? 'assistencia' : 'pendente')
-                }
-                className="rounded-lg border border-slate-300 bg-slate-200/70 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 whitespace-nowrap"
-              >
-                {statusFilter === 'pendente' ? 'Ver Em Assistência' : 'Ver Pendentes'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setStatusFilter('all')}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-200/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 whitespace-nowrap"
-              >
-                <X className="h-3.5 w-3.5" />
-                <span>Fechar Top 10</span>
-              </button>
-            </div>
+
+            {longestSuporte && (
+              <div className="flex items-center justify-end gap-2 border-t border-slate-200/80 dark:border-neutral-800 pt-3">
+                <button
+                  type="button"
+                  onClick={() => onSendToAssistencia(longestSuporte.entrada.patrimonio)}
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-blue-300 hover:text-blue-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-blue-600 dark:hover:text-blue-300 transition-colors whitespace-nowrap"
+                >
+                  <Wrench className="h-3 w-3" />
+                  <span>Enviar p/ Assistência</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSendToSaida(longestSuporte.entrada.patrimonio)}
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-300 hover:text-emerald-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-emerald-600 dark:hover:text-emerald-300 transition-colors whitespace-nowrap"
+                >
+                  <ArrowUpFromLine className="h-3 w-3" />
+                  <span>Concluir Saída</span>
+                </button>
+              </div>
+            )}
           </div>
 
-          {top10LongestOpen.length === 0 ? (
-            <div className="p-8 text-center text-sm text-slate-500 dark:text-neutral-400">
-              Nenhum equipamento com status{' '}
-              <strong>{statusFilter === 'pendente' ? 'Pendente' : 'Em Assistência'}</strong> no
-              momento.
+          <div className="rounded-xl border border-slate-300/80 bg-white dark:border-neutral-800 dark:bg-neutral-900 p-5 flex flex-col justify-between gap-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-blue-800 dark:text-blue-300">
+                  <Wrench className="h-3.5 w-3.5 shrink-0" />
+                  <span>Mais tempo na Assistência</span>
+                </div>
+                {longestAssistencia ? (
+                  <>
+                    <div className="flex items-baseline gap-2 min-w-0">
+                      <span className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-neutral-100 shrink-0">
+                        {longestAssistencia.entrada.patrimonio}
+                      </span>
+                      <span className="text-slate-300 dark:text-neutral-600">·</span>
+                      <span className="text-sm font-medium text-slate-800 dark:text-neutral-200 truncate">
+                        {longestAssistencia.entrada.equipamento}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-neutral-400 truncate">
+                      {longestAssistencia.assistenciaTecnica || longestAssistencia.entrada.unidade} ·
+                      Entrada:{' '}
+                      <span className="font-mono tabular-nums">
+                        {formatDateBR(longestAssistencia.entradaDateISO)}
+                      </span>
+                      {longestAssistencia.envioDateISO && (
+                        <>
+                          {' '}
+                          · Envio:{' '}
+                          <span className="font-mono tabular-nums">
+                            {formatDateBR(longestAssistencia.envioDateISO)}
+                          </span>{' '}
+                          ({formatPendingDuration(longestAssistencia.assistElapsedMs)})
+                        </>
+                      )}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-xs text-slate-500 dark:text-neutral-400 pt-1">
+                    Nenhum equipamento em assistência no momento.
+                  </p>
+                )}
+              </div>
+
+              {longestAssistencia && (
+                <div className="text-right shrink-0">
+                  <p
+                    className={`font-mono text-2xl font-semibold tabular-nums leading-none ${
+                      longestAssistencia.daysOpen >= 15
+                        ? 'text-red-700 dark:text-red-400'
+                        : longestAssistencia.daysOpen >= 7
+                          ? 'text-amber-700 dark:text-amber-400'
+                          : 'text-slate-900 dark:text-neutral-100'
+                    }`}
+                  >
+                    {formatPendingDuration(longestAssistencia.elapsedMs)}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-neutral-400 mt-1">
+                    desde a entrada
+                  </p>
+                </div>
+              )}
             </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-300 bg-slate-200/75 text-xs font-medium text-slate-600 dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-300">
-                    <th className="py-2.5 pl-5 pr-2 whitespace-nowrap">#</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap">Patrimônio</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap">Equipamento</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap">Unidade / Setor</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap">Data de Entrada</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap">Tempo em Aberto</th>
-                    <th className="py-2.5 pl-3 pr-5 text-right whitespace-nowrap">Agilizar</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-300/75 dark:divide-neutral-800 text-sm">
-                  {top10LongestOpen.map((row, idx) => (
-                    <tr key={row.entrada.id} className="hover:bg-slate-200/50 dark:hover:bg-neutral-800/60 transition-colors">
-                      <td className="py-3 pl-5 pr-2 font-mono text-xs font-semibold tabular-nums text-red-700 dark:text-red-400 whitespace-nowrap">
-                        #{idx + 1}
-                      </td>
-                      <td className="py-3 px-3 font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
-                        {row.entrada.patrimonio}
-                      </td>
-                      <td className="py-3 px-3 max-w-xs">
-                        <div className="font-medium text-slate-900 dark:text-neutral-100">{row.entrada.equipamento}</div>
-                        <div className="text-xs text-slate-500 dark:text-neutral-400 truncate">
-                          {row.entrada.defeitoRelatado || row.entrada.descricao || '—'}
-                        </div>
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <div className="text-slate-900 dark:text-neutral-100">{row.entrada.unidade}</div>
-                        <div className="text-xs text-slate-500 dark:text-neutral-400">{row.entrada.setor}</div>
-                      </td>
-                      <td className="py-3 px-3 font-mono text-xs tabular-nums text-slate-600 dark:text-neutral-400 whitespace-nowrap">
-                        {formatDateBR(new Date(row.refStartMs).toISOString())}
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${
-                            row.daysOpen >= 15
-                              ? 'border-red-300 bg-red-100/80 text-red-800 dark:border-red-800/70 dark:bg-red-950/60 dark:text-red-300'
-                              : row.daysOpen >= 7
-                                ? 'border-amber-300 bg-amber-100/80 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300'
-                                : 'border-slate-300 bg-slate-200 text-slate-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'
-                          }`}
-                        >
-                          <Clock className="h-3 w-3 shrink-0" />
-                          <span>{formatPendingDuration(row.elapsedMs)}</span>
-                        </span>
-                      </td>
-                      <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
-                          {statusFilter === 'pendente' && (
-                            <button
-                              type="button"
-                              onClick={() => onSendToAssistencia(row.entrada.patrimonio)}
-                              className="inline-flex items-center gap-1 rounded-md border border-blue-300 bg-blue-100/70 px-2.5 py-1 text-xs font-medium text-blue-800 hover:bg-blue-100 dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60"
-                            >
-                              <Wrench className="h-3 w-3" />
-                              <span>Assistência</span>
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => onSendToSaida(row.entrada.patrimonio)}
-                            className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-100/70 px-2.5 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
-                          >
-                            <ArrowUpFromLine className="h-3 w-3" />
-                            <span>Concluir Saída</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onEditEntrada(row.entrada)}
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-200/70 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
-                          >
-                            <Pencil className="h-3 w-3" />
-                            <span>Editar</span>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+
+            {longestAssistencia && (
+              <div className="flex items-center justify-end gap-2 border-t border-slate-200/80 dark:border-neutral-800 pt-3">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('assistencias')}
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-blue-300 hover:text-blue-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-blue-600 dark:hover:text-blue-300 transition-colors whitespace-nowrap"
+                >
+                  <span>Ver Assistências</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSendToSaida(longestAssistencia.entrada.patrimonio)}
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-300 hover:text-emerald-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-emerald-600 dark:hover:text-emerald-300 transition-colors whitespace-nowrap"
+                >
+                  <ArrowUpFromLine className="h-3 w-3" />
+                  <span>Concluir Saída</span>
+                </button>
+              </div>
+            )}
+          </div>
         </section>
       )}
 
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-5 space-y-3.5">
-          <div className="flex items-center justify-between">
+      {/* Block 2: Immediate Attention + Clean Operational Panorama */}
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12 items-stretch">
+        {/* Left: Longest open items queue */}
+        <div className="lg:col-span-7 rounded-xl border border-slate-300/80 bg-white dark:border-neutral-800 dark:bg-neutral-900 flex flex-col">
+          <div className="flex flex-col gap-3 border-b border-slate-200 dark:border-neutral-800 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-neutral-100">
-                Usuários que Mais Preencheram Informações
+                Maior tempo em aberto
               </h2>
-              <p className="text-xs text-slate-500 dark:text-neutral-400">
-                Produtividade por operador conectado (criações e edições no sistema)
+              <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5 tabular-nums">
+                {openItemsSorted.length}{' '}
+                {openItemsSorted.length === 1
+                  ? 'equipamento aguardando conclusão'
+                  : 'equipamentos aguardando conclusão'}
               </p>
             </div>
-            <Award className="h-4 w-4 text-red-700 dark:text-red-400 shrink-0" />
+            <div className="flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-neutral-950 p-1 self-start sm:self-auto">
+              {(
+                [
+                  { id: 'all', label: 'Todos' },
+                  { id: 'pendente', label: 'Pendentes' },
+                  { id: 'assistencia', label: 'Assistência' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setAttentionScope(tab.id)}
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    attentionScope === tab.id
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-neutral-400 dark:hover:text-neutral-100'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {userContributionRanking.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-neutral-400 py-4">Nenhuma ação de usuário registrada ainda.</p>
+          {visibleAttention.length === 0 ? (
+            <div className="flex-1 flex items-center justify-center p-10 text-center text-sm text-slate-500 dark:text-neutral-400">
+              Nenhum equipamento em aberto nesta visão.
+            </div>
           ) : (
-            <div className="space-y-3 pt-1">
-              {userContributionRanking.slice(0, 6).map((item, idx) => (
-                <div key={item.username} className="space-y-1">
-                  <div className="flex items-center justify-between gap-2 text-xs">
+            <div className="divide-y divide-slate-200/80 dark:divide-neutral-800 flex-1">
+              {visibleAttention.map((row) => (
+                <div
+                  key={row.entrada.id}
+                  className="flex flex-col gap-2.5 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between hover:bg-slate-50/80 dark:hover:bg-neutral-800/40 transition-colors"
+                >
+                  <div className="min-w-0 space-y-0.5">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={`font-mono font-semibold tabular-nums ${
-                          idx === 0 ? 'text-red-700 dark:text-red-400' : 'text-slate-500 dark:text-neutral-400'
-                        }`}
-                      >
-                        {idx + 1}º
+                      <span className="font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-neutral-100 shrink-0">
+                        {row.entrada.patrimonio}
                       </span>
-                      <span className="font-semibold text-slate-900 dark:text-neutral-100 truncate">{item.username}</span>
-                      {idx === 0 && item.total > 0 && (
-                        <span className="text-[11px] font-medium text-red-700 dark:text-red-400 whitespace-nowrap">
-                          · Maior contribuidor
-                        </span>
+                      <span className="text-slate-300 dark:text-neutral-600">·</span>
+                      <span className="text-sm font-medium text-slate-800 dark:text-neutral-200 truncate">
+                        {row.entrada.equipamento}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-neutral-400 truncate">
+                      {row.entrada.unidade} · {row.entrada.setor} ·{' '}
+                      {STATUS_LABELS[row.status]} · Entrada:{' '}
+                      <span className="font-mono tabular-nums">
+                        {formatDateBR(row.entradaDateISO)}
+                      </span>
+                      {row.status === 'assistencia' && row.envioDateISO && (
+                        <>
+                          {' '}
+                          · Envio:{' '}
+                          <span className="font-mono tabular-nums">
+                            {formatDateBR(row.envioDateISO)}
+                          </span>
+                        </>
                       )}
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-[11px] text-slate-500 dark:text-neutral-400 tabular-nums">
-                        {item.criados} novas · {item.editados} edições
-                      </span>
-                      <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
-                        {item.total}
-                      </span>
-                    </div>
+                    </p>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-neutral-800 overflow-hidden">
-                    <div
-                      className={`h-full rounded-full ${
-                        idx === 0 ? 'bg-red-700' : 'bg-slate-700 dark:bg-neutral-500'
+
+                  <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                    <span
+                      className={`font-mono text-xs font-semibold tabular-nums whitespace-nowrap ${
+                        row.daysOpen >= 15
+                          ? 'text-red-700 dark:text-red-400'
+                          : row.daysOpen >= 7
+                            ? 'text-amber-700 dark:text-amber-400'
+                            : 'text-slate-600 dark:text-neutral-300'
                       }`}
-                      style={{
-                        width: `${item.total > 0 ? Math.max(8, (item.total / maxUserContribution) * 100) : 0}%`,
-                      }}
-                    />
+                    >
+                      {formatPendingDuration(row.elapsedMs)}
+                    </span>
+
+                    <div className="inline-flex items-center gap-1.5">
+                      {row.status === 'pendente' && (
+                        <button
+                          type="button"
+                          onClick={() => onSendToAssistencia(row.entrada.patrimonio)}
+                          title="Enviar para assistência"
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-blue-300 hover:text-blue-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-blue-600 dark:hover:text-blue-300 transition-colors whitespace-nowrap"
+                        >
+                          <Wrench className="h-3 w-3" />
+                          <span className="hidden xl:inline">Assistência</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onSendToSaida(row.entrada.patrimonio)}
+                        title="Concluir saída"
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-300 hover:text-emerald-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-emerald-600 dark:hover:text-emerald-300 transition-colors whitespace-nowrap"
+                      >
+                        <ArrowUpFromLine className="h-3 w-3" />
+                        <span>Saída</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
             </div>
           )}
-        </div>
 
-        <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-neutral-100">
-              Proporção dos Atendimentos
-            </h2>
-            <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-neutral-400">
-              {counts.total} itens
-            </span>
-          </div>
-          <div className="h-3 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-neutral-800 flex">
-            {counts.total > 0 && (
-              <>
-                <div
-                  style={{ width: `${(counts.pendente / counts.total) * 100}%` }}
-                  className="bg-amber-500 transition-all"
-                  title={`Pendentes: ${counts.pendente}`}
-                />
-                <div
-                  style={{ width: `${(counts.assistencia / counts.total) * 100}%` }}
-                  className="bg-blue-600 transition-all"
-                  title={`Em Assistência: ${counts.assistencia}`}
-                />
-                <div
-                  style={{ width: `${(counts.concluido / counts.total) * 100}%` }}
-                  className="bg-emerald-600 transition-all"
-                  title={`Concluídos: ${counts.concluido}`}
-                />
-              </>
-            )}
-          </div>
-          <div className="space-y-2 pt-1 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-600 dark:text-neutral-400">Pendentes</span>
-              <span className="font-mono tabular-nums font-medium text-slate-900 dark:text-neutral-100">
-                {counts.pendente} (
-                {counts.total ? Math.round((counts.pendente / counts.total) * 100) : 0}%)
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-600 dark:text-neutral-400">Em Assistência</span>
-              <span className="font-mono tabular-nums font-medium text-slate-900 dark:text-neutral-100">
-                {counts.assistencia} (
-                {counts.total ? Math.round((counts.assistencia / counts.total) * 100) : 0}%)
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-600 dark:text-neutral-400">Concluídos</span>
-              <span className="font-mono tabular-nums font-medium text-slate-900 dark:text-neutral-100">
-                {counts.concluido} (
-                {counts.total ? Math.round((counts.concluido / counts.total) * 100) : 0}%)
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-neutral-100">
-              Equipamentos Mais Frequentes
-            </h2>
-            <button
-              type="button"
-              onClick={() => onNavigate('entrada')}
-              className="text-xs font-medium text-red-700 dark:text-red-400 hover:underline whitespace-nowrap"
-            >
-              Ver entradas
-            </button>
-          </div>
-          {topEquipamentos.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-neutral-400 py-4">Sem equipamentos registrados ainda.</p>
-          ) : (
-            <div className="space-y-2.5">
-              {topEquipamentos.map(([nome, qtd]) => (
-                <div key={nome} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-700 dark:text-neutral-300 truncate">{nome}</span>
-                    <span className="font-mono tabular-nums text-slate-600 dark:text-neutral-400">{qtd}</span>
-                  </div>
-                  <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-neutral-800 overflow-hidden">
-                    <div
-                      className="h-full bg-red-700 rounded-full"
-                      style={{
-                        width: `${Math.max(12, (qtd / counts.total) * 100)}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
+          {filteredAttention.length > 5 && (
+            <div className="border-t border-slate-200 dark:border-neutral-800 px-5 py-2.5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setExpandAttention((prev) => !prev)}
+                className="text-xs font-medium text-red-700 dark:text-red-400 hover:underline whitespace-nowrap"
+              >
+                {expandAttention
+                  ? 'Mostrar apenas os 5 mais antigos'
+                  : `Ver todos (${filteredAttention.length})`}
+              </button>
             </div>
           )}
         </div>
 
-        <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-5 flex flex-col justify-between space-y-4">
-          <div className="space-y-3">
+        {/* Right: Panorama (Status + Volume by Unit + Orçamentos) */}
+        <div className="lg:col-span-5 rounded-xl border border-slate-300/80 bg-white dark:border-neutral-800 dark:bg-neutral-900 flex flex-col divide-y divide-slate-200 dark:divide-neutral-800">
+          {/* Status bar */}
+          <div className="p-5 space-y-3">
             <div className="flex items-center justify-between">
+              <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-neutral-100">
+                Status dos atendimentos
+              </h2>
+              <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-neutral-400">
+                {counts.total} total
+              </span>
+            </div>
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-neutral-800 flex">
+              {counts.total > 0 && (
+                <>
+                  <div
+                    style={{ width: `${(counts.pendente / counts.total) * 100}%` }}
+                    className="bg-amber-500"
+                    title={`Pendentes: ${counts.pendente}`}
+                  />
+                  <div
+                    style={{ width: `${(counts.assistencia / counts.total) * 100}%` }}
+                    className="bg-blue-600"
+                    title={`Em Assistência: ${counts.assistencia}`}
+                  />
+                  <div
+                    style={{ width: `${(counts.concluido / counts.total) * 100}%` }}
+                    className="bg-emerald-600"
+                    title={`Concluídos: ${counts.concluido}`}
+                  />
+                </>
+              )}
+            </div>
+            <div className="grid grid-cols-3 gap-2 pt-0.5 text-xs">
               <div>
-                <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-neutral-100">
-                  Devoluções por Material
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-neutral-400">
-                  Quantidade de materiais devolvidos pelas unidades
+                <p className="text-slate-500 dark:text-neutral-400">Pendentes</p>
+                <p className="font-mono font-semibold tabular-nums text-amber-700 dark:text-amber-400 mt-0.5">
+                  {pct(counts.pendente)}%
                 </p>
               </div>
-              <span className="font-mono text-sm font-semibold tabular-nums text-indigo-700 dark:text-indigo-400">
-                {devolucoesStats.total}
-              </span>
+              <div>
+                <p className="text-slate-500 dark:text-neutral-400">Assistência</p>
+                <p className="font-mono font-semibold tabular-nums text-blue-700 dark:text-blue-400 mt-0.5">
+                  {pct(counts.assistencia)}%
+                </p>
+              </div>
+              <div>
+                <p className="text-slate-500 dark:text-neutral-400">Concluídos</p>
+                <p className="font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 mt-0.5">
+                  {pct(counts.concluido)}%
+                </p>
+              </div>
             </div>
+          </div>
 
-            {devolucoesStats.topMateriais.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-neutral-400 py-4">
-                Nenhuma devolução registrada até o momento.
+          {/* Volume by Unit */}
+          <div className="p-5 space-y-3 flex-1">
+            <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-neutral-100">
+              Volume por unidade
+            </h2>
+            {volumeByUnidade.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-neutral-400 py-2">
+                Sem entradas registradas.
               </p>
             ) : (
               <div className="space-y-2.5">
-                {devolucoesStats.topMateriais.map(([nome, qtd]) => (
+                {volumeByUnidade.map(([nome, qtd]) => (
                   <div key={nome} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-slate-700 dark:text-neutral-300 truncate">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="text-slate-700 dark:text-neutral-300 truncate">
                         {nome}
                       </span>
-                      <span className="font-mono tabular-nums text-slate-600 dark:text-neutral-400">
-                        {qtd} {qtd === 1 ? 'item' : 'itens'}
+                      <span className="font-mono tabular-nums font-medium text-slate-900 dark:text-neutral-100 shrink-0">
+                        {qtd}
                       </span>
                     </div>
-                    <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-neutral-800 overflow-hidden">
+                    <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-neutral-800 overflow-hidden">
                       <div
-                        className="h-full bg-indigo-600 dark:bg-indigo-500 rounded-full"
-                        style={{
-                          width: `${Math.max(12, (qtd / Math.max(1, devolucoesStats.total)) * 100)}%`,
-                        }}
+                        className="h-full rounded-full bg-red-700 dark:bg-red-600"
+                        style={{ width: `${Math.max(8, (qtd / maxUnidadeVolume) * 100)}%` }}
                       />
                     </div>
                   </div>
@@ -839,229 +925,333 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
           </div>
 
-          <div className="flex flex-wrap gap-2 border-t border-slate-300/70 dark:border-neutral-800 pt-3">
-            <button
-              type="button"
-              onClick={() => onNavigate('devolucao')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/60 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/70 hover:text-indigo-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-indigo-700 dark:hover:bg-neutral-700 dark:hover:text-white whitespace-nowrap"
-            >
-              <Undo2 className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-              <span>Abrir Devoluções</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-5 flex flex-col justify-between space-y-4">
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-neutral-100">
-                Resumo de Orçamentos
-              </h2>
-              <Calculator className="h-4 w-4 text-red-700 dark:text-red-400" />
+          {/* Orçamentos Compact Summary */}
+          <div className="p-5 flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-slate-500 dark:text-neutral-400">
+                Orçamentos
+              </p>
+              <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
+                {formatCurrencyBRL(orcamentosStats.totalValor)}
+              </p>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-neutral-400 tabular-nums">
+                {orcamentosStats.pendentesAutorizacao}{' '}
+                {orcamentosStats.pendentesAutorizacao === 1
+                  ? 'aguardando autorização'
+                  : 'aguardando autorizações'}
+                {orcamentosStats.valorAprovado > 0
+                  ? ` · ${formatCurrencyBRL(orcamentosStats.valorAprovado)} aprovado`
+                  : ''}
+              </p>
             </div>
-            <div className="grid grid-cols-2 gap-3 pt-1">
-              <div>
-                <p className="text-xs text-slate-500 dark:text-neutral-400">Orçamentos</p>
-                <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
-                  {orcamentosStats.total}
-                </p>
-                <p className="text-xs text-amber-700 dark:text-amber-400">
-                  {orcamentosStats.pendentesAutorizacao} pendentes aprov.
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-slate-500 dark:text-neutral-400">Total Orçado</p>
-                <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
-                  {formatCurrencyBRL(orcamentosStats.totalValor)}
-                </p>
-                <p className="text-xs text-slate-500 dark:text-neutral-400">
-                  Assist.: {formatCurrencyBRL(assistenciaStats.valorTotal)}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2 border-t border-slate-300/70 dark:border-neutral-800 pt-3">
             <button
               type="button"
               onClick={() => onNavigate('orcamentos')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/60 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-red-300 hover:bg-red-50/70 hover:text-red-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-700 dark:hover:bg-neutral-700 dark:hover:text-white whitespace-nowrap"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:border-red-300 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-700 dark:hover:text-red-400 transition-colors whitespace-nowrap shrink-0"
             >
-              <Calculator className="h-3.5 w-3.5 text-red-700 dark:text-red-400" />
-              <span>Abrir Orçamentos</span>
+              <span>Abrir</span>
+              <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
       </section>
 
-      <section className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900">
-        <div className="flex flex-col gap-3 border-b border-slate-300 dark:border-neutral-800 p-5 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-neutral-100">
-              Painel Interativo de Equipamentos
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5">
-              Filtre por status, unidade ou pesquise em qualquer campo para agir diretamente sobre
-              um patrimônio.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 rounded-lg bg-slate-200 dark:bg-neutral-950 p-1">
-              {(
-                [
-                  { id: 'all', label: 'Todos' },
-                  { id: 'pendente', label: 'Pendentes' },
-                  { id: 'assistencia', label: 'Em Assistência' },
-                  { id: 'concluido', label: 'Concluídos' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setStatusFilter(tab.id)}
-                  className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                    statusFilter === tab.id
-                      ? 'bg-red-700 text-white shadow-xs'
-                      : 'text-slate-700 hover:text-slate-900 dark:text-neutral-300 dark:hover:text-white'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            {unidades.length > 0 && (
-              <select
-                value={unidadeFilter}
-                onChange={(e) => setUnidadeFilter(e.target.value)}
-                aria-label="Filtrar por unidade"
-                className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200"
+      {/* Block 3: Tabbed Detail Table & Secondary Analytics */}
+      <section className="rounded-xl border border-slate-300/80 bg-white dark:border-neutral-800 dark:bg-neutral-900 overflow-hidden">
+        <div className="flex flex-col gap-3 border-b border-slate-200 dark:border-neutral-800 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-neutral-950 p-1 self-start">
+            {(
+              [
+                { id: 'equipamentos', label: 'Equipamentos' },
+                { id: 'frequentes', label: 'Mais frequentes' },
+                { id: 'produtividade', label: 'Produtividade' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setBottomTab(tab.id)}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  bottomTab === tab.id
+                    ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-neutral-400 dark:hover:text-neutral-100'
+                }`}
               >
-                <option value="all">Todas as unidades</option>
-                {unidades.map((u) => (
-                  <option key={u} value={u}>
-                    {u}
-                  </option>
-                ))}
-              </select>
-            )}
-
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-neutral-500" />
-              <input
-                type="text"
-                value={quickFilter}
-                onChange={(e) => setQuickFilter(e.target.value)}
-                placeholder="Filtrar tabela..."
-                className="w-48 rounded-lg border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
-              />
-            </div>
+                {tab.label}
+              </button>
+            ))}
           </div>
+
+          {bottomTab === 'equipamentos' && (
+            <div className="flex flex-wrap items-center gap-2">
+              {statusFilter !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter('all')}
+                  className="text-xs font-medium text-red-700 dark:text-red-400 hover:underline whitespace-nowrap mr-1"
+                >
+                  Limpar filtro ({STATUS_LABELS[statusFilter]})
+                </button>
+              )}
+
+              {unidades.length > 0 && (
+                <select
+                  value={unidadeFilter}
+                  onChange={(e) => setUnidadeFilter(e.target.value)}
+                  aria-label="Filtrar por unidade"
+                  className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200"
+                >
+                  <option value="all">Todas as unidades</option>
+                  {unidades.map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-neutral-500" />
+                <input
+                  type="text"
+                  value={quickFilter}
+                  onChange={(e) => setQuickFilter(e.target.value)}
+                  placeholder="Buscar patrimônio, unidade..."
+                  className="w-52 rounded-lg border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                />
+              </div>
+            </div>
+          )}
         </div>
 
-        {filteredQueue.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-500 dark:text-neutral-400">
-            Nenhum equipamento corresponde aos filtros selecionados.
+        {bottomTab === 'equipamentos' && (
+          <>
+            {filteredQueue.length === 0 ? (
+              <div className="p-10 text-center text-sm text-slate-500 dark:text-neutral-400">
+                Nenhum equipamento encontrado para os filtros aplicados.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500 dark:border-neutral-800 dark:bg-neutral-950/50 dark:text-neutral-400">
+                      <th className="py-2.5 pl-5 pr-3 whitespace-nowrap">Patrimônio</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Equipamento</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Unidade / Setor</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Status</th>
+                      <th className="py-2.5 pl-3 pr-5 text-right whitespace-nowrap">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/80 dark:divide-neutral-800 text-sm">
+                    {filteredQueue.map(({ entrada, status }) => (
+                      <tr
+                        key={entrada.id}
+                        className="hover:bg-slate-50 dark:hover:bg-neutral-800/40 transition-colors"
+                      >
+                        <td className="py-3 pl-5 pr-3 whitespace-nowrap">
+                          <div className="font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
+                            {entrada.patrimonio}
+                          </div>
+                          <div className="text-[11px] text-slate-500 dark:text-neutral-400 tabular-nums">
+                            {entrada.protocoloEntrada} · {monthLabel(entrada.mes)}/{entrada.ano}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 max-w-sm">
+                          <div className="font-medium text-slate-900 dark:text-neutral-100 truncate">
+                            {entrada.equipamento}
+                            {entrada.nomeComputador && (
+                              <span className="ml-2 font-mono text-[11px] font-normal text-slate-500 dark:text-neutral-400">
+                                {entrada.nomeComputador}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs text-slate-500 dark:text-neutral-400 truncate">
+                            {entrada.defeitoRelatado || entrada.descricao || '—'}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <div className="text-slate-800 dark:text-neutral-200 text-xs font-medium">
+                            {entrada.unidade}
+                          </div>
+                          <div className="text-[11px] text-slate-500 dark:text-neutral-400">
+                            {entrada.setor}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <StatusBadge status={status} />
+                        </td>
+                        <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => onEditEntrada(entrada)}
+                              title="Editar entrada"
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 transition-colors"
+                            >
+                              <Pencil className="h-3 w-3" />
+                              <span>Editar</span>
+                            </button>
+                            {status !== 'concluido' && (
+                              <button
+                                type="button"
+                                onClick={() => onSendToSaida(entrada.patrimonio)}
+                                title="Registrar saída"
+                                className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60 transition-colors"
+                              >
+                                <ArrowUpFromLine className="h-3 w-3" />
+                                <span>Saída</span>
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        )}
+
+        {bottomTab === 'frequentes' && (
+          <div className="grid grid-cols-1 divide-y divide-slate-200 dark:divide-neutral-800 md:grid-cols-2 md:divide-y-0 md:divide-x">
+            <div className="p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-neutral-100">
+                  Equipamentos com mais entradas
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('entrada')}
+                  className="text-xs font-medium text-red-700 dark:text-red-400 hover:underline whitespace-nowrap"
+                >
+                  Ver entradas
+                </button>
+              </div>
+              {topEquipamentos.length === 0 ? (
+                <p className="text-xs text-slate-500 dark:text-neutral-400 py-4">
+                  Sem registros ainda.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {topEquipamentos.map(([nome, qtd]) => (
+                    <div key={nome} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-slate-700 dark:text-neutral-300 truncate">
+                          {nome}
+                        </span>
+                        <span className="font-mono tabular-nums font-medium text-slate-900 dark:text-neutral-100">
+                          {qtd}
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-neutral-800 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-red-700 dark:bg-red-600"
+                          style={{
+                            width: `${Math.max(8, (qtd / Math.max(1, counts.total)) * 100)}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-neutral-100">
+                  Materiais mais devolvidos
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('devolucao')}
+                  className="text-xs font-medium text-red-700 dark:text-red-400 hover:underline whitespace-nowrap"
+                >
+                  Ver devoluções
+                </button>
+              </div>
+              {devolucoesStats.topMateriais.length === 0 ? (
+                <p className="text-xs text-slate-500 dark:text-neutral-400 py-4">
+                  Nenhuma devolução registrada.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {devolucoesStats.topMateriais.map(([nome, qtd]) => (
+                    <div key={nome} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-slate-700 dark:text-neutral-300 truncate">
+                          {nome}
+                        </span>
+                        <span className="font-mono tabular-nums font-medium text-slate-900 dark:text-neutral-100">
+                          {qtd}
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-neutral-800 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-slate-700 dark:bg-neutral-400"
+                          style={{
+                            width: `${Math.max(
+                              8,
+                              (qtd / Math.max(1, devolucoesStats.total)) * 100
+                            )}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-300 bg-slate-200/75 text-xs font-medium text-slate-600 dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-300">
-                  <th className="py-3 pl-5 pr-3 whitespace-nowrap">Patrimônio</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Protocolo / Período</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Equipamento & Descrição</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Unidade / Setor</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Defeito Relatado</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Status</th>
-                  <th className="py-3 pl-3 pr-5 text-right whitespace-nowrap">Ações</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-300/75 dark:divide-neutral-800 text-sm">
-                {filteredQueue.map(({ entrada, status }) => (
-                  <tr key={entrada.id} className="hover:bg-slate-200/50 dark:hover:bg-neutral-800/60 transition-colors">
-                    <td className="py-3 pl-5 pr-3 font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
-                      {entrada.patrimonio}
-                    </td>
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      <div className="font-mono text-xs tabular-nums text-slate-800 dark:text-neutral-200">
-                        {entrada.protocoloEntrada || '—'}
+        )}
+
+        {bottomTab === 'produtividade' && (
+          <div className="p-5">
+            {userContributionRanking.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-neutral-400 py-6 text-center">
+                Nenhuma atividade de colaborador registrada ainda.
+              </p>
+            ) : (
+              <div className="space-y-3.5 max-w-2xl">
+                {userContributionRanking.slice(0, 8).map((item, idx) => (
+                  <div key={item.username} className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-mono tabular-nums text-slate-400 dark:text-neutral-500 w-5">
+                          {idx + 1}º
+                        </span>
+                        <span className="font-medium text-slate-900 dark:text-neutral-100 truncate">
+                          {item.username}
+                        </span>
                       </div>
-                      <div className="text-xs text-slate-500 dark:text-neutral-400">
-                        {monthLabel(entrada.mes)} / {entrada.ano}
+                      <div className="flex items-center gap-3 shrink-0 text-slate-500 dark:text-neutral-400 tabular-nums">
+                        <span>
+                          {item.criados} novas · {item.editados} edições
+                        </span>
+                        <span className="font-mono font-semibold text-slate-900 dark:text-neutral-100 w-8 text-right">
+                          {item.total}
+                        </span>
                       </div>
-                    </td>
-                    <td className="py-3 px-3 max-w-xs">
-                      <div className="font-medium text-slate-900 dark:text-neutral-100">{entrada.equipamento}</div>
-                      <div className="text-xs text-slate-500 dark:text-neutral-400 truncate" title={entrada.descricao}>
-                        {entrada.descricao}
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      <div className="text-slate-900 dark:text-neutral-100">{entrada.unidade}</div>
-                      <div className="text-xs text-slate-500 dark:text-neutral-400">{entrada.setor}</div>
-                    </td>
-                    <td className="py-3 px-3 max-w-xs">
-                      <p className="text-xs text-slate-600 dark:text-neutral-300 line-clamp-2" title={entrada.defeitoRelatado}>
-                        {entrada.defeitoRelatado}
-                      </p>
-                      {entrada.acompanhaAlgo && (
-                        <p className="text-xs text-slate-400 dark:text-neutral-500 truncate mt-0.5">
-                          Acomp.: {entrada.acompanhaDescricao}
-                        </p>
-                      )}
-                    </td>
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      <StatusBadge status={status} compact />
-                      <div className="text-[11px] text-slate-400 dark:text-neutral-500 mt-1 font-mono tabular-nums">
-                        {formatDateBR(entrada.updatedAt)}
-                      </div>
-                      {(entrada.updatedBy || entrada.createdBy) && (
-                        <div className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5 truncate max-w-[140px]">
-                          Por: {entrada.updatedBy || entrada.createdBy}
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => onEditEntrada(entrada)}
-                          title="Editar na Entrada de Material"
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-200/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 transition-colors"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                          <span>Editar</span>
-                        </button>
-                        {status !== 'concluido' && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => onSendToAssistencia(entrada.patrimonio)}
-                              title="Registrar ou ver em Assistências"
-                              className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100 dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60 transition-colors"
-                            >
-                              <Wrench className="h-3.5 w-3.5" />
-                              <span>Assistência</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onSendToSaida(entrada.patrimonio)}
-                              title="Registrar Saída de Material"
-                              className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60 transition-colors"
-                            >
-                              <ArrowUpFromLine className="h-3.5 w-3.5" />
-                              <span>Saída</span>
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-neutral-800 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${
+                          idx === 0
+                            ? 'bg-red-700 dark:bg-red-600'
+                            : 'bg-slate-600 dark:bg-neutral-400'
+                        }`}
+                        style={{
+                          width: `${
+                            item.total > 0 ? Math.max(6, (item.total / maxUserContribution) * 100) : 0
+                          }%`,
+                        }}
+                      />
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            )}
           </div>
         )}
       </section>

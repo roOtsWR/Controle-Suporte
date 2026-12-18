@@ -12,6 +12,7 @@
         "equipamento": { "type": "string", "minLength": 1, "maxLength": 120 },
         "patrimonio": { "type": "string", "minLength": 1, "maxLength": 100 },
         "nomeComputador": { "type": "string", "maxLength": 120 },
+        "dataEntrada": { "type": "string", "maxLength": 32 },
         "descricao": { "type": "string", "maxLength": 1000 },
         "unidade": { "type": "string", "minLength": 1, "maxLength": 150 },
         "setor": { "type": "string", "minLength": 1, "maxLength": 150 },

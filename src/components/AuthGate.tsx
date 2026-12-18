@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Moon, ShieldCheck, Sun, Users } from 'lucide-react';
+import { Moon, ShieldCheck, Sun } from 'lucide-react';
 import { ThemeMode } from '../services/theme';
 
 interface AuthGateProps {
@@ -80,30 +80,14 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               CONTROLE SUPORTE ANTARES
             </h1>
           </div>
-          <p className="text-sm text-slate-600 dark:text-neutral-400">
-            Entre com sua conta Google para acessar o sistema compartilhado em tempo real.
-          </p>
         </div>
 
-        <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 overflow-hidden shadow-xs p-6 space-y-5">
+        <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 overflow-hidden shadow-xs p-6 space-y-4">
           {displayError && (
             <div className="rounded-lg border border-red-200 bg-red-50 dark:border-red-800/70 dark:bg-red-950/60 px-4 py-3 text-sm text-red-800 dark:text-red-300">
               {displayError}
             </div>
           )}
-
-          <div className="rounded-lg border border-slate-300/80 bg-slate-200/60 dark:border-neutral-800 dark:bg-neutral-950/60 p-4 flex items-start gap-3">
-            <Users className="h-5 w-5 text-red-700 dark:text-red-400 shrink-0 mt-0.5" />
-            <div className="text-xs text-slate-700 dark:text-neutral-300 space-y-1">
-              <p className="font-semibold text-slate-900 dark:text-neutral-100">
-                Dados salvos na nuvem e sincronizados
-              </p>
-              <p className="text-slate-600 dark:text-neutral-400 leading-relaxed">
-                Tudo o que você ou qualquer colaborador adicionar e salvar fica armazenado de forma
-                permanente e aparece automaticamente para o restante da equipe.
-              </p>
-            </div>
-          </div>
 
           <button
             type="button"

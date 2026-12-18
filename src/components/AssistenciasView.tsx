@@ -20,6 +20,11 @@ import {
   ASSISTENCIAS_TECNICAS_LIST,
   formatCurrencyBRL,
   formatDateBR,
+  formatPendingDuration,
+  getDateOnlyStartMs,
+  getDaysElapsed,
+  getEntradaDateISO,
+  getEntradaStartMs,
   getTodayISO,
 } from '../constants/catalogs';
 import { lookupEntradaByPatrimonio } from '../services/storage';
@@ -827,6 +832,18 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
               <tbody className="divide-y divide-slate-300/75 dark:divide-neutral-800 text-sm">
                 {filteredAssistencias.map((item) => {
                   const isInlineEditing = inlineEditId === item.id;
+                  const linkedEntrada = lookupEntradaByPatrimonio(item.patrimonio, db);
+                  const nowMs = Date.now();
+                  const envioElapsedMs =
+                    item.dataEnvio
+                      ? Math.max(0, nowMs - getDateOnlyStartMs(item.dataEnvio, nowMs))
+                      : 0;
+                  const envioDays = getDaysElapsed(envioElapsedMs);
+                  const entradaDateISO = linkedEntrada ? getEntradaDateISO(linkedEntrada) : '';
+                  const totalEntradaMs = linkedEntrada
+                    ? Math.max(0, nowMs - getEntradaStartMs(linkedEntrada, nowMs))
+                    : 0;
+                  const showElapsed = item.situacaoServico === 'Na autorizada' && Boolean(item.dataEnvio);
                   return (
                     <React.Fragment key={item.id}>
                       <tr
@@ -856,7 +873,28 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                           </div>
                         </td>
                         <td className="py-3 px-3 font-mono text-xs tabular-nums text-slate-600 dark:text-neutral-400 whitespace-nowrap">
-                          <div>Envio: {formatDateBR(item.dataEnvio)}</div>
+                          <div className="flex items-center gap-2">
+                            <span>Envio: {formatDateBR(item.dataEnvio)}</span>
+                            {showElapsed && (
+                              <span
+                                className={`font-semibold ${
+                                  envioDays >= 15
+                                    ? 'text-red-700 dark:text-red-400'
+                                    : envioDays >= 7
+                                      ? 'text-amber-700 dark:text-amber-400'
+                                      : 'text-blue-700 dark:text-blue-400'
+                                }`}
+                              >
+                                ({formatPendingDuration(envioElapsedMs)})
+                              </span>
+                            )}
+                          </div>
+                          {entradaDateISO && (
+                            <div className="text-[11px] text-slate-500 dark:text-neutral-400">
+                              Entrada: {formatDateBR(entradaDateISO)}
+                              {showElapsed && ` · total ${formatPendingDuration(totalEntradaMs)}`}
+                            </div>
+                          )}
                           <div className="text-[11px] text-slate-500 dark:text-neutral-400">
                             Aut: {formatDateBR(item.dataAutorizacao)} · Rec:{' '}
                             {formatDateBR(item.dataRecebimento)}

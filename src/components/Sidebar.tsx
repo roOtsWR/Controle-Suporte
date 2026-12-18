@@ -169,57 +169,61 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </nav>
 
       <div className="border-t border-neutral-800 bg-black/50 p-4 space-y-2.5">
-        <div className="flex items-center gap-1.5 px-1 text-xs font-medium text-neutral-300">
-          <FileSpreadsheet className="h-3.5 w-3.5 text-red-500 shrink-0" />
-          <span>Planilha & Backup Local</span>
-        </div>
-        <div className="grid grid-cols-1 gap-1.5">
-          <button
-            type="button"
-            onClick={onExportCSV}
-            className="flex items-center gap-2 rounded-md border border-neutral-800 bg-neutral-900 px-3 py-2 text-xs font-medium text-white hover:border-red-700 hover:bg-neutral-800 transition-colors whitespace-nowrap"
-          >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-red-500 shrink-0" />
-            <span>Baixar Planilha (CSV)</span>
-          </button>
-          <div className={`grid gap-1.5 ${currentUser.role === 'master' ? 'grid-cols-2' : 'grid-cols-1'}`}>
-            <button
-              type="button"
-              onClick={onExportJSON}
-              className="flex items-center justify-center gap-1.5 rounded-md border border-neutral-800 bg-neutral-900 px-2.5 py-2 text-xs font-medium text-white hover:border-red-700 hover:bg-neutral-800 transition-colors whitespace-nowrap"
-            >
-              <Download className="h-3.5 w-3.5 text-red-500 shrink-0" />
-              <span>Baixar JSON</span>
-            </button>
-            {currentUser.role === 'master' && (
+        {currentUser.role === 'master' && (
+          <>
+            <div className="flex items-center gap-1.5 px-1 text-xs font-medium text-neutral-300">
+              <FileSpreadsheet className="h-3.5 w-3.5 text-red-500 shrink-0" />
+              <span>Planilha & Backup Local</span>
+            </div>
+            <div className="grid grid-cols-1 gap-1.5">
               <button
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="flex items-center justify-center gap-1.5 rounded-md border border-neutral-800 bg-neutral-900 px-2.5 py-2 text-xs font-medium text-white hover:border-red-700 hover:bg-neutral-800 transition-colors whitespace-nowrap"
+                onClick={onExportCSV}
+                className="flex items-center gap-2 rounded-md border border-neutral-800 bg-neutral-900 px-3 py-2 text-xs font-medium text-white hover:border-red-700 hover:bg-neutral-800 transition-colors whitespace-nowrap"
               >
-                <Upload className="h-3.5 w-3.5 text-neutral-300 shrink-0" />
-                <span>Restaurar</span>
+                <FileSpreadsheet className="h-3.5 w-3.5 text-red-500 shrink-0" />
+                <span>Baixar Planilha (CSV)</span>
               </button>
-            )}
-          </div>
-          {currentUser.role === 'master' && (
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/json,.json"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) {
-                  onImportJSON(file);
-                  e.target.value = '';
-                }
-              }}
-            />
-          )}
-        </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={onExportJSON}
+                  className="flex items-center justify-center gap-1.5 rounded-md border border-neutral-800 bg-neutral-900 px-2.5 py-2 text-xs font-medium text-white hover:border-red-700 hover:bg-neutral-800 transition-colors whitespace-nowrap"
+                >
+                  <Download className="h-3.5 w-3.5 text-red-500 shrink-0" />
+                  <span>Baixar JSON</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex items-center justify-center gap-1.5 rounded-md border border-neutral-800 bg-neutral-900 px-2.5 py-2 text-xs font-medium text-white hover:border-red-700 hover:bg-neutral-800 transition-colors whitespace-nowrap"
+                >
+                  <Upload className="h-3.5 w-3.5 text-neutral-300 shrink-0" />
+                  <span>Restaurar</span>
+                </button>
+              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/json,.json"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    onImportJSON(file);
+                    e.target.value = '';
+                  }
+                }}
+              />
+            </div>
+          </>
+        )}
 
-        <div className="mt-2 flex items-center justify-between gap-2 border-t border-neutral-800 pt-3">
+        <div
+          className={`flex items-center justify-between gap-2 ${
+            currentUser.role === 'master' ? 'mt-2 border-t border-neutral-800 pt-3' : ''
+          }`}
+        >
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-white truncate">
               {currentUser.role === 'master' && (

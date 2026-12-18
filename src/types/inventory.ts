@@ -32,6 +32,7 @@ export interface EntradaMaterial {
   equipamento: string;
   patrimonio: string;
   nomeComputador?: string;
+  dataEntrada?: string;
   descricao: string;
   unidade: string;
   setor: string;
