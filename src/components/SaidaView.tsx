@@ -284,15 +284,15 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-xl border border-slate-200 bg-white">
-        <div className="flex flex-col gap-3 border-b border-slate-200 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <section className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="flex flex-col gap-3 border-b border-slate-300 dark:border-neutral-800 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-display text-base font-semibold text-slate-900">
+            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-neutral-100">
               {editingSaida
                 ? `Editando Saída · Patrimônio ${editingSaida.patrimonio}`
                 : 'Registrar Saída de Material (Devolução)'}
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5">
               Ao informar o patrimônio da Entrada, os dados do equipamento são preenchidos
               automaticamente. Salvar os dados de devolução conclui a entrada e ativa o Gerador de
               Etiqueta.
@@ -300,8 +300,8 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
           </div>
 
           {currentEquipmentStatus && (
-            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 shrink-0">
-              <span className="text-xs font-medium text-slate-600">Status:</span>
+            <div className="flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-200/70 dark:border-neutral-700 dark:bg-neutral-800 px-3 py-1.5 shrink-0">
+              <span className="text-xs font-medium text-slate-600 dark:text-neutral-300">Status:</span>
               <StatusBadge status={currentEquipmentStatus} compact />
             </div>
           )}
@@ -309,7 +309,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
 
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
           {errorMsg && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <div className="rounded-lg border border-red-200 bg-red-50 dark:border-red-800/70 dark:bg-red-950/60 px-4 py-3 text-sm text-red-800 dark:text-red-300">
               {errorMsg}
             </div>
           )}
@@ -318,7 +318,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
             <div>
               <label
                 htmlFor="saida-patrimonio"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
                 Patrimônio (Busca Automática) *
               </label>
@@ -329,7 +329,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                 value={form.patrimonio}
                 onChange={(e) => applyPatrimonioLookup(e.target.value)}
                 placeholder="Digite ou selecione..."
-                className="w-full rounded-lg border border-red-300 bg-red-50/30 px-3 py-2 font-mono text-sm font-semibold text-slate-900 focus:border-red-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-700/15"
+                className="w-full rounded-lg border border-red-300 bg-red-50/30 px-3 py-2 font-mono text-sm font-semibold text-slate-900 focus:border-red-700 focus:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-red-800/70 dark:bg-red-950/20 dark:text-neutral-100 dark:focus:bg-neutral-950 dark:placeholder:text-neutral-500"
               />
               <datalist id="patrimonios-entrada-list">
                 {patrimoniosDisponiveis.map(([key, label]) => {
@@ -344,7 +344,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
             </div>
 
             <div>
-              <label htmlFor="saida-unidade" className="block text-xs font-medium text-slate-700 mb-1.5">
+              <label htmlFor="saida-unidade" className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5">
                 Unidade *
               </label>
               <input
@@ -353,12 +353,12 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                 value={form.unidade}
                 onChange={(e) => setForm((prev) => ({ ...prev, unidade: e.target.value }))}
                 placeholder="Auto-preenchido pela entrada"
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:bg-white focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:bg-slate-50 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:focus:bg-neutral-950 dark:placeholder:text-neutral-500"
               />
             </div>
 
             <div>
-              <label htmlFor="saida-setor" className="block text-xs font-medium text-slate-700 mb-1.5">
+              <label htmlFor="saida-setor" className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5">
                 Setor *
               </label>
               <input
@@ -367,14 +367,14 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                 value={form.setor}
                 onChange={(e) => setForm((prev) => ({ ...prev, setor: e.target.value }))}
                 placeholder="Auto-preenchido pela entrada"
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:bg-white focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:bg-slate-50 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:focus:bg-neutral-950 dark:placeholder:text-neutral-500"
               />
             </div>
 
             <div>
               <label
                 htmlFor="saida-equipamento"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
                 Equipamento *
               </label>
@@ -384,13 +384,13 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                 value={form.equipamento}
                 onChange={(e) => setForm((prev) => ({ ...prev, equipamento: e.target.value }))}
                 placeholder="Auto-preenchido pela entrada"
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:bg-white focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:bg-slate-50 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:focus:bg-neutral-950 dark:placeholder:text-neutral-500"
               />
             </div>
           </div>
 
           {matchedEntradaInfo && (
-            <div className="rounded-lg border border-red-200 bg-red-50/50 px-4 py-2.5 text-xs text-red-900 flex flex-wrap gap-x-4 gap-y-1">
+            <div className="rounded-lg border border-red-200 bg-red-50/50 dark:border-red-800/70 dark:bg-red-950/35 px-4 py-2.5 text-xs text-red-900 dark:text-red-200 flex flex-wrap gap-x-4 gap-y-1">
               <span>
                 <strong>Entrada vinculada:</strong> Protocolo {matchedEntradaInfo.protocoloEntrada}
               </span>
@@ -403,7 +403,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
           )}
 
           <div>
-            <label htmlFor="saida-descricao" className="block text-xs font-medium text-slate-700 mb-1.5">
+            <label htmlFor="saida-descricao" className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5">
               Descrição / Configuração do Equipamento *
             </label>
             <input
@@ -412,7 +412,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
               value={form.descricao}
               onChange={(e) => setForm((prev) => ({ ...prev, descricao: e.target.value }))}
               placeholder="Auto-preenchida pela entrada"
-              className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:bg-white focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:bg-slate-50 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:focus:bg-neutral-950 dark:placeholder:text-neutral-500"
             />
           </div>
 
@@ -420,7 +420,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
             <div>
               <label
                 htmlFor="saida-responsavel"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
                 Nome do Responsável pelo Conserto *
               </label>
@@ -432,12 +432,12 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                   setForm((prev) => ({ ...prev, responsavelConserto: e.target.value }))
                 }
                 placeholder="Ex: Rafael Mendes"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
 
             <div>
-              <label htmlFor="saida-data" className="block text-xs font-medium text-slate-700 mb-1.5">
+              <label htmlFor="saida-data" className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5">
                 Data da Saída
               </label>
               <input
@@ -445,14 +445,14 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                 type="date"
                 value={form.dataSaida}
                 onChange={(e) => setForm((prev) => ({ ...prev, dataSaida: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
               />
             </div>
 
             <div>
               <label
                 htmlFor="saida-protocolo"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
                 Nº do Protocolo de Saída (Opcional)
               </label>
@@ -464,13 +464,13 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                   setForm((prev) => ({ ...prev, protocoloSaida: e.target.value }))
                 }
                 placeholder="Ex: PS-2026-0001"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="saida-servico" className="block text-xs font-medium text-slate-700 mb-1.5">
+            <label htmlFor="saida-servico" className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5">
               Serviço Executado *
             </label>
             <textarea
@@ -481,12 +481,12 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                 setForm((prev) => ({ ...prev, servicoExecutado: e.target.value }))
               }
               placeholder="Descreva detalhadamente o reparo, troca de peça ou manutenção realizada..."
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
+              className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
             />
           </div>
 
-          <div className="flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-slate-500">
+          <div className="flex flex-col gap-3 border-t border-slate-300 dark:border-neutral-800 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-slate-500 dark:text-neutral-400">
               Ao salvar a saída com os dados preenchidos, o status muda para{' '}
               <strong>Concluído</strong> e libera o Gerador de Etiqueta abaixo.
             </p>
@@ -500,7 +500,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                     setMatchedEntradaInfo(null);
                     setActiveEtiquetaContext(null);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 whitespace-nowrap"
                 >
                   <RotateCcw className="h-4 w-4" />
                   <span>Cancelar Edição</span>
@@ -514,7 +514,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                     setActiveEtiquetaContext(null);
                     setErrorMsg('');
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 whitespace-nowrap"
                 >
                   <RotateCcw className="h-4 w-4" />
                   <span>Limpar</span>
@@ -551,38 +551,38 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
         />
       </div>
 
-      <section className="rounded-xl border border-slate-200 bg-white">
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <section className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="flex flex-col gap-3 border-b border-slate-300 dark:border-neutral-800 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="font-display text-base font-semibold text-slate-900">
+            <h3 className="font-display text-base font-semibold text-slate-900 dark:text-neutral-100">
               Saídas de Material Registradas ({filteredSaidas.length})
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-neutral-400">
               Histórico completo de devoluções concluídas. Clique em &ldquo;Etiqueta&rdquo; para
               gerar a etiqueta Pimaco 6180 do equipamento.
             </p>
           </div>
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-neutral-500" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Pesquisar em saídas..."
-              className="w-56 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-red-700 focus:bg-white focus:outline-none"
+              className="w-56 rounded-lg border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
             />
           </div>
         </div>
 
         {filteredSaidas.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-500">
+          <div className="p-10 text-center text-sm text-slate-500 dark:text-neutral-400">
             Nenhuma saída de material registrada ainda.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                <tr className="border-b border-slate-300 bg-slate-200/75 text-xs font-medium text-slate-600 dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-300">
                   <th className="py-3 pl-5 pr-3 whitespace-nowrap">Protocolo Saída</th>
                   <th className="py-3 px-3 whitespace-nowrap">Data</th>
                   <th className="py-3 px-3 whitespace-nowrap">Patrimônio</th>
@@ -593,35 +593,35 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                   <th className="py-3 pl-3 pr-5 text-right whitespace-nowrap">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 text-sm">
+              <tbody className="divide-y divide-slate-300/75 dark:divide-neutral-800 text-sm">
                 {filteredSaidas.map((saida) => {
                   const concluida = isSaidaCompleta(saida);
                   return (
-                    <tr key={saida.id} className="hover:bg-slate-50/70">
-                      <td className="py-3 pl-5 pr-3 font-mono text-xs font-semibold tabular-nums text-emerald-700 whitespace-nowrap">
+                    <tr key={saida.id} className="hover:bg-slate-200/50 dark:hover:bg-neutral-800/60">
+                      <td className="py-3 pl-5 pr-3 font-mono text-xs font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
                         {saida.protocoloSaida || '—'}
                       </td>
-                      <td className="py-3 px-3 font-mono text-xs tabular-nums text-slate-600 whitespace-nowrap">
+                      <td className="py-3 px-3 font-mono text-xs tabular-nums text-slate-600 dark:text-neutral-400 whitespace-nowrap">
                         {formatDateBR(saida.dataSaida)}
                       </td>
-                      <td className="py-3 px-3 font-mono text-xs font-semibold tabular-nums text-slate-900 whitespace-nowrap">
+                      <td className="py-3 px-3 font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
                         {saida.patrimonio}
                       </td>
                       <td className="py-3 px-3 max-w-xs">
-                        <div className="font-medium text-slate-900">{saida.equipamento}</div>
-                        <div className="text-xs text-slate-500 truncate">{saida.descricao}</div>
+                        <div className="font-medium text-slate-900 dark:text-neutral-100">{saida.equipamento}</div>
+                        <div className="text-xs text-slate-500 dark:text-neutral-400 truncate">{saida.descricao}</div>
                       </td>
                       <td className="py-3 px-3 whitespace-nowrap">
-                        <div className="text-slate-900">{saida.unidade}</div>
-                        <div className="text-xs text-slate-500">{saida.setor}</div>
+                        <div className="text-slate-900 dark:text-neutral-100">{saida.unidade}</div>
+                        <div className="text-xs text-slate-500 dark:text-neutral-400">{saida.setor}</div>
                       </td>
                       <td className="py-3 px-3 max-w-xs">
-                        <p className="text-xs text-slate-700 line-clamp-2">{saida.servicoExecutado}</p>
+                        <p className="text-xs text-slate-700 dark:text-neutral-300 line-clamp-2">{saida.servicoExecutado}</p>
                       </td>
                       <td className="py-3 px-3 text-xs whitespace-nowrap">
-                        <div className="font-medium text-slate-800">{saida.responsavelConserto}</div>
+                        <div className="font-medium text-slate-800 dark:text-neutral-200">{saida.responsavelConserto}</div>
                         {(saida.updatedBy || saida.createdBy) && (
-                          <div className="text-[11px] text-slate-500 mt-0.5">
+                          <div className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5">
                             Por: {saida.updatedBy || saida.createdBy}
                           </div>
                         )}
@@ -637,7 +637,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                                 ? 'Abrir no Gerador de Etiqueta'
                                 : 'Complete a saída para gerar etiqueta'
                             }
-                            className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-40"
+                            className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60 disabled:opacity-40"
                           >
                             <Tag className="h-3.5 w-3.5" />
                             <span>Etiqueta</span>
@@ -648,7 +648,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                               onSelectForEdit(saida);
                               window.scrollTo({ top: 0, behavior: 'smooth' });
                             }}
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-200/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                             <span>Editar</span>
@@ -669,7 +669,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                               type="button"
                               onClick={() => setConfirmDeleteId(saida.id)}
                               aria-label="Excluir saída"
-                              className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                              className="rounded-md border border-slate-300 bg-slate-200/70 p-1.5 text-slate-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>

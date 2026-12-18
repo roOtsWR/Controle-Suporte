@@ -123,6 +123,21 @@ export const ASSISTENCIAS_TECNICAS_LIST: string[] = [
   'Impremicro',
 ];
 
+export const UNIDADES_ENTRADA_LIST: string[] = [
+  'PA',
+  'PI',
+  'FA',
+  '6B',
+  'SD',
+  'BF',
+  'IM',
+  'PA JD',
+  'WS',
+  'EB',
+  'FA INF',
+  'NUCLEO',
+];
+
 export const MESES_LIST = [
   { value: '01', label: '01 - Janeiro' },
   { value: '02', label: '02 - Fevereiro' },

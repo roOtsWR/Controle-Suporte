@@ -1,12 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowRight,
   ArrowUpFromLine,
   Award,
   Calculator,
   CheckCircle2,
   Clock,
-  Database,
   Download,
   FileSpreadsheet,
   Package,
@@ -25,15 +23,16 @@ import {
 } from '../constants/catalogs';
 import { getEntradaStatus } from '../services/storage';
 import { AppDatabase, AppSection, EntradaMaterial, EquipmentStatus } from '../types/inventory';
+import { NewsletterPanel } from './NewsletterPanel';
 import { StatusBadge } from './StatusBadge';
 
 interface DashboardViewProps {
   db: AppDatabase;
+  authToken: string;
   onNavigate: (section: AppSection) => void;
   onEditEntrada: (entrada: EntradaMaterial) => void;
   onSendToAssistencia: (patrimonio: string) => void;
   onSendToSaida: (patrimonio: string) => void;
-  onLoadDemoData: () => void;
   onExportJSON: () => void;
   onExportCSV: () => void;
 }
@@ -56,11 +55,11 @@ function formatPendingDuration(ms: number): string {
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   db,
+  authToken,
   onNavigate,
   onEditEntrada,
   onSendToAssistencia,
   onSendToSaida,
-  onLoadDemoData,
   onExportJSON,
   onExportCSV,
 }) => {
@@ -272,65 +271,35 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return (
       <div className="space-y-6">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <p className="text-xs font-medium text-slate-500">Total de Entradas</p>
-            <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900">0</p>
+          <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-5">
+            <p className="text-xs font-medium text-slate-500 dark:text-neutral-400">Total de Entradas</p>
+            <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">0</p>
           </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <p className="text-xs font-medium text-amber-700">Pendentes</p>
-            <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900">0</p>
+          <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-5">
+            <p className="text-xs font-medium text-amber-700 dark:text-amber-400">Pendentes</p>
+            <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">0</p>
           </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <p className="text-xs font-medium text-blue-700">Em Assistência</p>
-            <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900">0</p>
+          <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-5">
+            <p className="text-xs font-medium text-blue-700 dark:text-blue-400">Em Assistência</p>
+            <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">0</p>
           </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <p className="text-xs font-medium text-emerald-700">Concluídos</p>
-            <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900">0</p>
+          <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-5">
+            <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Concluídos</p>
+            <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">0</p>
           </div>
         </div>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-8 sm:p-12 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-red-50 text-red-700">
-            <Package className="h-6 w-6" />
-          </div>
-          <h2 className="mt-4 font-display text-lg font-semibold text-slate-900">
-            CONTROLE SUPORTE ANTARES Pronto para Operação
-          </h2>
-          <p className="mx-auto mt-2 max-w-xl text-sm text-slate-600">
-            Comece registrando uma Entrada de Material pelo protocolo recebido entre unidades. Todos
-            os registros ficam sincronizados em tempo real entre os usuários e podem ser baixados em
-            Planilha CSV ou JSON a qualquer momento.
-          </p>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => onNavigate('entrada')}
-              className="inline-flex items-center gap-2 rounded-lg bg-red-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-800 transition-colors whitespace-nowrap"
-            >
-              <span>Registrar Primeira Entrada</span>
-              <ArrowRight className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={onLoadDemoData}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
-            >
-              <Database className="h-4 w-4 text-slate-500" />
-              <span>Carregar Dados de Exemplo</span>
-            </button>
-          </div>
-        </section>
+        <NewsletterPanel authToken={authToken} />
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="text-xs text-slate-600">
-          <span className="font-semibold text-red-700">Colégio Antares</span>
-          <span className="mx-2 text-slate-300">·</span>
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="text-xs text-slate-600 dark:text-neutral-400">
+          <span className="font-semibold text-red-700 dark:text-red-400">Colégio Antares</span>
+          <span className="mx-2 text-slate-300 dark:text-neutral-700">·</span>
           <span>
             Clique em <strong>Pendentes</strong> ou <strong>Em Assistência</strong> abaixo para ver
             os 10 equipamentos com mais tempo em aberto.
@@ -340,17 +309,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <button
             type="button"
             onClick={onExportCSV}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-red-200 hover:bg-red-50/60 hover:text-red-800 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-red-300 hover:bg-red-50/70 hover:text-red-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-700 dark:hover:bg-neutral-700 dark:hover:text-white transition-colors whitespace-nowrap"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-red-700" />
+            <FileSpreadsheet className="h-3.5 w-3.5 text-red-700 dark:text-red-400" />
             <span>Baixar Planilha (CSV)</span>
           </button>
           <button
             type="button"
             onClick={onExportJSON}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-red-200 hover:bg-red-50/60 hover:text-red-800 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-red-300 hover:bg-red-50/70 hover:text-red-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-700 dark:hover:bg-neutral-700 dark:hover:text-white transition-colors whitespace-nowrap"
           >
-            <Download className="h-3.5 w-3.5 text-red-700" />
+            <Download className="h-3.5 w-3.5 text-red-700 dark:text-red-400" />
             <span>Baixar JSON</span>
           </button>
         </div>
@@ -362,18 +331,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClick={() => setStatusFilter('all')}
           className={`text-left rounded-xl border p-5 transition-colors ${
             statusFilter === 'all'
-              ? 'border-red-700 bg-white ring-1 ring-red-700/15'
-              : 'border-slate-200 bg-white hover:border-red-300'
+              ? 'border-red-700 bg-slate-100 ring-1 ring-red-700/15 dark:border-red-600 dark:bg-neutral-900 dark:ring-red-600/25'
+              : 'border-slate-300 bg-slate-100 hover:border-red-300 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-red-700'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">Total de Equipamentos</span>
-            <Package className="h-4 w-4 text-red-700" />
+            <span className="text-xs font-medium text-slate-500 dark:text-neutral-400">Total de Equipamentos</span>
+            <Package className="h-4 w-4 text-red-700 dark:text-red-400" />
           </div>
-          <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900">
+          <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
             {counts.total}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-slate-500 dark:text-neutral-400">
             {unidades.length} {unidades.length === 1 ? 'unidade atendida' : 'unidades atendidas'}
           </p>
         </button>
@@ -383,18 +352,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClick={() => setStatusFilter(statusFilter === 'pendente' ? 'all' : 'pendente')}
           className={`text-left rounded-xl border p-5 transition-colors ${
             statusFilter === 'pendente'
-              ? 'border-amber-500 bg-amber-50/40 ring-1 ring-amber-500/25'
-              : 'border-slate-200 bg-white hover:border-amber-300'
+              ? 'border-amber-500 bg-amber-100/50 ring-1 ring-amber-500/25 dark:border-amber-500 dark:bg-amber-950/35'
+              : 'border-slate-300 bg-slate-100 hover:border-amber-400 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-amber-600'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-amber-800">Pendentes</span>
-            <Clock className="h-4 w-4 text-amber-600" />
+            <span className="text-xs font-medium text-amber-800 dark:text-amber-300">Pendentes</span>
+            <Clock className="h-4 w-4 text-amber-600 dark:text-amber-400" />
           </div>
-          <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900">
+          <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
             {counts.pendente}
           </p>
-          <p className="mt-1 text-xs text-amber-800 font-medium">
+          <p className="mt-1 text-xs text-amber-800 dark:text-amber-400 font-medium">
             Clique para ver Top 10 mais antigos
           </p>
         </button>
@@ -404,18 +373,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClick={() => setStatusFilter(statusFilter === 'assistencia' ? 'all' : 'assistencia')}
           className={`text-left rounded-xl border p-5 transition-colors ${
             statusFilter === 'assistencia'
-              ? 'border-blue-600 bg-blue-50/40 ring-1 ring-blue-600/25'
-              : 'border-slate-200 bg-white hover:border-blue-300'
+              ? 'border-blue-600 bg-blue-100/50 ring-1 ring-blue-600/25 dark:border-blue-500 dark:bg-blue-950/35'
+              : 'border-slate-300 bg-slate-100 hover:border-blue-400 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-blue-600'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-blue-800">Em Assistência</span>
-            <Wrench className="h-4 w-4 text-blue-600" />
+            <span className="text-xs font-medium text-blue-800 dark:text-blue-300">Em Assistência</span>
+            <Wrench className="h-4 w-4 text-blue-600 dark:text-blue-400" />
           </div>
-          <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900">
+          <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
             {counts.assistencia}
           </p>
-          <p className="mt-1 text-xs text-blue-800 font-medium">
+          <p className="mt-1 text-xs text-blue-800 dark:text-blue-400 font-medium">
             {assistenciaStats.naAutorizada} na autorizada · Top 10 mais antigos
           </p>
         </button>
@@ -425,30 +394,30 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClick={() => setStatusFilter(statusFilter === 'concluido' ? 'all' : 'concluido')}
           className={`text-left rounded-xl border p-5 transition-colors ${
             statusFilter === 'concluido'
-              ? 'border-emerald-600 bg-emerald-50/40 ring-1 ring-emerald-600/25'
-              : 'border-slate-200 bg-white hover:border-emerald-300'
+              ? 'border-emerald-600 bg-emerald-100/50 ring-1 ring-emerald-600/25 dark:border-emerald-500 dark:bg-emerald-950/35'
+              : 'border-slate-300 bg-slate-100 hover:border-emerald-400 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-emerald-600'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-emerald-800">Concluídos</span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            <span className="text-xs font-medium text-emerald-800 dark:text-emerald-300">Concluídos</span>
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
           </div>
-          <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900">
+          <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
             {counts.concluido}
           </p>
-          <p className="mt-1 text-xs text-slate-500">Devolução salva na saída</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-neutral-400">Devolução salva na saída</p>
         </button>
       </section>
 
       {(statusFilter === 'pendente' || statusFilter === 'assistencia') && (
-        <section className="rounded-xl border border-red-200 bg-white">
-          <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <section className="rounded-xl border border-red-300 bg-slate-100 dark:border-red-800/70 dark:bg-neutral-900">
+          <div className="flex flex-col gap-3 border-b border-slate-300 dark:border-neutral-800 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="font-display text-base font-semibold text-slate-900">
+              <h2 className="font-display text-base font-semibold text-slate-900 dark:text-neutral-100">
                 Top 10 Equipamentos com Mais Tempo de Pendência —{' '}
                 {statusFilter === 'pendente' ? 'Pendentes' : 'Em Assistência'}
               </h2>
-              <p className="text-xs text-slate-600 mt-0.5">
+              <p className="text-xs text-slate-600 dark:text-neutral-400 mt-0.5">
                 Ordenados do maior tempo em aberto para o menor, para acompanhar prazos de conserto
                 e agilizar a devolução.
               </p>
@@ -459,14 +428,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 onClick={() =>
                   setStatusFilter(statusFilter === 'pendente' ? 'assistencia' : 'pendente')
                 }
-                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap"
+                className="rounded-lg border border-slate-300 bg-slate-200/70 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 whitespace-nowrap"
               >
                 {statusFilter === 'pendente' ? 'Ver Em Assistência' : 'Ver Pendentes'}
               </button>
               <button
                 type="button"
                 onClick={() => setStatusFilter('all')}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 whitespace-nowrap"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-200/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 whitespace-nowrap"
               >
                 <X className="h-3.5 w-3.5" />
                 <span>Fechar Top 10</span>
@@ -475,7 +444,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           {top10LongestOpen.length === 0 ? (
-            <div className="p-8 text-center text-sm text-slate-500">
+            <div className="p-8 text-center text-sm text-slate-500 dark:text-neutral-400">
               Nenhum equipamento com status{' '}
               <strong>{statusFilter === 'pendente' ? 'Pendente' : 'Em Assistência'}</strong> no
               momento.
@@ -484,7 +453,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-medium text-slate-500">
+                  <tr className="border-b border-slate-300 bg-slate-200/75 text-xs font-medium text-slate-600 dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-300">
                     <th className="py-2.5 pl-5 pr-2 whitespace-nowrap">#</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">Patrimônio</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">Equipamento</th>
@@ -494,36 +463,36 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <th className="py-2.5 pl-3 pr-5 text-right whitespace-nowrap">Agilizar</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 text-sm">
+                <tbody className="divide-y divide-slate-300/75 dark:divide-neutral-800 text-sm">
                   {top10LongestOpen.map((row, idx) => (
-                    <tr key={row.entrada.id} className="hover:bg-red-50/30 transition-colors">
-                      <td className="py-3 pl-5 pr-2 font-mono text-xs font-semibold tabular-nums text-red-700 whitespace-nowrap">
+                    <tr key={row.entrada.id} className="hover:bg-slate-200/50 dark:hover:bg-neutral-800/60 transition-colors">
+                      <td className="py-3 pl-5 pr-2 font-mono text-xs font-semibold tabular-nums text-red-700 dark:text-red-400 whitespace-nowrap">
                         #{idx + 1}
                       </td>
-                      <td className="py-3 px-3 font-mono text-xs font-semibold tabular-nums text-slate-900 whitespace-nowrap">
+                      <td className="py-3 px-3 font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
                         {row.entrada.patrimonio}
                       </td>
                       <td className="py-3 px-3 max-w-xs">
-                        <div className="font-medium text-slate-900">{row.entrada.equipamento}</div>
-                        <div className="text-xs text-slate-500 truncate">
+                        <div className="font-medium text-slate-900 dark:text-neutral-100">{row.entrada.equipamento}</div>
+                        <div className="text-xs text-slate-500 dark:text-neutral-400 truncate">
                           {row.entrada.defeitoRelatado || row.entrada.descricao || '—'}
                         </div>
                       </td>
                       <td className="py-3 px-3 whitespace-nowrap">
-                        <div className="text-slate-900">{row.entrada.unidade}</div>
-                        <div className="text-xs text-slate-500">{row.entrada.setor}</div>
+                        <div className="text-slate-900 dark:text-neutral-100">{row.entrada.unidade}</div>
+                        <div className="text-xs text-slate-500 dark:text-neutral-400">{row.entrada.setor}</div>
                       </td>
-                      <td className="py-3 px-3 font-mono text-xs tabular-nums text-slate-600 whitespace-nowrap">
+                      <td className="py-3 px-3 font-mono text-xs tabular-nums text-slate-600 dark:text-neutral-400 whitespace-nowrap">
                         {formatDateBR(new Date(row.refStartMs).toISOString())}
                       </td>
                       <td className="py-3 px-3 whitespace-nowrap">
                         <span
                           className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${
                             row.daysOpen >= 15
-                              ? 'border-red-200 bg-red-50 text-red-800'
+                              ? 'border-red-300 bg-red-100/80 text-red-800 dark:border-red-800/70 dark:bg-red-950/60 dark:text-red-300'
                               : row.daysOpen >= 7
-                                ? 'border-amber-200 bg-amber-50 text-amber-800'
-                                : 'border-slate-200 bg-slate-50 text-slate-700'
+                                ? 'border-amber-300 bg-amber-100/80 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300'
+                                : 'border-slate-300 bg-slate-200 text-slate-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'
                           }`}
                         >
                           <Clock className="h-3 w-3 shrink-0" />
@@ -536,7 +505,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onSendToAssistencia(row.entrada.patrimonio)}
-                              className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100"
+                              className="inline-flex items-center gap-1 rounded-md border border-blue-300 bg-blue-100/70 px-2.5 py-1 text-xs font-medium text-blue-800 hover:bg-blue-100 dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60"
                             >
                               <Wrench className="h-3 w-3" />
                               <span>Assistência</span>
@@ -545,7 +514,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onSendToSaida(row.entrada.patrimonio)}
-                            className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
+                            className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-100/70 px-2.5 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
                           >
                             <ArrowUpFromLine className="h-3 w-3" />
                             <span>Concluir Saída</span>
@@ -553,7 +522,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onEditEntrada(row.entrada)}
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-200/70 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
                           >
                             <Pencil className="h-3 w-3" />
                             <span>Editar</span>
@@ -570,21 +539,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       )}
 
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3.5">
+        <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-5 space-y-3.5">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="font-display text-sm font-semibold text-slate-900">
+              <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-neutral-100">
                 Usuários que Mais Preencheram Informações
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-neutral-400">
                 Produtividade por operador conectado (criações e edições no sistema)
               </p>
             </div>
-            <Award className="h-4 w-4 text-red-700 shrink-0" />
+            <Award className="h-4 w-4 text-red-700 dark:text-red-400 shrink-0" />
           </div>
 
           {userContributionRanking.length === 0 ? (
-            <p className="text-xs text-slate-500 py-4">Nenhuma ação de usuário registrada ainda.</p>
+            <p className="text-xs text-slate-500 dark:text-neutral-400 py-4">Nenhuma ação de usuário registrada ainda.</p>
           ) : (
             <div className="space-y-3 pt-1">
               {userContributionRanking.slice(0, 6).map((item, idx) => (
@@ -593,31 +562,31 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <div className="flex items-center gap-2 min-w-0">
                       <span
                         className={`font-mono font-semibold tabular-nums ${
-                          idx === 0 ? 'text-red-700' : 'text-slate-500'
+                          idx === 0 ? 'text-red-700 dark:text-red-400' : 'text-slate-500 dark:text-neutral-400'
                         }`}
                       >
                         {idx + 1}º
                       </span>
-                      <span className="font-semibold text-slate-900 truncate">{item.username}</span>
+                      <span className="font-semibold text-slate-900 dark:text-neutral-100 truncate">{item.username}</span>
                       {idx === 0 && item.total > 0 && (
-                        <span className="text-[11px] font-medium text-red-700 whitespace-nowrap">
+                        <span className="text-[11px] font-medium text-red-700 dark:text-red-400 whitespace-nowrap">
                           · Maior contribuidor
                         </span>
                       )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-[11px] text-slate-500 tabular-nums">
+                      <span className="text-[11px] text-slate-500 dark:text-neutral-400 tabular-nums">
                         {item.criados} novas · {item.editados} edições
                       </span>
-                      <span className="font-mono font-semibold tabular-nums text-slate-900">
+                      <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
                         {item.total}
                       </span>
                     </div>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                  <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-neutral-800 overflow-hidden">
                     <div
                       className={`h-full rounded-full ${
-                        idx === 0 ? 'bg-red-700' : 'bg-slate-700'
+                        idx === 0 ? 'bg-red-700' : 'bg-slate-700 dark:bg-neutral-500'
                       }`}
                       style={{
                         width: `${item.total > 0 ? Math.max(8, (item.total / maxUserContribution) * 100) : 0}%`,
@@ -630,16 +599,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           )}
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+        <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-sm font-semibold text-slate-900">
+            <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-neutral-100">
               Proporção dos Atendimentos
             </h2>
-            <span className="font-mono text-xs tabular-nums text-slate-500">
+            <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-neutral-400">
               {counts.total} itens
             </span>
           </div>
-          <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100 flex">
+          <div className="h-3 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-neutral-800 flex">
             {counts.total > 0 && (
               <>
                 <div
@@ -662,22 +631,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
           <div className="space-y-2 pt-1 text-xs">
             <div className="flex items-center justify-between">
-              <span className="text-slate-600">Pendentes</span>
-              <span className="font-mono tabular-nums font-medium text-slate-900">
+              <span className="text-slate-600 dark:text-neutral-400">Pendentes</span>
+              <span className="font-mono tabular-nums font-medium text-slate-900 dark:text-neutral-100">
                 {counts.pendente} (
                 {counts.total ? Math.round((counts.pendente / counts.total) * 100) : 0}%)
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-600">Em Assistência</span>
-              <span className="font-mono tabular-nums font-medium text-slate-900">
+              <span className="text-slate-600 dark:text-neutral-400">Em Assistência</span>
+              <span className="font-mono tabular-nums font-medium text-slate-900 dark:text-neutral-100">
                 {counts.assistencia} (
                 {counts.total ? Math.round((counts.assistencia / counts.total) * 100) : 0}%)
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-600">Concluídos</span>
-              <span className="font-mono tabular-nums font-medium text-slate-900">
+              <span className="text-slate-600 dark:text-neutral-400">Concluídos</span>
+              <span className="font-mono tabular-nums font-medium text-slate-900 dark:text-neutral-100">
                 {counts.concluido} (
                 {counts.total ? Math.round((counts.concluido / counts.total) * 100) : 0}%)
               </span>
@@ -687,30 +656,30 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </section>
 
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+        <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-sm font-semibold text-slate-900">
+            <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-neutral-100">
               Equipamentos Mais Frequentes
             </h2>
             <button
               type="button"
               onClick={() => onNavigate('entrada')}
-              className="text-xs font-medium text-red-700 hover:underline whitespace-nowrap"
+              className="text-xs font-medium text-red-700 dark:text-red-400 hover:underline whitespace-nowrap"
             >
               Ver entradas
             </button>
           </div>
           {topEquipamentos.length === 0 ? (
-            <p className="text-xs text-slate-500 py-4">Sem equipamentos registrados ainda.</p>
+            <p className="text-xs text-slate-500 dark:text-neutral-400 py-4">Sem equipamentos registrados ainda.</p>
           ) : (
             <div className="space-y-2.5">
               {topEquipamentos.map(([nome, qtd]) => (
                 <div key={nome} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-700 truncate">{nome}</span>
-                    <span className="font-mono tabular-nums text-slate-600">{qtd}</span>
+                    <span className="font-medium text-slate-700 dark:text-neutral-300 truncate">{nome}</span>
+                    <span className="font-mono tabular-nums text-slate-600 dark:text-neutral-400">{qtd}</span>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                  <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-neutral-800 overflow-hidden">
                     <div
                       className="h-full bg-red-700 rounded-full"
                       style={{
@@ -724,63 +693,63 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           )}
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col justify-between space-y-4">
+        <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-5 flex flex-col justify-between space-y-4">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-sm font-semibold text-slate-900">
+              <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-neutral-100">
                 Resumo de Orçamentos
               </h2>
-              <Calculator className="h-4 w-4 text-red-700" />
+              <Calculator className="h-4 w-4 text-red-700 dark:text-red-400" />
             </div>
             <div className="grid grid-cols-2 gap-3 pt-1">
               <div>
-                <p className="text-xs text-slate-500">Orçamentos</p>
-                <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-slate-900">
+                <p className="text-xs text-slate-500 dark:text-neutral-400">Orçamentos</p>
+                <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
                   {orcamentosStats.total}
                 </p>
-                <p className="text-xs text-amber-700">
+                <p className="text-xs text-amber-700 dark:text-amber-400">
                   {orcamentosStats.pendentesAutorizacao} pendentes aprov.
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">Total Orçado</p>
-                <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-slate-900">
+                <p className="text-xs text-slate-500 dark:text-neutral-400">Total Orçado</p>
+                <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
                   {formatCurrencyBRL(orcamentosStats.totalValor)}
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-neutral-400">
                   Assist.: {formatCurrencyBRL(assistenciaStats.valorTotal)}
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+          <div className="flex flex-wrap gap-2 border-t border-slate-300/70 dark:border-neutral-800 pt-3">
             <button
               type="button"
               onClick={() => onNavigate('orcamentos')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-red-200 hover:bg-red-50/50 hover:text-red-800 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/60 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-red-300 hover:bg-red-50/70 hover:text-red-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-700 dark:hover:bg-neutral-700 dark:hover:text-white whitespace-nowrap"
             >
-              <Calculator className="h-3.5 w-3.5 text-red-700" />
+              <Calculator className="h-3.5 w-3.5 text-red-700 dark:text-red-400" />
               <span>Abrir Orçamentos</span>
             </button>
           </div>
         </div>
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white">
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-5 lg:flex-row lg:items-center lg:justify-between">
+      <section className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="flex flex-col gap-3 border-b border-slate-300 dark:border-neutral-800 p-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="font-display text-base font-semibold text-slate-900">
+            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-neutral-100">
               Painel Interativo de Equipamentos
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5">
               Filtre por status, unidade ou pesquise em qualquer campo para agir diretamente sobre
               um patrimônio.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
+            <div className="flex items-center gap-1 rounded-lg bg-slate-200 dark:bg-neutral-950 p-1">
               {(
                 [
                   { id: 'all', label: 'Todos' },
@@ -796,7 +765,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                     statusFilter === tab.id
                       ? 'bg-red-700 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      : 'text-slate-700 hover:text-slate-900 dark:text-neutral-300 dark:hover:text-white'
                   }`}
                 >
                   {tab.label}
@@ -809,7 +778,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 value={unidadeFilter}
                 onChange={(e) => setUnidadeFilter(e.target.value)}
                 aria-label="Filtrar por unidade"
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-red-700 focus:outline-none"
+                className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200"
               >
                 <option value="all">Todas as unidades</option>
                 {unidades.map((u) => (
@@ -821,27 +790,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
 
             <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-neutral-500" />
               <input
                 type="text"
                 value={quickFilter}
                 onChange={(e) => setQuickFilter(e.target.value)}
                 placeholder="Filtrar tabela..."
-                className="w-48 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-red-700 focus:bg-white focus:outline-none"
+                className="w-48 rounded-lg border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
           </div>
         </div>
 
         {filteredQueue.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-500">
+          <div className="p-10 text-center text-sm text-slate-500 dark:text-neutral-400">
             Nenhum equipamento corresponde aos filtros selecionados.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                <tr className="border-b border-slate-300 bg-slate-200/75 text-xs font-medium text-slate-600 dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-300">
                   <th className="py-3 pl-5 pr-3 whitespace-nowrap">Patrimônio</th>
                   <th className="py-3 px-3 whitespace-nowrap">Protocolo / Período</th>
                   <th className="py-3 px-3 whitespace-nowrap">Equipamento & Descrição</th>
@@ -851,47 +820,47 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <th className="py-3 pl-3 pr-5 text-right whitespace-nowrap">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 text-sm">
+              <tbody className="divide-y divide-slate-300/75 dark:divide-neutral-800 text-sm">
                 {filteredQueue.map(({ entrada, status }) => (
-                  <tr key={entrada.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3 pl-5 pr-3 font-mono text-xs font-semibold tabular-nums text-slate-900 whitespace-nowrap">
+                  <tr key={entrada.id} className="hover:bg-slate-200/50 dark:hover:bg-neutral-800/60 transition-colors">
+                    <td className="py-3 pl-5 pr-3 font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
                       {entrada.patrimonio}
                     </td>
                     <td className="py-3 px-3 whitespace-nowrap">
-                      <div className="font-mono text-xs tabular-nums text-slate-800">
+                      <div className="font-mono text-xs tabular-nums text-slate-800 dark:text-neutral-200">
                         {entrada.protocoloEntrada || '—'}
                       </div>
-                      <div className="text-xs text-slate-500">
+                      <div className="text-xs text-slate-500 dark:text-neutral-400">
                         {monthLabel(entrada.mes)} / {entrada.ano}
                       </div>
                     </td>
                     <td className="py-3 px-3 max-w-xs">
-                      <div className="font-medium text-slate-900">{entrada.equipamento}</div>
-                      <div className="text-xs text-slate-500 truncate" title={entrada.descricao}>
+                      <div className="font-medium text-slate-900 dark:text-neutral-100">{entrada.equipamento}</div>
+                      <div className="text-xs text-slate-500 dark:text-neutral-400 truncate" title={entrada.descricao}>
                         {entrada.descricao}
                       </div>
                     </td>
                     <td className="py-3 px-3 whitespace-nowrap">
-                      <div className="text-slate-900">{entrada.unidade}</div>
-                      <div className="text-xs text-slate-500">{entrada.setor}</div>
+                      <div className="text-slate-900 dark:text-neutral-100">{entrada.unidade}</div>
+                      <div className="text-xs text-slate-500 dark:text-neutral-400">{entrada.setor}</div>
                     </td>
                     <td className="py-3 px-3 max-w-xs">
-                      <p className="text-xs text-slate-600 line-clamp-2" title={entrada.defeitoRelatado}>
+                      <p className="text-xs text-slate-600 dark:text-neutral-300 line-clamp-2" title={entrada.defeitoRelatado}>
                         {entrada.defeitoRelatado}
                       </p>
                       {entrada.acompanhaAlgo && (
-                        <p className="text-xs text-slate-400 truncate mt-0.5">
+                        <p className="text-xs text-slate-400 dark:text-neutral-500 truncate mt-0.5">
                           Acomp.: {entrada.acompanhaDescricao}
                         </p>
                       )}
                     </td>
                     <td className="py-3 px-3 whitespace-nowrap">
                       <StatusBadge status={status} compact />
-                      <div className="text-[11px] text-slate-400 mt-1 font-mono tabular-nums">
+                      <div className="text-[11px] text-slate-400 dark:text-neutral-500 mt-1 font-mono tabular-nums">
                         {formatDateBR(entrada.updatedAt)}
                       </div>
                       {(entrada.updatedBy || entrada.createdBy) && (
-                        <div className="text-[11px] text-slate-500 mt-0.5 truncate max-w-[140px]">
+                        <div className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5 truncate max-w-[140px]">
                           Por: {entrada.updatedBy || entrada.createdBy}
                         </div>
                       )}
@@ -902,7 +871,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           type="button"
                           onClick={() => onEditEntrada(entrada)}
                           title="Editar na Entrada de Material"
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-200/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 transition-colors"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                           <span>Editar</span>
@@ -913,7 +882,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               type="button"
                               onClick={() => onSendToAssistencia(entrada.patrimonio)}
                               title="Registrar ou ver em Assistências"
-                              className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100 transition-colors"
+                              className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100 dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60 transition-colors"
                             >
                               <Wrench className="h-3.5 w-3.5" />
                               <span>Assistência</span>
@@ -922,7 +891,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               type="button"
                               onClick={() => onSendToSaida(entrada.patrimonio)}
                               title="Registrar Saída de Material"
-                              className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 transition-colors"
+                              className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60 transition-colors"
                             >
                               <ArrowUpFromLine className="h-3.5 w-3.5" />
                               <span>Saída</span>
@@ -938,6 +907,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         )}
       </section>
+
+      <NewsletterPanel authToken={authToken} />
     </div>
   );
 };

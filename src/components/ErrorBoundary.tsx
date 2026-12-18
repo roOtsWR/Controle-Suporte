@@ -33,15 +33,15 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-          <div className="max-w-md w-full rounded-xl border border-red-200 bg-white p-6 space-y-4 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-red-50 text-red-700">
+        <div className="min-h-screen bg-slate-200 dark:bg-neutral-950 flex items-center justify-center p-4">
+          <div className="max-w-md w-full rounded-xl border border-red-300 bg-slate-100 dark:border-red-900 dark:bg-neutral-900 p-6 space-y-4 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-red-50 text-red-700 dark:bg-red-950/70 dark:text-red-400">
               <AlertTriangle className="h-6 w-6" />
             </div>
-            <h1 className="font-display text-lg font-semibold text-slate-900">
+            <h1 className="font-display text-lg font-semibold text-slate-900 dark:text-neutral-100">
               Não foi possível concluir a operação
             </h1>
-            <p className="text-sm text-slate-600 break-words">{this.state.message}</p>
+            <p className="text-sm text-slate-600 dark:text-neutral-400 break-words">{this.state.message}</p>
             <button
               type="button"
               onClick={() => window.location.reload()}

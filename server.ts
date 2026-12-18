@@ -2324,6 +2324,183 @@ async function startServer() {
     res.send(csv);
   });
 
+  // Live Newsletter (Brasil, Mundo & Tecnologia via Google News RSS)
+  type NewsCategory = 'brasil' | 'mundo' | 'tecnologia';
+  interface NewsArticle {
+    id: string;
+    category: NewsCategory;
+    title: string;
+    source: string;
+    link: string;
+    publishedAt: string;
+  }
+
+  interface NewsCacheState {
+    fetchedAt: number;
+    items: NewsArticle[];
+  }
+
+  const NEWS_CACHE_TTL_MS = 10 * 60 * 1000;
+  let newsCache: NewsCacheState | null = null;
+
+  const decodeXmlEntities = (raw: string): string =>
+    raw
+      .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;|&apos;/g, "'")
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&#(\d+);/g, (_m, dec) => {
+        const code = Number(dec);
+        return Number.isFinite(code) ? String.fromCodePoint(code) : '';
+      })
+      .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex) => {
+        const code = Number.parseInt(hex, 16);
+        return Number.isFinite(code) ? String.fromCodePoint(code) : '';
+      })
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const extractTagText = (block: string, tag: string): string => {
+    const match = block.match(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+    return match ? decodeXmlEntities(match[1]) : '';
+  };
+
+  const isSafeHttpUrl = (rawUrl: string): boolean => {
+    try {
+      const parsed = new URL(rawUrl);
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    } catch {
+      return false;
+    }
+  };
+
+  const fetchCategoryRss = async (
+    category: NewsCategory,
+    topic: 'NATION' | 'WORLD' | 'TECHNOLOGY'
+  ): Promise<NewsArticle[]> => {
+    const url = `https://news.google.com/rss/headlines/section/topic/${topic}?hl=pt-BR&gl=BR&ceid=BR:pt-419`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const resp = await fetch(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; AntaresSupportPortal/1.0)',
+          Accept: 'application/rss+xml, application/xml, text/xml',
+        },
+        redirect: 'follow',
+        signal: controller.signal,
+      });
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}`);
+      }
+      const xml = await resp.text();
+      const items: NewsArticle[] = [];
+      const itemRegex = /<item>([\s\S]*?)<\/item>/gi;
+      let match: RegExpExecArray | null;
+      while ((match = itemRegex.exec(xml)) !== null && items.length < 10) {
+        const block = match[1];
+        const rawTitle = extractTagText(block, 'title');
+        const link = extractTagText(block, 'link');
+        const pubDateRaw = extractTagText(block, 'pubDate');
+        const sourceTag = extractTagText(block, 'source');
+
+        if (!rawTitle || !isSafeHttpUrl(link)) continue;
+
+        let title = rawTitle;
+        let source = sourceTag;
+        if (source && title.endsWith(` - ${source}`)) {
+          title = title.slice(0, title.length - ` - ${source}`.length).trim();
+        } else {
+          const lastDash = title.lastIndexOf(' - ');
+          if (lastDash > 18) {
+            if (!source) source = title.slice(lastDash + 3).trim();
+            title = title.slice(0, lastDash).trim();
+          }
+        }
+
+        const parsedTime = Date.parse(pubDateRaw);
+        const publishedAt = Number.isNaN(parsedTime)
+          ? new Date().toISOString()
+          : new Date(parsedTime).toISOString();
+
+        items.push({
+          id: crypto.createHash('sha1').update(`${category}:${link}`).digest('hex').slice(0, 14),
+          category,
+          title,
+          source:
+            source ||
+            (category === 'brasil'
+              ? 'Brasil'
+              : category === 'mundo'
+                ? 'Mundo'
+                : 'Tecnologia'),
+          link,
+          publishedAt,
+        });
+      }
+      return items;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  app.get('/api/news', requireAuth, async (req, res) => {
+    const forceRefresh = req.query.refresh === '1';
+    const now = Date.now();
+    if (!forceRefresh && newsCache && now - newsCache.fetchedAt < NEWS_CACHE_TTL_MS) {
+      res.json({
+        ok: true,
+        updatedAt: new Date(newsCache.fetchedAt).toISOString(),
+        items: newsCache.items,
+      });
+      return;
+    }
+
+    const [brasilRes, mundoRes, techRes] = await Promise.allSettled([
+      fetchCategoryRss('brasil', 'NATION'),
+      fetchCategoryRss('mundo', 'WORLD'),
+      fetchCategoryRss('tecnologia', 'TECHNOLOGY'),
+    ]);
+
+    const brasilItems = brasilRes.status === 'fulfilled' ? brasilRes.value : [];
+    const mundoItems = mundoRes.status === 'fulfilled' ? mundoRes.value : [];
+    const techItems = techRes.status === 'fulfilled' ? techRes.value : [];
+
+    // Sort newest-first across all columns
+    const combined = [...brasilItems, ...mundoItems, ...techItems].sort(
+      (a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)
+    );
+
+    if (combined.length === 0) {
+      if (newsCache && newsCache.items.length > 0) {
+        res.json({
+          ok: true,
+          updatedAt: new Date(newsCache.fetchedAt).toISOString(),
+          items: newsCache.items,
+        });
+        return;
+      }
+      res.status(502).json({
+        error: 'Não foi possível carregar as notícias agora. Tente atualizar em instantes.',
+      });
+      return;
+    }
+
+    newsCache = {
+      fetchedAt: now,
+      items: combined,
+    };
+
+    res.json({
+      ok: true,
+      updatedAt: new Date(now).toISOString(),
+      items: combined,
+    });
+  });
+
   const server = http.createServer(app);
   const wss = new WebSocketServer({ noServer: true });
 

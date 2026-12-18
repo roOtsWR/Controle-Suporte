@@ -1,5 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowUpFromLine, Check, Pencil, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
+import {
+  ArrowUpFromLine,
+  Car,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  HelpCircle,
+  Pencil,
+  Phone,
+  Plus,
+  RotateCcw,
+  Search,
+  Trash2,
+  Truck,
+  Wrench,
+} from 'lucide-react';
 import {
   ASSISTENCIAS_TECNICAS_LIST,
   formatCurrencyBRL,
@@ -46,6 +61,41 @@ const getInitialAssistenciaForm = () => ({
   situacaoServico: 'Na autorizada' as SituacaoServico,
 });
 
+const ASSISTENCIA_HELP_ITEMS = [
+  {
+    matchKey: 'impremicro',
+    empresa: 'IMPREMICRO',
+    telefone: '+55 85 9948-1012',
+    coleta: 'Faz a coleta',
+    fazColeta: true,
+    equipamentos: 'Monitores, impressoras laser HP, estabilizadores e nobreaks 1400va e 700va',
+  },
+  {
+    matchKey: 'lw informática',
+    empresa: 'LW INFORMÁTICA',
+    telefone: '+55 85 9839-0036',
+    coleta: 'Solicitar o carro com o Marketing',
+    fazColeta: false,
+    equipamentos: 'Projetores Epson, impressoras Epson Ecotank e Impressora Laser',
+  },
+  {
+    matchKey: 'ds store',
+    empresa: 'DS STORE',
+    telefone: '+55 85 9851-3198',
+    coleta: 'Solicitar o carro com o Marketing',
+    fazColeta: false,
+    equipamentos: 'Projetores Epson, Benq, LG, Notebooks, Chromebooks e TVs',
+  },
+  {
+    matchKey: 'fattax',
+    empresa: 'FATTAX',
+    telefone: '+55 85 3256-6989',
+    coleta: 'Solicitar o carro com o Marketing',
+    fazColeta: false,
+    equipamentos: 'Nobreaks senoidal 3kva, 4kva e 2.2 Kva',
+  },
+];
+
 export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
   db,
   prefillPatrimonio,
@@ -62,6 +112,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [saving, setSaving] = useState(false);
+  const [showHelp, setShowHelp] = useState(true);
 
   const applyPatrimonioLookup = (patValue: string) => {
     const found = lookupEntradaByPatrimonio(patValue, db);
@@ -211,22 +262,120 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-xl border border-slate-200 bg-white">
-        <div className="border-b border-slate-200 px-6 py-4">
-          <h2 className="font-display text-base font-semibold text-slate-900">
-            {editingAssistencia
-              ? `Editando Assistência · Patrimônio ${editingAssistencia.patrimonio}`
-              : 'Enviar / Registrar Equipamento em Assistência Técnica'}
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Informe o patrimônio cadastrado na Entrada para preencher equipamento, descrição, unidade
-            e setor automaticamente. O status na Entrada mudará para <strong>Assistência</strong>.
-          </p>
+      <section className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="flex flex-col gap-3 border-b border-slate-300 dark:border-neutral-800 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-neutral-100">
+              {editingAssistencia
+                ? `Editando Assistência · Patrimônio ${editingAssistencia.patrimonio}`
+                : 'Enviar / Registrar Equipamento em Assistência Técnica'}
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5">
+              Informe o patrimônio cadastrado na Entrada para preencher equipamento, descrição, unidade
+              e setor automaticamente. O status na Entrada mudará para <strong>Assistência</strong>.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowHelp((prev) => !prev)}
+            aria-expanded={showHelp}
+            className={`inline-flex items-center gap-1.5 self-start sm:self-center rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              showHelp
+                ? 'border-red-700 bg-red-700 text-white'
+                : 'border-slate-300 bg-slate-200/70 text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700'
+            }`}
+          >
+            <HelpCircle className="h-3.5 w-3.5" />
+            <span>Ajuda · Coleta e Equipamentos</span>
+            {showHelp ? (
+              <ChevronUp className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5" />
+            )}
+          </button>
         </div>
+
+        {showHelp && (
+          <div className="border-b border-slate-300 bg-slate-200/55 dark:border-neutral-800 dark:bg-neutral-950/60 px-6 py-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <HelpCircle className="h-4 w-4 text-red-700 dark:text-red-400 shrink-0" />
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-800 dark:text-neutral-200">
+                  Ajuda — Coleta, Carro com o Marketing e Equipamentos por Empresa
+                </h3>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  <Truck className="h-3 w-3" />
+                  <span>Faz a coleta</span>
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 font-medium text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300">
+                  <Car className="h-3 w-3" />
+                  <span>Solicitar o carro com o Marketing</span>
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {ASSISTENCIA_HELP_ITEMS.map((item) => {
+                const isSelected =
+                  form.assistenciaTecnica.trim().toLowerCase() === item.matchKey;
+                return (
+                  <div
+                    key={item.empresa}
+                    className={`rounded-lg border p-3.5 transition-colors ${
+                      isSelected
+                        ? 'border-red-600 bg-red-50/70 dark:border-red-700 dark:bg-red-950/25'
+                        : 'border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-bold text-slate-900 dark:text-neutral-100">
+                          {item.empresa}
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-mono text-xs text-slate-600 dark:text-neutral-400">
+                          <Phone className="h-3 w-3 shrink-0" />
+                          <span>{item.telefone}</span>
+                        </span>
+                      </div>
+
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${
+                          item.fazColeta
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300'
+                            : 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300'
+                        }`}
+                      >
+                        {item.fazColeta ? (
+                          <Truck className="h-3 w-3 shrink-0" />
+                        ) : (
+                          <Car className="h-3 w-3 shrink-0" />
+                        )}
+                        <span>{item.coleta}</span>
+                      </span>
+                    </div>
+
+                    <div className="mt-2 flex items-start gap-1.5 text-xs text-slate-600 dark:text-neutral-300">
+                      <Wrench className="h-3.5 w-3.5 mt-0.5 text-slate-400 dark:text-neutral-500 shrink-0" />
+                      <span>
+                        <strong className="font-medium text-slate-800 dark:text-neutral-200">
+                          Conserto:
+                        </strong>{' '}
+                        {item.equipamentos}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
           {errorMsg && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <div className="rounded-lg border border-red-200 bg-red-50 dark:border-red-800/70 dark:bg-red-950/60 px-4 py-3 text-sm text-red-800 dark:text-red-300">
               {errorMsg}
             </div>
           )}
@@ -235,7 +384,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
             <div>
               <label
                 htmlFor="assist-patrimonio"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
                 Patrimônio (Auto-preenchimento) *
               </label>
@@ -246,7 +395,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                 value={form.patrimonio}
                 onChange={(e) => applyPatrimonioLookup(e.target.value)}
                 placeholder="Digite ou selecione..."
-                className="w-full rounded-lg border border-blue-300 bg-blue-50/30 px-3 py-2 font-mono text-sm font-semibold text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+                className="w-full rounded-lg border border-blue-300 bg-blue-50/30 px-3 py-2 font-mono text-sm font-semibold text-slate-900 focus:border-blue-600 focus:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-blue-800/70 dark:bg-blue-950/20 dark:text-neutral-100 dark:focus:bg-neutral-950 dark:placeholder:text-neutral-500"
               />
               <datalist id="assist-patrimonios-list">
                 {patrimoniosDisponiveis.map(([key, label]) => {
@@ -263,7 +412,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
             <div>
               <label
                 htmlFor="assist-equipamento"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
                 Equipamento *
               </label>
@@ -273,14 +422,14 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                 value={form.equipamento}
                 onChange={(e) => setForm((prev) => ({ ...prev, equipamento: e.target.value }))}
                 placeholder="Auto-preenchido"
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:bg-slate-50 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:focus:bg-neutral-950 dark:placeholder:text-neutral-500"
               />
             </div>
 
             <div>
               <label
                 htmlFor="assist-unidade"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
                 Unidade *
               </label>
@@ -290,12 +439,12 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                 value={form.unidade}
                 onChange={(e) => setForm((prev) => ({ ...prev, unidade: e.target.value }))}
                 placeholder="Auto-preenchida"
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:bg-slate-50 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:focus:bg-neutral-950 dark:placeholder:text-neutral-500"
               />
             </div>
 
             <div>
-              <label htmlFor="assist-setor" className="block text-xs font-medium text-slate-700 mb-1.5">
+              <label htmlFor="assist-setor" className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5">
                 Setor *
               </label>
               <input
@@ -304,7 +453,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                 value={form.setor}
                 onChange={(e) => setForm((prev) => ({ ...prev, setor: e.target.value }))}
                 placeholder="Auto-preenchido"
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:bg-slate-50 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:focus:bg-neutral-950 dark:placeholder:text-neutral-500"
               />
             </div>
           </div>
@@ -312,7 +461,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
           <div>
             <label
               htmlFor="assist-descricao"
-              className="block text-xs font-medium text-slate-700 mb-1.5"
+              className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
             >
               Descrição / Configuração
             </label>
@@ -322,7 +471,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
               value={form.descricao}
               onChange={(e) => setForm((prev) => ({ ...prev, descricao: e.target.value }))}
               placeholder="Auto-preenchida pela entrada"
-              className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:bg-slate-50 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:focus:bg-neutral-950 dark:placeholder:text-neutral-500"
             />
           </div>
 
@@ -330,7 +479,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
             <div>
               <label
                 htmlFor="assist-tecnica"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
                 Assistência Técnica *
               </label>
@@ -340,7 +489,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                 onChange={(e) =>
                   setForm((prev) => ({ ...prev, assistenciaTecnica: e.target.value }))
                 }
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
               >
                 <option value="">Selecione a assistência...</option>
                 {ASSISTENCIAS_TECNICAS_LIST.map((nome) => (
@@ -352,7 +501,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
             </div>
 
             <div>
-              <label htmlFor="assist-os" className="block text-xs font-medium text-slate-700 mb-1.5">
+              <label htmlFor="assist-os" className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5">
                 Ordem de Serviço (OS)
               </label>
               <input
@@ -361,12 +510,12 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                 value={form.ordemServico}
                 onChange={(e) => setForm((prev) => ({ ...prev, ordemServico: e.target.value }))}
                 placeholder="Ex: OS-88412"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
 
             <div>
-              <label htmlFor="assist-valor" className="block text-xs font-medium text-slate-700 mb-1.5">
+              <label htmlFor="assist-valor" className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5">
                 Valor do Serviço (R$)
               </label>
               <input
@@ -375,12 +524,12 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                 value={form.valorServico}
                 onChange={(e) => setForm((prev) => ({ ...prev, valorServico: e.target.value }))}
                 placeholder="Ex: 450,00"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
 
             <div>
-              <label htmlFor="assist-envio" className="block text-xs font-medium text-slate-700 mb-1.5">
+              <label htmlFor="assist-envio" className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5">
                 Data de Envio *
               </label>
               <input
@@ -388,7 +537,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                 type="date"
                 value={form.dataEnvio}
                 onChange={(e) => setForm((prev) => ({ ...prev, dataEnvio: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
               />
             </div>
           </div>
@@ -397,7 +546,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
             <div>
               <label
                 htmlFor="assist-autorizacao"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
                 Data da Autorização
               </label>
@@ -406,14 +555,14 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                 type="date"
                 value={form.dataAutorizacao}
                 onChange={(e) => setForm((prev) => ({ ...prev, dataAutorizacao: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
               />
             </div>
 
             <div>
               <label
                 htmlFor="assist-recebimento"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
                 Data de Recebimento
               </label>
@@ -422,14 +571,14 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                 type="date"
                 value={form.dataRecebimento}
                 onChange={(e) => setForm((prev) => ({ ...prev, dataRecebimento: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
               />
             </div>
 
             <div>
               <label
                 htmlFor="assist-situacao-conserto"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
                 Situação do Conserto *
               </label>
@@ -442,7 +591,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                     situacaoConserto: e.target.value as SituacaoConserto,
                   }))
                 }
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
               >
                 <option value="Conserto realizado">Conserto realizado</option>
                 <option value="Sem conserto">Sem conserto</option>
@@ -452,7 +601,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
             <div>
               <label
                 htmlFor="assist-situacao-servico"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
                 Situação do Serviço *
               </label>
@@ -465,7 +614,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                     situacaoServico: e.target.value as SituacaoServico,
                   }))
                 }
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
               >
                 <option value="Na autorizada">Na autorizada</option>
                 <option value="Recebido">Recebido</option>
@@ -476,7 +625,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
           <div>
             <label
               htmlFor="assist-desc-servico"
-              className="block text-xs font-medium text-slate-700 mb-1.5"
+              className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
             >
               Descrição do Serviço
             </label>
@@ -486,12 +635,12 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
               value={form.descricaoServico}
               onChange={(e) => setForm((prev) => ({ ...prev, descricaoServico: e.target.value }))}
               placeholder="Diagnóstico técnico, peças trocadas ou laudo da assistência..."
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
             />
           </div>
 
-          <div className="flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-slate-500">
+          <div className="flex flex-col gap-3 border-t border-slate-300 dark:border-neutral-800 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-slate-500 dark:text-neutral-400">
               Equipamentos salvos aqui aparecem com status <strong>Assistência</strong> na Entrada de
               Material até terem sua devolução concluída na Saída.
             </p>
@@ -503,7 +652,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                     onClearEditing();
                     setForm(getInitialAssistenciaForm());
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 whitespace-nowrap"
                 >
                   <RotateCcw className="h-4 w-4" />
                   <span>Cancelar Edição</span>
@@ -515,7 +664,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                     setForm(getInitialAssistenciaForm());
                     setErrorMsg('');
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 whitespace-nowrap"
                 >
                   <RotateCcw className="h-4 w-4" />
                   <span>Limpar</span>
@@ -544,19 +693,19 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
         </form>
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white">
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <section className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="flex flex-col gap-3 border-b border-slate-300 dark:border-neutral-800 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="font-display text-base font-semibold text-slate-900">
+            <h3 className="font-display text-base font-semibold text-slate-900 dark:text-neutral-100">
               Equipamentos em Assistência ({filteredAssistencias.length})
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-neutral-400">
               Acompanhe autorizações, prazos, valores e recebimentos das autorizadas.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
+            <div className="flex items-center gap-1 rounded-lg bg-slate-200 dark:bg-neutral-950 p-1">
               {(
                 [
                   { id: 'all', label: 'Todos' },
@@ -570,8 +719,8 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                   onClick={() => setSituacaoFilter(tab.id)}
                   className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
                     situacaoFilter === tab.id
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-red-700 text-white shadow-xs'
+                      : 'text-slate-700 hover:text-slate-900 dark:text-neutral-300 dark:hover:text-white'
                   }`}
                 >
                   {tab.label}
@@ -580,27 +729,27 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
             </div>
 
             <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-neutral-500" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Pesquisar assistência, OS..."
-                className="w-52 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                className="w-52 rounded-lg border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
           </div>
         </div>
 
         {filteredAssistencias.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-500">
+          <div className="p-10 text-center text-sm text-slate-500 dark:text-neutral-400">
             Nenhum atendimento em assistência registrado.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                <tr className="border-b border-slate-300 bg-slate-200/75 text-xs font-medium text-slate-600 dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-300">
                   <th className="py-3 pl-5 pr-3 whitespace-nowrap">Patrimônio</th>
                   <th className="py-3 px-3 whitespace-nowrap">Equipamento / Unidade</th>
                   <th className="py-3 px-3 whitespace-nowrap">Assistência / OS</th>
@@ -610,47 +759,47 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                   <th className="py-3 pl-3 pr-5 text-right whitespace-nowrap">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 text-sm">
+              <tbody className="divide-y divide-slate-300/75 dark:divide-neutral-800 text-sm">
                 {filteredAssistencias.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 pl-5 pr-3 font-mono text-xs font-semibold tabular-nums text-slate-900 whitespace-nowrap">
+                  <tr key={item.id} className="hover:bg-slate-200/50 dark:hover:bg-neutral-800/60">
+                    <td className="py-3 pl-5 pr-3 font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
                       {item.patrimonio}
                     </td>
                     <td className="py-3 px-3 max-w-xs">
-                      <div className="font-medium text-slate-900">{item.equipamento}</div>
-                      <div className="text-xs text-slate-500 truncate">
+                      <div className="font-medium text-slate-900 dark:text-neutral-100">{item.equipamento}</div>
+                      <div className="text-xs text-slate-500 dark:text-neutral-400 truncate">
                         {item.unidade} · {item.setor}
                       </div>
                     </td>
                     <td className="py-3 px-3 max-w-xs">
-                      <div className="font-medium text-slate-900">{item.assistenciaTecnica}</div>
-                      <div className="font-mono text-xs text-slate-500">
+                      <div className="font-medium text-slate-900 dark:text-neutral-100">{item.assistenciaTecnica}</div>
+                      <div className="font-mono text-xs text-slate-500 dark:text-neutral-400">
                         OS: {item.ordemServico || '—'}
                       </div>
                     </td>
-                    <td className="py-3 px-3 font-mono text-xs tabular-nums text-slate-600 whitespace-nowrap">
+                    <td className="py-3 px-3 font-mono text-xs tabular-nums text-slate-600 dark:text-neutral-400 whitespace-nowrap">
                       <div>Envio: {formatDateBR(item.dataEnvio)}</div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="text-[11px] text-slate-500 dark:text-neutral-400">
                         Aut: {formatDateBR(item.dataAutorizacao)} · Rec:{' '}
                         {formatDateBR(item.dataRecebimento)}
                       </div>
                     </td>
-                    <td className="py-3 px-3 font-mono text-xs font-medium tabular-nums text-slate-900 text-right whitespace-nowrap">
+                    <td className="py-3 px-3 font-mono text-xs font-medium tabular-nums text-slate-900 dark:text-neutral-100 text-right whitespace-nowrap">
                       {item.valorServico ? formatCurrencyBRL(item.valorServico) : '—'}
                     </td>
                     <td className="py-3 px-3 whitespace-nowrap">
                       <span
                         className={`inline-block rounded-md border px-2 py-0.5 text-xs font-medium ${
                           item.situacaoServico === 'Recebido'
-                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                            : 'border-blue-200 bg-blue-50 text-blue-800'
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300'
+                            : 'border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-300'
                         }`}
                       >
                         {item.situacaoServico}
                       </span>
-                      <div className="text-[11px] text-slate-500 mt-1">{item.situacaoConserto}</div>
+                      <div className="text-[11px] text-slate-500 dark:text-neutral-400 mt-1">{item.situacaoConserto}</div>
                       {(item.updatedBy || item.createdBy) && (
-                        <div className="text-[11px] text-slate-500 mt-0.5">
+                        <div className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5">
                           Por: {item.updatedBy || item.createdBy}
                         </div>
                       )}
@@ -663,7 +812,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                             onSelectForEdit(item);
                             window.scrollTo({ top: 0, behavior: 'smooth' });
                           }}
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-200/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                           <span>Editar</span>
@@ -672,7 +821,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                           type="button"
                           onClick={() => onSendToSaida(item.patrimonio)}
                           title="Enviar para Saída de Material"
-                          className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
+                          className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-100/70 px-2.5 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
                         >
                           <ArrowUpFromLine className="h-3.5 w-3.5" />
                           <span>Saída</span>
@@ -693,7 +842,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                             type="button"
                             onClick={() => setConfirmDeleteId(item.id)}
                             aria-label="Excluir assistência"
-                            className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                            className="rounded-md border border-slate-300 bg-slate-200/70 p-1.5 text-slate-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>

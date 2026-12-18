@@ -105,7 +105,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-white text-slate-900">
+    <div className="flex h-full flex-col bg-neutral-950 text-white">
       <div className="flex min-h-16 items-center justify-between bg-red-700 px-4 py-3 text-white">
         <div className="min-w-0">
           <span className="block font-display text-sm font-bold leading-snug tracking-tight text-white">
@@ -133,7 +133,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
                 isActive
                   ? 'bg-red-700 text-white shadow-xs'
-                  : 'text-slate-700 hover:bg-red-50 hover:text-red-800'
+                  : 'text-white hover:bg-neutral-800 hover:text-white'
               }`}
             >
               <span className="flex items-center gap-2.5 truncate">
@@ -143,7 +143,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {item.count !== undefined && (
                 <span
                   className={`ml-2 font-mono text-xs tabular-nums ${
-                    isActive ? 'text-red-100' : 'text-slate-500'
+                    isActive ? 'text-red-100' : 'text-neutral-300'
                   }`}
                 >
                   {item.count}
@@ -154,36 +154,36 @@ export const Sidebar: React.FC<SidebarProps> = ({
         })}
       </nav>
 
-      <div className="border-t border-slate-200 bg-slate-50/70 p-4 space-y-2.5">
-        <div className="flex items-center gap-1.5 px-1 text-xs font-medium text-slate-600">
-          <FileSpreadsheet className="h-3.5 w-3.5 text-red-700 shrink-0" />
+      <div className="border-t border-neutral-800 bg-black/50 p-4 space-y-2.5">
+        <div className="flex items-center gap-1.5 px-1 text-xs font-medium text-neutral-300">
+          <FileSpreadsheet className="h-3.5 w-3.5 text-red-500 shrink-0" />
           <span>Planilha & Backup Local</span>
         </div>
         <div className="grid grid-cols-1 gap-1.5">
           <button
             type="button"
             onClick={onExportCSV}
-            className="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:border-red-200 hover:bg-red-50/60 hover:text-red-800 transition-colors whitespace-nowrap"
+            className="flex items-center gap-2 rounded-md border border-neutral-800 bg-neutral-900 px-3 py-2 text-xs font-medium text-white hover:border-red-700 hover:bg-neutral-800 transition-colors whitespace-nowrap"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-red-700 shrink-0" />
+            <FileSpreadsheet className="h-3.5 w-3.5 text-red-500 shrink-0" />
             <span>Baixar Planilha (CSV)</span>
           </button>
           <div className={`grid gap-1.5 ${currentUser.role === 'master' ? 'grid-cols-2' : 'grid-cols-1'}`}>
             <button
               type="button"
               onClick={onExportJSON}
-              className="flex items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-700 hover:border-red-200 hover:bg-red-50/60 hover:text-red-800 transition-colors whitespace-nowrap"
+              className="flex items-center justify-center gap-1.5 rounded-md border border-neutral-800 bg-neutral-900 px-2.5 py-2 text-xs font-medium text-white hover:border-red-700 hover:bg-neutral-800 transition-colors whitespace-nowrap"
             >
-              <Download className="h-3.5 w-3.5 text-red-700 shrink-0" />
+              <Download className="h-3.5 w-3.5 text-red-500 shrink-0" />
               <span>Baixar JSON</span>
             </button>
             {currentUser.role === 'master' && (
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="flex items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-700 hover:border-red-200 hover:bg-red-50/60 hover:text-red-800 transition-colors whitespace-nowrap"
+                className="flex items-center justify-center gap-1.5 rounded-md border border-neutral-800 bg-neutral-900 px-2.5 py-2 text-xs font-medium text-white hover:border-red-700 hover:bg-neutral-800 transition-colors whitespace-nowrap"
               >
-                <Upload className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                <Upload className="h-3.5 w-3.5 text-neutral-300 shrink-0" />
                 <span>Restaurar</span>
               </button>
             )}
@@ -205,15 +205,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )}
         </div>
 
-        <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-200 pt-3">
+        <div className="mt-2 flex items-center justify-between gap-2 border-t border-neutral-800 pt-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 truncate">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-white truncate">
               {currentUser.role === 'master' && (
-                <Shield className="h-3.5 w-3.5 text-red-700 shrink-0" />
+                <Shield className="h-3.5 w-3.5 text-red-500 shrink-0" />
               )}
               <span className="truncate">{currentUser.username}</span>
             </div>
-            <p className="text-[11px] text-slate-500 truncate">
+            <p className="text-[11px] text-neutral-400 truncate">
               {currentUser.role === 'master' ? 'Usuário Master' : 'Conectado'}
             </p>
           </div>
@@ -221,7 +221,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={onLogout}
             title="Sair / Trocar usuário"
-            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-red-200 hover:bg-red-50 hover:text-red-800 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 rounded-md border border-neutral-800 bg-neutral-900 px-2.5 py-1.5 text-xs font-medium text-white hover:border-red-700 hover:bg-red-900/40 transition-colors whitespace-nowrap shrink-0"
           >
             <LogOut className="h-3.5 w-3.5" />
             <span>Sair</span>
@@ -233,14 +233,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      <aside className="hidden lg:block lg:w-64 lg:shrink-0 border-r border-slate-200 bg-white">
+      <aside className="hidden lg:block lg:w-64 lg:shrink-0 border-r border-neutral-800 bg-neutral-950">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
       </aside>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/70 backdrop-blur-xs"
             onClick={onCloseMobile}
             aria-hidden="true"
           />

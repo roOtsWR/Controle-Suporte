@@ -1,6 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Pencil, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
-import { EQUIPAMENTOS_LIST, formatDateBR, MESES_LIST, STATUS_LABELS } from '../constants/catalogs';
+import {
+  EQUIPAMENTOS_LIST,
+  formatDateBR,
+  MESES_LIST,
+  STATUS_LABELS,
+  UNIDADES_ENTRADA_LIST,
+} from '../constants/catalogs';
 import { getEntradaStatus } from '../services/storage';
 import { AppDatabase, EntradaMaterial, EquipmentStatus } from '../types/inventory';
 import { ModuleHistoryPanel } from './ModuleHistoryPanel';
@@ -54,6 +60,14 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
     () => [...EQUIPAMENTOS_LIST].sort((a, b) => a.localeCompare(b, 'pt-BR')),
     []
   );
+
+  const unidadeOptions = useMemo(() => {
+    const current = form.unidade.trim();
+    if (current && !UNIDADES_ENTRADA_LIST.includes(current)) {
+      return [current, ...UNIDADES_ENTRADA_LIST];
+    }
+    return UNIDADES_ENTRADA_LIST;
+  }, [form.unidade]);
 
   useEffect(() => {
     if (editingEntrada) {
@@ -111,8 +125,16 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
       setErrorMsg('Informe o número de Patrimônio do equipamento.');
       return;
     }
-    if (!form.unidade.trim() || !form.setor.trim()) {
-      setErrorMsg('Informe a Unidade de origem e o Setor.');
+    if (!form.unidade.trim()) {
+      setErrorMsg('Selecione a Unidade de origem no menu suspenso.');
+      return;
+    }
+    if (!form.setor.trim()) {
+      setErrorMsg('Informe o Setor.');
+      return;
+    }
+    if (!form.descricao.trim()) {
+      setErrorMsg('Informe a Descrição ou Configuração do Equipamento.');
       return;
     }
     if (form.acompanhaAlgo && !form.acompanhaDescricao.trim()) {
@@ -186,22 +208,22 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-xl border border-slate-200 bg-white">
-        <div className="flex flex-col gap-3 border-b border-slate-200 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <section className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="flex flex-col gap-3 border-b border-slate-300 dark:border-neutral-800 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-display text-base font-semibold text-slate-900">
+            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-neutral-100">
               {editingEntrada
                 ? `Editando Entrada · Patrimônio ${editingEntrada.patrimonio}`
                 : 'Registrar Entrada de Material'}
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5">
               Preencha os dados conforme o protocolo de movimentação recebido entre unidades.
             </p>
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
-              <span className="text-xs font-medium text-slate-600">Status do Equipamento:</span>
+            <div className="flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-200/70 dark:border-neutral-700 dark:bg-neutral-800 px-3 py-1.5">
+              <span className="text-xs font-medium text-slate-600 dark:text-neutral-300">Status do Equipamento:</span>
               <StatusBadge status={currentFormStatus} compact />
             </div>
           </div>
@@ -209,14 +231,14 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
 
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
           {errorMsg && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <div className="rounded-lg border border-red-200 bg-red-50 dark:border-red-800/70 dark:bg-red-950/60 px-4 py-3 text-sm text-red-800 dark:text-red-300">
               {errorMsg}
             </div>
           )}
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <label htmlFor="entrada-ano" className="block text-xs font-medium text-slate-700 mb-1.5">
+              <label htmlFor="entrada-ano" className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5">
                 Ano *
               </label>
               <input
@@ -227,12 +249,12 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                 value={form.ano}
                 onChange={(e) => setForm((prev) => ({ ...prev, ano: e.target.value }))}
                 placeholder="2026"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm tabular-nums text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm tabular-nums text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
 
             <div>
-              <label htmlFor="entrada-mes" className="block text-xs font-medium text-slate-700 mb-1.5">
+              <label htmlFor="entrada-mes" className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5">
                 Mês *
               </label>
               <input
@@ -242,7 +264,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                 value={form.mes}
                 onChange={(e) => setForm((prev) => ({ ...prev, mes: e.target.value }))}
                 placeholder="01 a 12 ou nome"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
               <datalist id="meses-opcoes">
                 {MESES_LIST.map((m) => (
@@ -256,7 +278,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
             <div>
               <label
                 htmlFor="entrada-protocolo"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
                 Nº do Protocolo de Entrada *
               </label>
@@ -268,14 +290,14 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                   setForm((prev) => ({ ...prev, protocoloEntrada: e.target.value }))
                 }
                 placeholder="Ex: PE-2026-0155"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
 
             <div>
               <label
                 htmlFor="entrada-patrimonio"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
                 Patrimônio *
               </label>
@@ -285,7 +307,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                 value={form.patrimonio}
                 onChange={(e) => setForm((prev) => ({ ...prev, patrimonio: e.target.value }))}
                 placeholder="Ex: PAT-10482"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm font-medium text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm font-medium text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
           </div>
@@ -294,7 +316,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
             <div>
               <label
                 htmlFor="entrada-equipamento"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
                 Equipamento *
               </label>
@@ -302,7 +324,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                 id="entrada-equipamento"
                 value={form.equipamento}
                 onChange={(e) => setForm((prev) => ({ ...prev, equipamento: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
               >
                 <option value="">Selecione o equipamento...</option>
                 {sortedEquipamentos.map((item) => (
@@ -316,22 +338,27 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
             <div>
               <label
                 htmlFor="entrada-unidade"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
                 Unidade (Origem) *
               </label>
-              <input
+              <select
                 id="entrada-unidade"
-                type="text"
                 value={form.unidade}
                 onChange={(e) => setForm((prev) => ({ ...prev, unidade: e.target.value }))}
-                placeholder="Ex: Unidade Centro"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
-              />
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+              >
+                <option value="">Selecione a unidade...</option>
+                {unidadeOptions.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
-              <label htmlFor="entrada-setor" className="block text-xs font-medium text-slate-700 mb-1.5">
+              <label htmlFor="entrada-setor" className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5">
                 Setor (Onde é utilizado) *
               </label>
               <input
@@ -340,7 +367,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                 value={form.setor}
                 onChange={(e) => setForm((prev) => ({ ...prev, setor: e.target.value }))}
                 placeholder="Ex: Secretaria Acadêmica"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
           </div>
@@ -349,9 +376,9 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
             <div>
               <label
                 htmlFor="entrada-descricao"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
-                Descrição ou Configuração do Equipamento
+                Descrição ou Configuração do Equipamento *
               </label>
               <textarea
                 id="entrada-descricao"
@@ -359,14 +386,14 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                 value={form.descricao}
                 onChange={(e) => setForm((prev) => ({ ...prev, descricao: e.target.value }))}
                 placeholder="Modelo, nome, memória, processador, capacidade, número de série..."
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
 
             <div>
               <label
                 htmlFor="entrada-defeito"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
                 Defeito Relatado
               </label>
@@ -378,16 +405,16 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                   setForm((prev) => ({ ...prev, defeitoRelatado: e.target.value }))
                 }
                 placeholder="Descreva o defeito informado pela unidade ao entregar o equipamento..."
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
           </div>
 
-          <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+          <div className="rounded-lg border border-slate-300 bg-slate-200/60 dark:border-neutral-800 dark:bg-neutral-950/60 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <p className="text-sm font-medium text-slate-900">Acompanha algo?</p>
-                <p className="text-xs text-slate-500">
+                <p className="text-sm font-medium text-slate-900 dark:text-neutral-100">Acompanha algo?</p>
+                <p className="text-xs text-slate-500 dark:text-neutral-400">
                   Informe se o equipamento chegou com fonte, cabos, controle, maleta ou acessórios.
                 </p>
               </div>
@@ -403,8 +430,8 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                   }
                   className={`rounded-lg px-3.5 py-1.5 text-xs font-medium border transition-colors ${
                     !form.acompanhaAlgo
-                      ? 'border-slate-900 bg-slate-900 text-white'
-                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                      ? 'border-slate-900 bg-slate-900 text-white dark:border-neutral-600 dark:bg-neutral-700 dark:text-white'
+                      : 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
                   }`}
                 >
                   Não
@@ -415,7 +442,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                   className={`rounded-lg px-3.5 py-1.5 text-xs font-medium border transition-colors ${
                     form.acompanhaAlgo
                       ? 'border-red-700 bg-red-700 text-white'
-                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                      : 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
                   }`}
                 >
                   Sim
@@ -427,7 +454,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
               <div>
                 <label
                   htmlFor="entrada-acompanha-desc"
-                  className="block text-xs font-medium text-slate-700 mb-1.5"
+                  className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
                 >
                   Descreva o que acompanha o equipamento *
                 </label>
@@ -439,14 +466,14 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                     setForm((prev) => ({ ...prev, acompanhaDescricao: e.target.value }))
                   }
                   placeholder="Ex: Fonte original 65W, cabo de força, controle remoto, mochila..."
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
+                  className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
                 />
               </div>
             )}
           </div>
 
-          <div className="flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-slate-500">
+          <div className="flex flex-col gap-3 border-t border-slate-300 dark:border-neutral-800 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-slate-500 dark:text-neutral-400">
               Regra de status: inicia como <strong>Pendente</strong> · altera para{' '}
               <strong>Assistência</strong> se cadastrado em Assistências · passa para{' '}
               <strong>Concluído</strong> após salvar todos os dados em Saída de Material.
@@ -459,7 +486,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                     onClearEditing();
                     setForm(getInitialForm());
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 transition-colors whitespace-nowrap"
                 >
                   <RotateCcw className="h-4 w-4" />
                   <span>Cancelar Edição</span>
@@ -471,7 +498,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                     setForm(getInitialForm());
                     setErrorMsg('');
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 transition-colors whitespace-nowrap"
                 >
                   <RotateCcw className="h-4 w-4" />
                   <span>Limpar</span>
@@ -500,19 +527,19 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
         </form>
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white">
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <section className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="flex flex-col gap-3 border-b border-slate-300 dark:border-neutral-800 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="font-display text-base font-semibold text-slate-900">
+            <h3 className="font-display text-base font-semibold text-slate-900 dark:text-neutral-100">
               Registros de Entrada de Material ({filteredEntries.length})
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-neutral-400">
               Consulte o status atualizado e clique em Editar para alterar qualquer informação.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
+            <div className="flex items-center gap-1 rounded-lg bg-slate-200 dark:bg-neutral-950 p-1">
               {(
                 [
                   { id: 'all', label: 'Todos' },
@@ -527,8 +554,8 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                   onClick={() => setStatusFilter(tab.id)}
                   className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
                     statusFilter === tab.id
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-red-700 text-white shadow-xs'
+                      : 'text-slate-700 hover:text-slate-900 dark:text-neutral-300 dark:hover:text-white'
                   }`}
                 >
                   {tab.label}
@@ -537,27 +564,27 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
             </div>
 
             <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-neutral-500" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Pesquisar em entradas..."
-                className="w-52 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                className="w-52 rounded-lg border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
           </div>
         </div>
 
         {filteredEntries.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-500">
+          <div className="p-10 text-center text-sm text-slate-500 dark:text-neutral-400">
             Nenhuma entrada encontrada. Preencha o formulário acima para registrar a primeira entrada.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                <tr className="border-b border-slate-300 bg-slate-200/75 text-xs font-medium text-slate-600 dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-300">
                   <th className="py-3 pl-5 pr-3 whitespace-nowrap">Ano / Mês</th>
                   <th className="py-3 px-3 whitespace-nowrap">Protocolo</th>
                   <th className="py-3 px-3 whitespace-nowrap">Patrimônio</th>
@@ -568,49 +595,49 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                   <th className="py-3 pl-3 pr-5 text-right whitespace-nowrap">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 text-sm">
+              <tbody className="divide-y divide-slate-300/75 dark:divide-neutral-800 text-sm">
                 {filteredEntries.map(({ entrada, status }) => (
                   <tr
                     key={entrada.id}
                     className={`transition-colors ${
-                      editingEntrada?.id === entrada.id ? 'bg-red-50/40' : 'hover:bg-slate-50/70'
+                      editingEntrada?.id === entrada.id ? 'bg-red-100/50 dark:bg-red-950/35' : 'hover:bg-slate-200/50 dark:hover:bg-neutral-800/60'
                     }`}
                   >
-                    <td className="py-3 pl-5 pr-3 font-mono text-xs tabular-nums text-slate-700 whitespace-nowrap">
+                    <td className="py-3 pl-5 pr-3 font-mono text-xs tabular-nums text-slate-700 dark:text-neutral-300 whitespace-nowrap">
                       {entrada.mes}/{entrada.ano}
                     </td>
-                    <td className="py-3 px-3 font-mono text-xs tabular-nums text-slate-900 whitespace-nowrap">
+                    <td className="py-3 px-3 font-mono text-xs tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
                       {entrada.protocoloEntrada}
                     </td>
-                    <td className="py-3 px-3 font-mono text-xs font-semibold tabular-nums text-slate-900 whitespace-nowrap">
+                    <td className="py-3 px-3 font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
                       {entrada.patrimonio}
                     </td>
                     <td className="py-3 px-3 max-w-xs">
-                      <div className="font-medium text-slate-900">{entrada.equipamento}</div>
-                      <div className="text-xs text-slate-500 truncate" title={entrada.descricao}>
+                      <div className="font-medium text-slate-900 dark:text-neutral-100">{entrada.equipamento}</div>
+                      <div className="text-xs text-slate-500 dark:text-neutral-400 truncate" title={entrada.descricao}>
                         {entrada.descricao || 'Sem descrição'}
                       </div>
                     </td>
                     <td className="py-3 px-3 whitespace-nowrap">
-                      <div className="text-slate-900">{entrada.unidade}</div>
-                      <div className="text-xs text-slate-500">{entrada.setor}</div>
+                      <div className="text-slate-900 dark:text-neutral-100">{entrada.unidade}</div>
+                      <div className="text-xs text-slate-500 dark:text-neutral-400">{entrada.setor}</div>
                     </td>
                     <td className="py-3 px-3 max-w-xs">
-                      <div className="text-xs text-slate-700 line-clamp-2">
+                      <div className="text-xs text-slate-700 dark:text-neutral-300 line-clamp-2">
                         {entrada.defeitoRelatado || 'Não informado'}
                       </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5 truncate">
+                      <div className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5 truncate">
                         Acompanha:{' '}
                         {entrada.acompanhaAlgo ? `Sim (${entrada.acompanhaDescricao})` : 'Não'}
                       </div>
                     </td>
                     <td className="py-3 px-3 whitespace-nowrap">
                       <StatusBadge status={status} compact />
-                      <div className="text-[11px] text-slate-400 mt-1 font-mono tabular-nums">
+                      <div className="text-[11px] text-slate-400 dark:text-neutral-500 mt-1 font-mono tabular-nums">
                         {formatDateBR(entrada.updatedAt)}
                       </div>
                       {(entrada.updatedBy || entrada.createdBy) && (
-                        <div className="text-[11px] text-slate-500 mt-0.5 truncate max-w-[140px]">
+                        <div className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5 truncate max-w-[140px]">
                           Por: {entrada.updatedBy || entrada.createdBy}
                         </div>
                       )}
@@ -623,7 +650,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                             onSelectForEdit(entrada);
                             window.scrollTo({ top: 0, behavior: 'smooth' });
                           }}
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-200/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                           <span>Editar</span>
@@ -644,7 +671,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                             type="button"
                             onClick={() => setConfirmDeleteId(entrada.id)}
                             aria-label="Excluir entrada"
-                            className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                            className="rounded-md border border-slate-300 bg-slate-200/70 p-1.5 text-slate-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>

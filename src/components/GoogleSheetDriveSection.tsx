@@ -124,17 +124,17 @@ export const GoogleSheetDriveSection: React.FC<GoogleSheetDriveSectionProps> = (
   };
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white">
-      <div className="flex flex-col gap-2 border-b border-slate-200 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+    <section className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900">
+      <div className="flex flex-col gap-2 border-b border-slate-300 dark:border-neutral-800 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-lg bg-red-50 text-red-700 shrink-0">
+          <div className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-lg bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-400 shrink-0">
             <FileSpreadsheet className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="font-display text-base font-semibold text-slate-900">
+            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-neutral-100">
               Alimentar Planilha no Seu Google Drive (Automático)
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5">
               Tudo que qualquer usuário preencher no aplicativo alimenta automaticamente as abas
               (Entradas, Saídas, Assistências, Orçamentos e Histórico) da planilha no seu Drive,
               sem exigir conta Google dos outros usuários.
@@ -143,7 +143,7 @@ export const GoogleSheetDriveSection: React.FC<GoogleSheetDriveSectionProps> = (
         </div>
 
         {status?.connected && (
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 shrink-0">
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300 shrink-0">
             <CheckCircle2 className="h-3.5 w-3.5" />
             <span>Planilha Conectada</span>
           </span>
@@ -151,34 +151,34 @@ export const GoogleSheetDriveSection: React.FC<GoogleSheetDriveSectionProps> = (
       </div>
 
       {loading ? (
-        <div className="p-6 text-xs text-slate-500">Carregando configuração da planilha...</div>
+        <div className="p-6 text-xs text-slate-500 dark:text-neutral-400">Carregando configuração da planilha...</div>
       ) : (
         <div className="p-6 space-y-5">
           {errorMsg && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800/70 dark:bg-red-950/60 dark:text-red-300">
               {errorMsg}
             </div>
           )}
 
           {status?.lastSyncError && !errorMsg && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300">
               Último aviso de sincronização: {status.lastSyncError}
             </div>
           )}
 
-          <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-3 text-xs text-slate-700">
+          <div className="rounded-lg border border-slate-300 bg-slate-200/60 dark:border-neutral-800 dark:bg-neutral-950/60 p-4 space-y-3 text-xs text-slate-700 dark:text-neutral-300">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-semibold text-slate-900">
+              <span className="font-semibold text-slate-900 dark:text-neutral-100">
                 Passo a passo único na sua Planilha do Google Drive:
               </span>
               <button
                 type="button"
                 onClick={handleCopyScript}
-                className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-slate-100 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 dark:border-red-800/70 dark:bg-neutral-900 dark:text-red-400 dark:hover:bg-red-950/50 transition-colors"
               >
                 {copiedScript ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                     <span>Script Copiado</span>
                   </>
                 ) : (
@@ -189,7 +189,7 @@ export const GoogleSheetDriveSection: React.FC<GoogleSheetDriveSectionProps> = (
                 )}
               </button>
             </div>
-            <ol className="list-decimal pl-5 space-y-1 text-slate-600">
+            <ol className="list-decimal pl-5 space-y-1 text-slate-600 dark:text-neutral-400">
               <li>
                 Crie uma planilha no seu Google Drive (ex: <strong>CONTROLE SUPORTE ANTARES</strong>).
               </li>
@@ -210,7 +210,7 @@ export const GoogleSheetDriveSection: React.FC<GoogleSheetDriveSectionProps> = (
           <form onSubmit={handleConnect} className="space-y-3">
             <label
               htmlFor="sheets-webhook-url"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-neutral-300"
             >
               URL do App da Web da Planilha (Apps Script)
             </label>
@@ -224,7 +224,7 @@ export const GoogleSheetDriveSection: React.FC<GoogleSheetDriveSectionProps> = (
                   setErrorMsg('');
                 }}
                 placeholder="https://script.google.com/macros/s/.../exec"
-                className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
+                className="flex-1 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-900 placeholder:text-slate-400 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
               />
               <button
                 type="submit"
@@ -240,7 +240,7 @@ export const GoogleSheetDriveSection: React.FC<GoogleSheetDriveSectionProps> = (
                     type="button"
                     disabled={syncing}
                     onClick={handleSyncNow}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 disabled:opacity-60 whitespace-nowrap"
                   >
                     <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
                     <span>Atualizar Planilha</span>
@@ -248,7 +248,7 @@ export const GoogleSheetDriveSection: React.FC<GoogleSheetDriveSectionProps> = (
                   <button
                     type="button"
                     onClick={handleDisconnect}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800 hover:bg-red-100 whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800 hover:bg-red-100 dark:border-red-800/70 dark:bg-red-950/60 dark:text-red-300 dark:hover:bg-red-950 whitespace-nowrap"
                   >
                     <Link2Off className="h-3.5 w-3.5" />
                     <span>Desconectar</span>
@@ -257,7 +257,7 @@ export const GoogleSheetDriveSection: React.FC<GoogleSheetDriveSectionProps> = (
               )}
             </div>
             {status?.lastSyncAt && (
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-500 dark:text-neutral-400">
                 Última atualização na planilha: <strong>{formatDateTimeBR(status.lastSyncAt)}</strong> ·{' '}
                 {status.lastSyncRows} registros sincronizados automaticamente.
               </p>
@@ -265,8 +265,8 @@ export const GoogleSheetDriveSection: React.FC<GoogleSheetDriveSectionProps> = (
           </form>
 
           {status?.feedKey && (
-            <div className="border-t border-slate-200 pt-4 space-y-2">
-              <p className="text-xs font-medium text-slate-700">
+            <div className="border-t border-slate-300 dark:border-neutral-800 pt-4 space-y-2">
+              <p className="text-xs font-medium text-slate-700 dark:text-neutral-300">
                 Alternativa rápida via fórmula no Google Sheets (somente leitura):
               </p>
               <div className="flex flex-wrap gap-2">
@@ -275,12 +275,12 @@ export const GoogleSheetDriveSection: React.FC<GoogleSheetDriveSectionProps> = (
                     key={tab}
                     type="button"
                     onClick={() => handleCopyFormula(tab)}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-red-200 hover:bg-red-50 hover:text-red-800"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-slate-200/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-red-200 hover:bg-red-50 hover:text-red-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-800/70 dark:hover:bg-red-950/60 dark:hover:text-red-300"
                   >
                     {copiedFormula === tab ? (
-                      <Check className="h-3 w-3 text-emerald-600" />
+                      <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
                     ) : (
-                      <Copy className="h-3 w-3 text-slate-500" />
+                      <Copy className="h-3 w-3 text-slate-500 dark:text-neutral-400" />
                     )}
                     <span>Copiar fórmula {tab.toUpperCase()}</span>
                   </button>

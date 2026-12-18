@@ -100,6 +100,23 @@ export interface SheetsIntegrationStatus {
   appsScriptCode: string;
 }
 
+export type NewsCategory = 'brasil' | 'mundo' | 'tecnologia';
+
+export interface NewsArticle {
+  id: string;
+  category: NewsCategory;
+  title: string;
+  source: string;
+  link: string;
+  publishedAt: string;
+}
+
+export interface NewsFeedPayload {
+  ok?: boolean;
+  updatedAt?: string;
+  items?: NewsArticle[];
+}
+
 export function connectRealtimeSync(
   token: string,
   handlers: {

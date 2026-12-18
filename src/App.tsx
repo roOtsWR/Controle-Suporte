@@ -19,6 +19,7 @@ import {
   saveAuthToken,
 } from './services/realtimeClient';
 import { EMPTY_DATABASE, getEntradaStatus } from './services/storage';
+import { useThemeMode } from './services/theme';
 import {
   AppDatabase,
   AppSection,
@@ -40,6 +41,7 @@ export default function App() {
   const [activeSection, setActiveSection] = useState<AppSection>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [globalQuery, setGlobalQuery] = useState('');
+  const [themeMode, , setThemeMode] = useThemeMode();
 
   const [editingEntrada, setEditingEntrada] = useState<EntradaMaterial | null>(null);
   const [editingSaida, setEditingSaida] = useState<SaidaMaterial | null>(null);
@@ -580,20 +582,6 @@ export default function App() {
     reader.readAsText(file);
   };
 
-  const handleLoadDemoData = async () => {
-    const res = await apiRequest<{ db?: AppDatabase }>(
-      '/api/db/demo',
-      { method: 'POST' },
-      authToken
-    );
-    if (res.db) setDb(res.db);
-    if (!res.ok) {
-      showToast(res.error || 'Não foi possível carregar os dados de exemplo.');
-      return;
-    }
-    showToast('Dados de exemplo carregados para todos os usuários.');
-  };
-
   const handleExportCSV = () => {
     const headers = [
       'Patrimonio',
@@ -640,10 +628,10 @@ export default function App() {
 
   if (initializing) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4">
+      <div className="min-h-screen bg-slate-200 dark:bg-neutral-950 flex items-center justify-center px-4">
         <div className="text-center space-y-2">
           <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-red-700 border-t-transparent" />
-          <p className="text-xs font-medium text-slate-600">
+          <p className="text-xs font-medium text-slate-600 dark:text-neutral-400">
             Conectando ao servidor compartilhado...
           </p>
         </div>
@@ -656,6 +644,8 @@ export default function App() {
       <>
         <AuthGate
           hasStandardUsers={hasStandardUsers}
+          themeMode={themeMode}
+          onChangeThemeMode={setThemeMode}
           onCheckUserReset={handleCheckUserReset}
           onLogin={handleLogin}
           onRegister={handleRegister}
@@ -683,7 +673,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex">
+    <div className="min-h-screen bg-slate-200 text-slate-900 dark:bg-neutral-950 dark:text-neutral-100 flex">
       <Sidebar
         activeSection={activeSection}
         onSelectSection={(section) => {
@@ -712,12 +702,15 @@ export default function App() {
             setActiveSection('entrada');
           }}
           onLogout={handleLogout}
+          themeMode={themeMode}
+          onChangeThemeMode={setThemeMode}
         />
 
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 max-w-[1440px] w-full mx-auto">
           {activeSection === 'dashboard' && (
             <DashboardView
               db={db}
+              authToken={authToken}
               onNavigate={setActiveSection}
               onEditEntrada={(entrada) => {
                 setEditingEntrada(entrada);
@@ -733,7 +726,6 @@ export default function App() {
                 setPrefillSaidaPatrimonio(patrimonio);
                 setActiveSection('saida');
               }}
-              onLoadDemoData={() => void handleLoadDemoData()}
               onExportJSON={handleExportJSON}
               onExportCSV={handleExportCSV}
             />
