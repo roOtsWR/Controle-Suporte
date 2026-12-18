@@ -1036,23 +1036,25 @@ async function startServer() {
     const acompanhaAlgo = Boolean(body.acompanhaAlgo);
     const acompanhaDescricao = acompanhaAlgo ? String(body.acompanhaDescricao || '').trim() : '';
 
-    if (!protocoloEntrada || !equipamento || !patrimonio || !unidade || !setor) {
-      res.status(400).json({ error: 'Preencha todos os campos obrigatórios da Entrada.' });
+    if (!protocoloEntrada || !equipamento || !patrimonio || !descricao || !unidade || !setor) {
+      res.status(400).json({ error: 'Preencha todos os campos obrigatórios da Entrada (incluindo Descrição / Configuração).' });
       return;
     }
 
-    const dupProto = serverDb.entradas.find(
-      (e) => normalizeKey(e.protocoloEntrada) === normalizeKey(protocoloEntrada)
+    const patKey = normalizePatrimonio(patrimonio);
+    const dupSameProtoPat = serverDb.entradas.find(
+      (e) =>
+        normalizeKey(e.protocoloEntrada) === normalizeKey(protocoloEntrada) &&
+        normalizePatrimonio(e.patrimonio) === patKey
     );
-    if (dupProto) {
+    if (dupSameProtoPat) {
       res.status(409).json({
-        error: `Já existe uma entrada registrada com o protocolo "${dupProto.protocoloEntrada}" (Patrimônio ${dupProto.patrimonio}).`,
+        error: `O patrimônio "${dupSameProtoPat.patrimonio}" já está registrado no protocolo "${dupSameProtoPat.protocoloEntrada}".`,
         db: getClientSafeDb(),
       });
       return;
     }
 
-    const patKey = normalizePatrimonio(patrimonio);
     const openSamePat = serverDb.entradas.find((e) => {
       if (normalizePatrimonio(e.patrimonio) !== patKey) return false;
       const st = getEntradaStatus(e, serverDb);
@@ -1113,6 +1115,143 @@ async function startServer() {
     res.status(201).json({ ok: true, item: novo, db: getClientSafeDb() });
   });
 
+  app.post('/api/entradas/batch', requireAuth, (req: AuthedRequest, res) => {
+    const actorName = req.authUser!.username;
+    const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
+
+    if (rawItems.length === 0) {
+      res.status(400).json({ error: 'Adicione pelo menos um equipamento ao protocolo antes de salvar.' });
+      return;
+    }
+    if (rawItems.length > 100) {
+      res.status(400).json({ error: 'Limite máximo de 100 itens por lote.' });
+      return;
+    }
+
+    const baseTime = Date.now();
+    const seenBatchPats = new Set<string>();
+    const novos: EntradaMaterial[] = [];
+    const logs: HistoryEntry[] = [];
+
+    for (let idx = 0; idx < rawItems.length; idx += 1) {
+      const body = rawItems[idx] || {};
+      const ano = String(body.ano || '').trim();
+      const mes = String(body.mes || '').trim();
+      const protocoloEntrada = String(body.protocoloEntrada || '').trim();
+      const equipamento = String(body.equipamento || '').trim();
+      const patrimonio = String(body.patrimonio || '').trim();
+      const descricao = String(body.descricao || '').trim();
+      const unidade = String(body.unidade || '').trim();
+      const setor = String(body.setor || '').trim();
+      const defeitoRelatado = String(body.defeitoRelatado || '').trim();
+      const acompanhaAlgo = Boolean(body.acompanhaAlgo);
+      const acompanhaDescricao = acompanhaAlgo ? String(body.acompanhaDescricao || '').trim() : '';
+
+      if (!protocoloEntrada || !equipamento || !patrimonio || !descricao || !unidade || !setor) {
+        res.status(400).json({
+          error: `O item #${idx + 1} está com campos obrigatórios em branco.`,
+        });
+        return;
+      }
+
+      if (acompanhaAlgo && !acompanhaDescricao) {
+        res.status(400).json({
+          error: `Informe o que acompanha o item #${idx + 1} (${patrimonio}).`,
+        });
+        return;
+      }
+
+      const patKey = normalizePatrimonio(patrimonio);
+      if (seenBatchPats.has(patKey)) {
+        res.status(409).json({
+          error: `O patrimônio "${patrimonio}" está duplicado na lista deste protocolo.`,
+        });
+        return;
+      }
+      seenBatchPats.add(patKey);
+
+      const dupSameProtoPat = serverDb.entradas.find(
+        (e) =>
+          normalizeKey(e.protocoloEntrada) === normalizeKey(protocoloEntrada) &&
+          normalizePatrimonio(e.patrimonio) === patKey
+      );
+      if (dupSameProtoPat) {
+        res.status(409).json({
+          error: `O patrimônio "${dupSameProtoPat.patrimonio}" já está registrado no protocolo "${dupSameProtoPat.protocoloEntrada}".`,
+          db: getClientSafeDb(),
+        });
+        return;
+      }
+
+      const openSamePat = serverDb.entradas.find((e) => {
+        if (normalizePatrimonio(e.patrimonio) !== patKey) return false;
+        const st = getEntradaStatus(e, serverDb);
+        return st === 'pendente' || st === 'assistencia';
+      });
+      if (openSamePat) {
+        const stLabel = STATUS_LABELS[getEntradaStatus(openSamePat, serverDb)];
+        res.status(409).json({
+          error: `O patrimônio "${openSamePat.patrimonio}" já possui um atendimento em aberto (${stLabel}, Protocolo ${openSamePat.protocoloEntrada}). Conclua a saída antes de abrir nova entrada.`,
+          db: getClientSafeDb(),
+        });
+        return;
+      }
+
+      const itemTs = new Date(baseTime + idx).toISOString();
+      const novo: EntradaMaterial = {
+        id: generateId(),
+        ano: ano || String(new Date().getFullYear()),
+        mes: mes || String(new Date().getMonth() + 1).padStart(2, '0'),
+        protocoloEntrada,
+        equipamento,
+        patrimonio,
+        descricao,
+        unidade,
+        setor,
+        defeitoRelatado,
+        acompanhaAlgo,
+        acompanhaDescricao,
+        createdBy: actorName,
+        updatedBy: actorName,
+        createdAt: itemTs,
+        updatedAt: itemTs,
+      };
+
+      const logEntry: HistoryEntry = {
+        id: generateId(),
+        module: 'entrada',
+        recordId: novo.id,
+        action: 'criado',
+        recordTitle: `${novo.equipamento} · ${novo.patrimonio}`,
+        performedBy: actorName,
+        timestamp: itemTs,
+        changes: [
+          { field: 'Protocolo de Entrada', from: '', to: novo.protocoloEntrada },
+          { field: 'Unidade / Setor', from: '', to: `${novo.unidade} · ${novo.setor}` },
+          ...(novo.defeitoRelatado
+            ? [{ field: 'Defeito Relatado', from: '', to: novo.defeitoRelatado }]
+            : []),
+        ],
+      };
+
+      novos.push(novo);
+      logs.push(logEntry);
+    }
+
+    serverDb = {
+      ...serverDb,
+      entradas: [...novos.slice().reverse(), ...serverDb.entradas],
+      historico: [...logs.slice().reverse(), ...serverDb.historico],
+    };
+
+    const protoLabel = novos[0]?.protocoloEntrada || '';
+    broadcastSync(
+      `Nova entrada (${novos.length} ${novos.length === 1 ? 'item' : 'itens'} · Protocolo ${protoLabel})`,
+      actorName
+    );
+    res.status(201).json({ ok: true, items: novos, db: getClientSafeDb() });
+  });
+
   app.put('/api/entradas/:id', requireAuth, (req: AuthedRequest, res) => {
     const actorName = req.authUser!.username;
     const id = req.params.id;
@@ -1147,12 +1286,20 @@ async function startServer() {
         : '',
     };
 
-    const dupProto = serverDb.entradas.find(
-      (e) => e.id !== id && normalizeKey(e.protocoloEntrada) === normalizeKey(data.protocoloEntrada)
+    if (!data.protocoloEntrada || !data.equipamento || !data.patrimonio || !data.descricao || !data.unidade || !data.setor) {
+      res.status(400).json({ error: 'Preencha todos os campos obrigatórios da Entrada (incluindo Descrição / Configuração).' });
+      return;
+    }
+
+    const dupSameProtoPat = serverDb.entradas.find(
+      (e) =>
+        e.id !== id &&
+        normalizeKey(e.protocoloEntrada) === normalizeKey(data.protocoloEntrada) &&
+        normalizePatrimonio(e.patrimonio) === normalizePatrimonio(data.patrimonio)
     );
-    if (dupProto) {
+    if (dupSameProtoPat) {
       res.status(409).json({
-        error: `Já existe outra entrada com o protocolo "${dupProto.protocoloEntrada}".`,
+        error: `O patrimônio "${dupSameProtoPat.patrimonio}" já está registrado no protocolo "${dupSameProtoPat.protocoloEntrada}".`,
         db: getClientSafeDb(),
       });
       return;
@@ -1467,7 +1614,7 @@ async function startServer() {
     const descricao = String(body.descricao || '').trim();
     const unidade = String(body.unidade || '').trim();
     const setor = String(body.setor || '').trim();
-    const dataEnvio = String(body.dataEnvio || new Date().toISOString().slice(0, 10)).trim();
+    const dataEnvio = String(body.dataEnvio ?? '').trim();
     const ordemServico = String(body.ordemServico || '').trim();
     const assistenciaTecnica = String(body.assistenciaTecnica || '').trim();
     const valorServico = String(body.valorServico || '').trim();
@@ -1479,8 +1626,8 @@ async function startServer() {
     const situacaoServico: SituacaoServico =
       body.situacaoServico === 'Recebido' ? 'Recebido' : 'Na autorizada';
 
-    if (!patrimonio || !equipamento || !unidade || !setor || !assistenciaTecnica) {
-      res.status(400).json({ error: 'Preencha todos os campos obrigatórios da Assistência.' });
+    if (!patrimonio || !assistenciaTecnica) {
+      res.status(400).json({ error: 'Informe pelo menos o Patrimônio e a Assistência Técnica.' });
       return;
     }
 
@@ -1584,7 +1731,8 @@ async function startServer() {
       descricao: String(body.descricao || '').trim(),
       unidade: String(body.unidade || '').trim(),
       setor: String(body.setor || '').trim(),
-      dataEnvio: String(body.dataEnvio || existing.dataEnvio).trim(),
+      dataEnvio:
+        body.dataEnvio !== undefined ? String(body.dataEnvio || '').trim() : existing.dataEnvio,
       ordemServico: String(body.ordemServico || '').trim(),
       assistenciaTecnica: String(body.assistenciaTecnica || '').trim(),
       valorServico: String(body.valorServico || '').trim(),
@@ -1726,20 +1874,24 @@ async function startServer() {
     const autorizadoRegional = Boolean(body.autorizadoRegional);
     const autorizadoFornecedor = Boolean(body.autorizadoFornecedor);
 
-    if (!ordemServico || !fornecedor || !cotacaoNumero || !valor) {
-      res.status(400).json({ error: 'Preencha todos os campos obrigatórios do Orçamento.' });
+    if (!ordemServico && !fornecedor && !cotacaoNumero) {
+      res.status(400).json({
+        error: 'Informe pelo menos a Ordem de Serviço, o Fornecedor ou o N° da Cotação.',
+      });
       return;
     }
 
-    const dupCot = serverDb.orcamentos.find(
-      (o) => normalizeKey(o.cotacaoNumero) === normalizeKey(cotacaoNumero)
-    );
-    if (dupCot) {
-      res.status(409).json({
-        error: `Já existe um orçamento cadastrado com a Cotação "${dupCot.cotacaoNumero}" (${dupCot.fornecedor}).`,
-        db: getClientSafeDb(),
-      });
-      return;
+    if (cotacaoNumero) {
+      const dupCot = serverDb.orcamentos.find(
+        (o) => o.cotacaoNumero && normalizeKey(o.cotacaoNumero) === normalizeKey(cotacaoNumero)
+      );
+      if (dupCot) {
+        res.status(409).json({
+          error: `Já existe um orçamento cadastrado com a Cotação "${dupCot.cotacaoNumero}" (${dupCot.fornecedor}).`,
+          db: getClientSafeDb(),
+        });
+        return;
+      }
     }
 
     const now = new Date().toISOString();
@@ -1801,7 +1953,7 @@ async function startServer() {
     }
 
     const nextData = {
-      data: String(body.data || existing.data).trim(),
+      data: body.data !== undefined ? String(body.data || '').trim() : existing.data,
       ordemServico: String(body.ordemServico || '').trim(),
       fornecedor: String(body.fornecedor || '').trim(),
       cotacaoNumero: String(body.cotacaoNumero || '').trim(),
@@ -1811,15 +1963,27 @@ async function startServer() {
       autorizadoFornecedor: Boolean(body.autorizadoFornecedor),
     };
 
-    const dupCot = serverDb.orcamentos.find(
-      (o) => o.id !== id && normalizeKey(o.cotacaoNumero) === normalizeKey(nextData.cotacaoNumero)
-    );
-    if (dupCot) {
-      res.status(409).json({
-        error: `Já existe outro orçamento com a Cotação "${dupCot.cotacaoNumero}".`,
-        db: getClientSafeDb(),
+    if (!nextData.ordemServico && !nextData.fornecedor && !nextData.cotacaoNumero) {
+      res.status(400).json({
+        error: 'Informe pelo menos a Ordem de Serviço, o Fornecedor ou o N° da Cotação.',
       });
       return;
+    }
+
+    if (nextData.cotacaoNumero) {
+      const dupCot = serverDb.orcamentos.find(
+        (o) =>
+          o.id !== id &&
+          o.cotacaoNumero &&
+          normalizeKey(o.cotacaoNumero) === normalizeKey(nextData.cotacaoNumero)
+      );
+      if (dupCot) {
+        res.status(409).json({
+          error: `Já existe outro orçamento com a Cotação "${dupCot.cotacaoNumero}".`,
+          db: getClientSafeDb(),
+        });
+        return;
+      }
     }
 
     const changes = diffRecordFields([

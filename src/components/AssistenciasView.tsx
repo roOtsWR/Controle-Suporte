@@ -14,6 +14,7 @@ import {
   Trash2,
   Truck,
   Wrench,
+  X,
 } from 'lucide-react';
 import {
   ASSISTENCIAS_TECNICAS_LIST,
@@ -107,6 +108,10 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
   onSendToSaida,
 }) => {
   const [form, setForm] = useState(getInitialAssistenciaForm);
+  const [inlineEditId, setInlineEditId] = useState<string | null>(null);
+  const [inlineForm, setInlineForm] = useState(getInitialAssistenciaForm);
+  const [inlineError, setInlineError] = useState('');
+  const [inlineSaving, setInlineSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [situacaoFilter, setSituacaoFilter] = useState<'all' | SituacaoServico>('all');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -163,7 +168,8 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
       }
       setForm(next);
     }
-  }, [editingAssistencia, prefillPatrimonio, db]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingAssistencia, prefillPatrimonio]);
 
   const patrimoniosDisponiveis = useMemo(() => {
     const unique = new Map<string, string>();
@@ -183,18 +189,8 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
       setErrorMsg('Informe o Patrimônio do equipamento.');
       return;
     }
-    if (!form.equipamento.trim() || !form.unidade.trim() || !form.setor.trim()) {
-      setErrorMsg(
-        'Preencha Equipamento, Unidade e Setor (informe um patrimônio da Entrada para preenchimento automático).'
-      );
-      return;
-    }
     if (!form.assistenciaTecnica.trim()) {
       setErrorMsg('Selecione a Assistência Técnica no menu suspenso.');
-      return;
-    }
-    if (!form.dataEnvio.trim()) {
-      setErrorMsg('Informe a Data de Envio para a assistência.');
       return;
     }
 
@@ -229,6 +225,75 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
     if (!editingAssistencia) {
       setForm(getInitialAssistenciaForm());
     }
+  };
+
+  const handleStartInlineEdit = (item: AssistenciaRecord) => {
+    if (inlineEditId === item.id) {
+      setInlineEditId(null);
+      setInlineError('');
+      return;
+    }
+    if (editingAssistencia) {
+      onClearEditing();
+    }
+    setInlineEditId(item.id);
+    setInlineForm({
+      patrimonio: item.patrimonio,
+      equipamento: item.equipamento,
+      descricao: item.descricao,
+      unidade: item.unidade,
+      setor: item.setor,
+      dataEnvio: item.dataEnvio,
+      ordemServico: item.ordemServico,
+      assistenciaTecnica: item.assistenciaTecnica,
+      valorServico: item.valorServico,
+      descricaoServico: item.descricaoServico,
+      dataAutorizacao: item.dataAutorizacao,
+      dataRecebimento: item.dataRecebimento,
+      situacaoConserto: item.situacaoConserto,
+      situacaoServico: item.situacaoServico,
+    });
+    setInlineError('');
+    setConfirmDeleteId(null);
+  };
+
+  const handleSaveInlineEdit = async (id: string) => {
+    if (inlineSaving) return;
+    if (!inlineForm.patrimonio.trim()) {
+      setInlineError('Informe o Patrimônio do equipamento.');
+      return;
+    }
+    if (!inlineForm.assistenciaTecnica.trim()) {
+      setInlineError('Selecione a Assistência Técnica.');
+      return;
+    }
+    setInlineError('');
+    setInlineSaving(true);
+    const res = await onSaveAssistencia(
+      {
+        patrimonio: inlineForm.patrimonio.trim(),
+        equipamento: inlineForm.equipamento.trim(),
+        descricao: inlineForm.descricao.trim(),
+        unidade: inlineForm.unidade.trim(),
+        setor: inlineForm.setor.trim(),
+        dataEnvio: inlineForm.dataEnvio,
+        ordemServico: inlineForm.ordemServico.trim(),
+        assistenciaTecnica: inlineForm.assistenciaTecnica,
+        valorServico: inlineForm.valorServico.trim(),
+        descricaoServico: inlineForm.descricaoServico.trim(),
+        dataAutorizacao: inlineForm.dataAutorizacao,
+        dataRecebimento: inlineForm.dataRecebimento,
+        situacaoConserto: inlineForm.situacaoConserto,
+        situacaoServico: inlineForm.situacaoServico,
+      },
+      id
+    );
+    setInlineSaving(false);
+    if (!res.ok) {
+      setInlineError(res.error || 'Não foi possível salvar as alterações.');
+      return;
+    }
+    setInlineEditId(null);
   };
 
   const filteredAssistencias = useMemo(() => {
@@ -414,7 +479,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                 htmlFor="assist-equipamento"
                 className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
-                Equipamento *
+                Equipamento
               </label>
               <input
                 id="assist-equipamento"
@@ -431,7 +496,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                 htmlFor="assist-unidade"
                 className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
-                Unidade *
+                Unidade
               </label>
               <input
                 id="assist-unidade"
@@ -445,7 +510,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
 
             <div>
               <label htmlFor="assist-setor" className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5">
-                Setor *
+                Setor
               </label>
               <input
                 id="assist-setor"
@@ -530,7 +595,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
 
             <div>
               <label htmlFor="assist-envio" className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5">
-                Data de Envio *
+                Data de Envio
               </label>
               <input
                 id="assist-envio"
@@ -760,97 +825,419 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-300/75 dark:divide-neutral-800 text-sm">
-                {filteredAssistencias.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-200/50 dark:hover:bg-neutral-800/60">
-                    <td className="py-3 pl-5 pr-3 font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
-                      {item.patrimonio}
-                    </td>
-                    <td className="py-3 px-3 max-w-xs">
-                      <div className="font-medium text-slate-900 dark:text-neutral-100">{item.equipamento}</div>
-                      <div className="text-xs text-slate-500 dark:text-neutral-400 truncate">
-                        {item.unidade} · {item.setor}
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 max-w-xs">
-                      <div className="font-medium text-slate-900 dark:text-neutral-100">{item.assistenciaTecnica}</div>
-                      <div className="font-mono text-xs text-slate-500 dark:text-neutral-400">
-                        OS: {item.ordemServico || '—'}
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 font-mono text-xs tabular-nums text-slate-600 dark:text-neutral-400 whitespace-nowrap">
-                      <div>Envio: {formatDateBR(item.dataEnvio)}</div>
-                      <div className="text-[11px] text-slate-500 dark:text-neutral-400">
-                        Aut: {formatDateBR(item.dataAutorizacao)} · Rec:{' '}
-                        {formatDateBR(item.dataRecebimento)}
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 font-mono text-xs font-medium tabular-nums text-slate-900 dark:text-neutral-100 text-right whitespace-nowrap">
-                      {item.valorServico ? formatCurrencyBRL(item.valorServico) : '—'}
-                    </td>
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      <span
-                        className={`inline-block rounded-md border px-2 py-0.5 text-xs font-medium ${
-                          item.situacaoServico === 'Recebido'
-                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300'
-                            : 'border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-300'
+                {filteredAssistencias.map((item) => {
+                  const isInlineEditing = inlineEditId === item.id;
+                  return (
+                    <React.Fragment key={item.id}>
+                      <tr
+                        className={`transition-colors ${
+                          isInlineEditing || editingAssistencia?.id === item.id
+                            ? 'bg-red-100/50 dark:bg-red-950/30'
+                            : 'hover:bg-slate-200/50 dark:hover:bg-neutral-800/60'
                         }`}
                       >
-                        {item.situacaoServico}
-                      </span>
-                      <div className="text-[11px] text-slate-500 dark:text-neutral-400 mt-1">{item.situacaoConserto}</div>
-                      {(item.updatedBy || item.createdBy) && (
-                        <div className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5">
-                          Por: {item.updatedBy || item.createdBy}
-                        </div>
+                        <td className="py-3 pl-5 pr-3 font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
+                          {item.patrimonio}
+                        </td>
+                        <td className="py-3 px-3 max-w-xs">
+                          <div className="font-medium text-slate-900 dark:text-neutral-100">
+                            {item.equipamento || '—'}
+                          </div>
+                          <div className="text-xs text-slate-500 dark:text-neutral-400 truncate">
+                            {item.unidade || '—'} · {item.setor || '—'}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 max-w-xs">
+                          <div className="font-medium text-slate-900 dark:text-neutral-100">
+                            {item.assistenciaTecnica}
+                          </div>
+                          <div className="font-mono text-xs text-slate-500 dark:text-neutral-400">
+                            OS: {item.ordemServico || '—'}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 font-mono text-xs tabular-nums text-slate-600 dark:text-neutral-400 whitespace-nowrap">
+                          <div>Envio: {formatDateBR(item.dataEnvio)}</div>
+                          <div className="text-[11px] text-slate-500 dark:text-neutral-400">
+                            Aut: {formatDateBR(item.dataAutorizacao)} · Rec:{' '}
+                            {formatDateBR(item.dataRecebimento)}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 font-mono text-xs font-medium tabular-nums text-slate-900 dark:text-neutral-100 text-right whitespace-nowrap">
+                          {item.valorServico ? formatCurrencyBRL(item.valorServico) : '—'}
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <span
+                            className={`inline-block rounded-md border px-2 py-0.5 text-xs font-medium ${
+                              item.situacaoServico === 'Recebido'
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                : 'border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-300'
+                            }`}
+                          >
+                            {item.situacaoServico}
+                          </span>
+                          <div className="text-[11px] text-slate-500 dark:text-neutral-400 mt-1">
+                            {item.situacaoConserto}
+                          </div>
+                          {(item.updatedBy || item.createdBy) && (
+                            <div className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5">
+                              Por: {item.updatedBy || item.createdBy}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleStartInlineEdit(item)}
+                              className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                                isInlineEditing
+                                  ? 'border-red-700 bg-red-700 text-white'
+                                  : 'border-slate-300 bg-slate-200/70 text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700'
+                              }`}
+                            >
+                              {isInlineEditing ? (
+                                <>
+                                  <X className="h-3.5 w-3.5" />
+                                  <span>Fechar</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Pencil className="h-3.5 w-3.5" />
+                                  <span>Editar</span>
+                                </>
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onSendToSaida(item.patrimonio)}
+                              title="Enviar para Saída de Material"
+                              className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-100/70 px-2.5 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
+                            >
+                              <ArrowUpFromLine className="h-3.5 w-3.5" />
+                              <span>Saída</span>
+                            </button>
+                            {confirmDeleteId === item.id ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onDeleteAssistencia(item.id);
+                                  setConfirmDeleteId(null);
+                                }}
+                                className="rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+                              >
+                                Confirmar
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(item.id)}
+                                aria-label="Excluir assistência"
+                                className="rounded-md border border-slate-300 bg-slate-200/70 p-1.5 text-slate-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+
+                      {isInlineEditing && (
+                        <tr className="bg-slate-200/70 dark:bg-neutral-800/70">
+                          <td colSpan={7} className="p-5">
+                            <div className="space-y-4 rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-700 dark:bg-neutral-900 p-4">
+                              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-300 dark:border-neutral-800 pb-3">
+                                <span className="text-xs font-semibold text-slate-900 dark:text-neutral-100">
+                                  Editando Assistência · Patrimônio {item.patrimonio}
+                                </span>
+                                <span className="text-[11px] text-slate-500 dark:text-neutral-400">
+                                  Preencha os dados que faltavam e clique em Salvar Alterações.
+                                </span>
+                              </div>
+
+                              {inlineError && (
+                                <div className="rounded-lg border border-red-200 bg-red-50 dark:border-red-800/70 dark:bg-red-950/60 px-3 py-2 text-xs text-red-800 dark:text-red-300">
+                                  {inlineError}
+                                </div>
+                              )}
+
+                              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                                <div>
+                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                    Patrimônio *
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={inlineForm.patrimonio}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({
+                                        ...prev,
+                                        patrimonio: e.target.value,
+                                      }))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                    Equipamento
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={inlineForm.equipamento}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({
+                                        ...prev,
+                                        equipamento: e.target.value,
+                                      }))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                    Unidade
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={inlineForm.unidade}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({
+                                        ...prev,
+                                        unidade: e.target.value,
+                                      }))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                    Setor
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={inlineForm.setor}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({
+                                        ...prev,
+                                        setor: e.target.value,
+                                      }))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                                <div>
+                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                    Assistência Técnica *
+                                  </label>
+                                  <select
+                                    value={inlineForm.assistenciaTecnica}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({
+                                        ...prev,
+                                        assistenciaTecnica: e.target.value,
+                                      }))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                  >
+                                    <option value="">Selecione...</option>
+                                    {ASSISTENCIAS_TECNICAS_LIST.map((nome) => (
+                                      <option key={nome} value={nome}>
+                                        {nome}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                    Ordem de Serviço (OS)
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={inlineForm.ordemServico}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({
+                                        ...prev,
+                                        ordemServico: e.target.value,
+                                      }))
+                                    }
+                                    placeholder="Ex: OS-88412"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                    Valor do Serviço (R$)
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={inlineForm.valorServico}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({
+                                        ...prev,
+                                        valorServico: e.target.value,
+                                      }))
+                                    }
+                                    placeholder="Ex: 450,00"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                    Data de Envio
+                                  </label>
+                                  <input
+                                    type="date"
+                                    value={inlineForm.dataEnvio}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({
+                                        ...prev,
+                                        dataEnvio: e.target.value,
+                                      }))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                                <div>
+                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                    Data da Autorização
+                                  </label>
+                                  <input
+                                    type="date"
+                                    value={inlineForm.dataAutorizacao}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({
+                                        ...prev,
+                                        dataAutorizacao: e.target.value,
+                                      }))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                    Data de Recebimento
+                                  </label>
+                                  <input
+                                    type="date"
+                                    value={inlineForm.dataRecebimento}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({
+                                        ...prev,
+                                        dataRecebimento: e.target.value,
+                                      }))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                    Situação do Conserto
+                                  </label>
+                                  <select
+                                    value={inlineForm.situacaoConserto}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({
+                                        ...prev,
+                                        situacaoConserto: e.target.value as SituacaoConserto,
+                                      }))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                  >
+                                    <option value="Conserto realizado">Conserto realizado</option>
+                                    <option value="Sem conserto">Sem conserto</option>
+                                  </select>
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                    Situação do Serviço
+                                  </label>
+                                  <select
+                                    value={inlineForm.situacaoServico}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({
+                                        ...prev,
+                                        situacaoServico: e.target.value as SituacaoServico,
+                                      }))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                  >
+                                    <option value="Na autorizada">Na autorizada</option>
+                                    <option value="Recebido">Recebido</option>
+                                  </select>
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                                <div>
+                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                    Descrição / Configuração do Equipamento
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={inlineForm.descricao}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({
+                                        ...prev,
+                                        descricao: e.target.value,
+                                      }))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                    Descrição do Serviço
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={inlineForm.descricaoServico}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({
+                                        ...prev,
+                                        descricaoServico: e.target.value,
+                                      }))
+                                    }
+                                    placeholder="Diagnóstico técnico, peças trocadas ou laudo..."
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setInlineEditId(null);
+                                    setInlineError('');
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-200/70 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+                                >
+                                  <RotateCcw className="h-3.5 w-3.5" />
+                                  <span>Cancelar</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={inlineSaving}
+                                  onClick={() => void handleSaveInlineEdit(item.id)}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-red-700 px-4 py-1.5 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-60"
+                                >
+                                  <Check className="h-3.5 w-3.5" />
+                                  <span>{inlineSaving ? 'Salvando...' : 'Salvar Alterações'}</span>
+                                </button>
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
                       )}
-                    </td>
-                    <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSelectForEdit(item);
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                          }}
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-200/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                          <span>Editar</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onSendToSaida(item.patrimonio)}
-                          title="Enviar para Saída de Material"
-                          className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-100/70 px-2.5 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
-                        >
-                          <ArrowUpFromLine className="h-3.5 w-3.5" />
-                          <span>Saída</span>
-                        </button>
-                        {confirmDeleteId === item.id ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onDeleteAssistencia(item.id);
-                              setConfirmDeleteId(null);
-                            }}
-                            className="rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-red-700"
-                          >
-                            Confirmar
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(item.id)}
-                            aria-label="Excluir assistência"
-                            className="rounded-md border border-slate-300 bg-slate-200/70 p-1.5 text-slate-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                    </React.Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>

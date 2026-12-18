@@ -1,23 +1,30 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Pencil, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { Check, Layers, Pencil, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
 import {
   EQUIPAMENTOS_LIST,
   formatDateBR,
   MESES_LIST,
+  normalizePatrimonio,
   STATUS_LABELS,
   UNIDADES_ENTRADA_LIST,
 } from '../constants/catalogs';
-import { getEntradaStatus } from '../services/storage';
+import { generateId, getEntradaStatus } from '../services/storage';
 import { AppDatabase, EntradaMaterial, EquipmentStatus } from '../types/inventory';
 import { ModuleHistoryPanel } from './ModuleHistoryPanel';
 import { StatusBadge } from './StatusBadge';
+
+type EntradaFormData = Omit<EntradaMaterial, 'id' | 'createdAt' | 'updatedAt'>;
+type PendingProtocolItem = EntradaFormData & { tempId: string };
 
 interface EntradaViewProps {
   db: AppDatabase;
   editingEntrada: EntradaMaterial | null;
   onSaveEntrada: (
-    data: Omit<EntradaMaterial, 'id' | 'createdAt' | 'updatedAt'>,
+    data: EntradaFormData,
     editingId?: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  onSaveEntradasBatch: (
+    items: EntradaFormData[]
   ) => Promise<{ ok: boolean; error?: string }>;
   onDeleteEntrada: (id: string) => void;
   onSelectForEdit: (entrada: EntradaMaterial | null) => void;
@@ -45,11 +52,13 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
   db,
   editingEntrada,
   onSaveEntrada,
+  onSaveEntradasBatch,
   onDeleteEntrada,
   onSelectForEdit,
   onClearEditing,
 }) => {
   const [form, setForm] = useState(getInitialForm);
+  const [pendingItems, setPendingItems] = useState<PendingProtocolItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | EquipmentStatus>('all');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -84,6 +93,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
         acompanhaAlgo: editingEntrada.acompanhaAlgo,
         acompanhaDescricao: editingEntrada.acompanhaDescricao,
       });
+      setPendingItems([]);
       setErrorMsg('');
     } else {
       setForm(getInitialForm());
@@ -106,46 +116,35 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
     return 'pendente';
   }, [editingEntrada, form, db]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (saving) return;
+  const validateCurrentFormItem = (): { ok: true; data: EntradaFormData } | { ok: false; error: string } => {
     if (!form.ano.trim() || !form.mes.trim()) {
-      setErrorMsg('Informe o Ano e o Mês da movimentação.');
-      return;
+      return { ok: false, error: 'Informe o Ano e o Mês da movimentação.' };
     }
     if (!form.protocoloEntrada.trim()) {
-      setErrorMsg('Informe o Número do Protocolo de Entrada.');
-      return;
+      return { ok: false, error: 'Informe o Número do Protocolo de Entrada.' };
     }
     if (!form.equipamento.trim()) {
-      setErrorMsg('Selecione o Equipamento no menu suspenso.');
-      return;
+      return { ok: false, error: 'Selecione o Equipamento no menu suspenso.' };
     }
     if (!form.patrimonio.trim()) {
-      setErrorMsg('Informe o número de Patrimônio do equipamento.');
-      return;
+      return { ok: false, error: 'Informe o número de Patrimônio do equipamento.' };
     }
     if (!form.unidade.trim()) {
-      setErrorMsg('Selecione a Unidade de origem no menu suspenso.');
-      return;
+      return { ok: false, error: 'Selecione a Unidade de origem no menu suspenso.' };
     }
     if (!form.setor.trim()) {
-      setErrorMsg('Informe o Setor.');
-      return;
+      return { ok: false, error: 'Informe o Setor.' };
     }
     if (!form.descricao.trim()) {
-      setErrorMsg('Informe a Descrição ou Configuração do Equipamento.');
-      return;
+      return { ok: false, error: 'Informe a Descrição ou Configuração do Equipamento.' };
     }
     if (form.acompanhaAlgo && !form.acompanhaDescricao.trim()) {
-      setErrorMsg('Descreva o que acompanha o equipamento ou selecione "Não".');
-      return;
+      return { ok: false, error: 'Descreva o que acompanha o equipamento ou selecione "Não".' };
     }
 
-    setErrorMsg('');
-    setSaving(true);
-    const res = await onSaveEntrada(
-      {
+    return {
+      ok: true,
+      data: {
         ano: form.ano.trim(),
         mes: form.mes.trim(),
         protocoloEntrada: form.protocoloEntrada.trim(),
@@ -158,18 +157,190 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
         acompanhaAlgo: form.acompanhaAlgo,
         acompanhaDescricao: form.acompanhaAlgo ? form.acompanhaDescricao.trim() : '',
       },
-      editingEntrada?.id
-    );
-    setSaving(false);
+    };
+  };
 
-    if (!res.ok) {
-      setErrorMsg(res.error || 'Não foi possível salvar a entrada.');
+  const hasAnyItemSpecificInput = Boolean(
+    form.patrimonio.trim() ||
+      form.equipamento.trim() ||
+      form.descricao.trim() ||
+      form.defeitoRelatado.trim() ||
+      form.acompanhaAlgo ||
+      form.acompanhaDescricao.trim()
+  );
+
+  const checkOpenPatrimonioError = (patrimonio: string): string | null => {
+    const patKey = normalizePatrimonio(patrimonio);
+    const openSamePat = db.entradas.find((e) => {
+      if (normalizePatrimonio(e.patrimonio) !== patKey) return false;
+      const st = getEntradaStatus(e, db);
+      return st === 'pendente' || st === 'assistencia';
+    });
+    if (openSamePat) {
+      const stLabel = STATUS_LABELS[getEntradaStatus(openSamePat, db)];
+      return `O patrimônio "${openSamePat.patrimonio}" já possui um atendimento em aberto (${stLabel}, Protocolo ${openSamePat.protocoloEntrada}).`;
+    }
+    return null;
+  };
+
+  const handleAddItemToProtocol = () => {
+    if (saving || editingEntrada) return;
+    const validated = validateCurrentFormItem();
+    if (!validated.ok) {
+      setErrorMsg(validated.error);
       return;
     }
 
-    if (!editingEntrada) {
-      setForm(getInitialForm());
+    const patKey = normalizePatrimonio(validated.data.patrimonio);
+    if (pendingItems.some((item) => normalizePatrimonio(item.patrimonio) === patKey)) {
+      setErrorMsg(
+        `O patrimônio "${validated.data.patrimonio}" já foi adicionado à lista deste protocolo.`
+      );
+      return;
     }
+
+    const openErr = checkOpenPatrimonioError(validated.data.patrimonio);
+    if (openErr) {
+      setErrorMsg(openErr);
+      return;
+    }
+
+    setErrorMsg('');
+    setPendingItems((prev) => [
+      ...prev.map((item) => ({
+        ...item,
+        ano: validated.data.ano,
+        mes: validated.data.mes,
+        protocoloEntrada: validated.data.protocoloEntrada,
+      })),
+      { ...validated.data, tempId: generateId() },
+    ]);
+
+    setForm((prev) => ({
+      ...prev,
+      equipamento: '',
+      patrimonio: '',
+      descricao: '',
+      defeitoRelatado: '',
+      acompanhaAlgo: false,
+      acompanhaDescricao: '',
+    }));
+  };
+
+  const handleEditPendingItem = (tempId: string) => {
+    const target = pendingItems.find((item) => item.tempId === tempId);
+    if (!target) return;
+    setForm({
+      ano: target.ano,
+      mes: target.mes,
+      protocoloEntrada: target.protocoloEntrada,
+      equipamento: target.equipamento,
+      patrimonio: target.patrimonio,
+      descricao: target.descricao,
+      unidade: target.unidade,
+      setor: target.setor,
+      defeitoRelatado: target.defeitoRelatado,
+      acompanhaAlgo: target.acompanhaAlgo,
+      acompanhaDescricao: target.acompanhaDescricao,
+    });
+    setPendingItems((prev) => prev.filter((item) => item.tempId !== tempId));
+    setErrorMsg('');
+  };
+
+  const handleRemovePendingItem = (tempId: string) => {
+    setPendingItems((prev) => prev.filter((item) => item.tempId !== tempId));
+    setErrorMsg('');
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+
+    if (editingEntrada) {
+      const validated = validateCurrentFormItem();
+      if (!validated.ok) {
+        setErrorMsg(validated.error);
+        return;
+      }
+      setErrorMsg('');
+      setSaving(true);
+      const res = await onSaveEntrada(validated.data, editingEntrada.id);
+      setSaving(false);
+      if (!res.ok) {
+        setErrorMsg(res.error || 'Não foi possível salvar a entrada.');
+      }
+      return;
+    }
+
+    if (pendingItems.length === 0) {
+      const validated = validateCurrentFormItem();
+      if (!validated.ok) {
+        setErrorMsg(validated.error);
+        return;
+      }
+      setErrorMsg('');
+      setSaving(true);
+      const res = await onSaveEntrada(validated.data);
+      setSaving(false);
+      if (!res.ok) {
+        setErrorMsg(res.error || 'Não foi possível salvar a entrada.');
+        return;
+      }
+      setForm(getInitialForm());
+      return;
+    }
+
+    const headerAno = form.ano.trim() || pendingItems[0].ano;
+    const headerMes = form.mes.trim() || pendingItems[0].mes;
+    const headerProto = form.protocoloEntrada.trim() || pendingItems[0].protocoloEntrada;
+
+    if (!headerAno || !headerMes) {
+      setErrorMsg('Informe o Ano e o Mês da movimentação.');
+      return;
+    }
+    if (!headerProto) {
+      setErrorMsg('Informe o Número do Protocolo de Entrada.');
+      return;
+    }
+
+    const itemsToSave: EntradaFormData[] = pendingItems.map(({ tempId: _tempId, ...rest }) => ({
+      ...rest,
+      ano: headerAno,
+      mes: headerMes,
+      protocoloEntrada: headerProto,
+    }));
+
+    if (hasAnyItemSpecificInput) {
+      const validated = validateCurrentFormItem();
+      if (!validated.ok) {
+        setErrorMsg(validated.error);
+        return;
+      }
+      const patKey = normalizePatrimonio(validated.data.patrimonio);
+      if (itemsToSave.some((item) => normalizePatrimonio(item.patrimonio) === patKey)) {
+        setErrorMsg(
+          `O patrimônio "${validated.data.patrimonio}" já está na lista deste protocolo.`
+        );
+        return;
+      }
+      itemsToSave.push(validated.data);
+    }
+
+    setErrorMsg('');
+    setSaving(true);
+    const res =
+      itemsToSave.length === 1
+        ? await onSaveEntrada(itemsToSave[0])
+        : await onSaveEntradasBatch(itemsToSave);
+    setSaving(false);
+
+    if (!res.ok) {
+      setErrorMsg(res.error || 'Não foi possível salvar os itens do protocolo.');
+      return;
+    }
+
+    setPendingItems([]);
+    setForm(getInitialForm());
   };
 
   const filteredEntries = useMemo(() => {
@@ -472,13 +643,97 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
             )}
           </div>
 
+          {!editingEntrada && pendingItems.length > 0 && (
+            <div className="rounded-lg border border-slate-300 bg-slate-200/70 dark:border-neutral-700 dark:bg-neutral-950/70 overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-300 dark:border-neutral-800 px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <Layers className="h-4 w-4 text-red-700 dark:text-red-400 shrink-0" />
+                  <span className="text-xs font-semibold text-slate-900 dark:text-neutral-100">
+                    Itens adicionados ao protocolo{' '}
+                    <span className="font-mono">
+                      {form.protocoloEntrada.trim() || pendingItems[0].protocoloEntrada}
+                    </span>{' '}
+                    ({pendingItems.length})
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingItems([]);
+                    setErrorMsg('');
+                  }}
+                  className="text-xs font-medium text-red-700 dark:text-red-400 hover:underline"
+                >
+                  Limpar lista do protocolo
+                </button>
+              </div>
+
+              <div className="divide-y divide-slate-300/75 dark:divide-neutral-800 bg-slate-100 dark:bg-neutral-900">
+                {pendingItems.map((item, idx) => (
+                  <div
+                    key={item.tempId}
+                    className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-mono font-semibold text-slate-500 dark:text-neutral-400">
+                          #{idx + 1}
+                        </span>
+                        <span className="font-semibold text-slate-900 dark:text-neutral-100">
+                          {item.equipamento}
+                        </span>
+                        <span className="text-slate-400 dark:text-neutral-500">·</span>
+                        <span className="font-mono font-semibold text-red-700 dark:text-red-400">
+                          {item.patrimonio}
+                        </span>
+                        <span className="text-slate-400 dark:text-neutral-500">·</span>
+                        <span className="text-slate-600 dark:text-neutral-300">
+                          {item.unidade} ({item.setor})
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-neutral-400 truncate">
+                        {item.descricao}
+                      </p>
+                      {(item.defeitoRelatado || item.acompanhaAlgo) && (
+                        <p className="text-[11px] text-slate-500 dark:text-neutral-500 truncate">
+                          {item.defeitoRelatado ? `Defeito: ${item.defeitoRelatado}` : ''}
+                          {item.defeitoRelatado && item.acompanhaAlgo ? ' · ' : ''}
+                          {item.acompanhaAlgo ? `Acompanha: ${item.acompanhaDescricao}` : ''}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleEditPendingItem(item.tempId)}
+                        className="inline-flex items-center gap-1 rounded border border-slate-300 bg-slate-200/70 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+                      >
+                        <Pencil className="h-3 w-3" />
+                        <span>Editar</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePendingItem(item.tempId)}
+                        aria-label={`Remover ${item.patrimonio} da lista`}
+                        className="rounded border border-slate-300 bg-slate-200/70 p-1 text-slate-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-col gap-3 border-t border-slate-300 dark:border-neutral-800 pt-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-slate-500 dark:text-neutral-400">
               Regra de status: inicia como <strong>Pendente</strong> · altera para{' '}
               <strong>Assistência</strong> se cadastrado em Assistências · passa para{' '}
               <strong>Concluído</strong> após salvar todos os dados em Saída de Material.
             </p>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               {editingEntrada ? (
                 <button
                   type="button"
@@ -492,17 +747,30 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                   <span>Cancelar Edição</span>
                 </button>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setForm(getInitialForm());
-                    setErrorMsg('');
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 transition-colors whitespace-nowrap"
-                >
-                  <RotateCcw className="h-4 w-4" />
-                  <span>Limpar</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForm(getInitialForm());
+                      setPendingItems([]);
+                      setErrorMsg('');
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 transition-colors whitespace-nowrap"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    <span>Limpar</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleAddItemToProtocol}
+                    disabled={saving}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-sm font-medium text-red-800 hover:bg-red-100 dark:border-red-800/70 dark:bg-red-950/50 dark:text-red-300 dark:hover:bg-red-950 transition-colors disabled:opacity-60 whitespace-nowrap"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>Adicionar outro item ao protocolo</span>
+                  </button>
+                </>
               )}
 
               <button
@@ -517,8 +785,16 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                   </>
                 ) : (
                   <>
-                    <Plus className="h-4 w-4" />
-                    <span>Salvar Entrada</span>
+                    <Check className="h-4 w-4" />
+                    <span>
+                      {pendingItems.length > 0
+                        ? `Salvar Entrada (${pendingItems.length + (hasAnyItemSpecificInput ? 1 : 0)} ${
+                            pendingItems.length + (hasAnyItemSpecificInput ? 1 : 0) === 1
+                              ? 'item'
+                              : 'itens'
+                          })`
+                        : 'Salvar Entrada'}
+                    </span>
                   </>
                 )}
               </button>

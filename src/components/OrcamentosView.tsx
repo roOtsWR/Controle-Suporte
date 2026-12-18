@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, CheckSquare, Pencil, Plus, RotateCcw, Search, Square, Trash2 } from 'lucide-react';
+import { Check, CheckSquare, Pencil, Plus, RotateCcw, Search, Square, Trash2, X } from 'lucide-react';
 import {
   ASSISTENCIAS_TECNICAS_LIST,
   formatCurrencyBRL,
@@ -47,6 +47,10 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
   onClearEditing,
 }) => {
   const [form, setForm] = useState(getInitialOrcamentoForm);
+  const [inlineEditId, setInlineEditId] = useState<string | null>(null);
+  const [inlineForm, setInlineForm] = useState(getInitialOrcamentoForm);
+  const [inlineError, setInlineError] = useState('');
+  const [inlineSaving, setInlineSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
@@ -73,24 +77,8 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
-    if (!form.data.trim()) {
-      setErrorMsg('Informe a Data do orçamento.');
-      return;
-    }
-    if (!form.ordemServico.trim()) {
-      setErrorMsg('Informe a Ordem de Serviço.');
-      return;
-    }
-    if (!form.fornecedor.trim()) {
-      setErrorMsg('Informe o Fornecedor.');
-      return;
-    }
-    if (!form.cotacaoNumero.trim()) {
-      setErrorMsg('Informe o N° da Cotação.');
-      return;
-    }
-    if (!form.valor.trim()) {
-      setErrorMsg('Informe o Valor do orçamento.');
+    if (!form.ordemServico.trim() && !form.fornecedor.trim() && !form.cotacaoNumero.trim()) {
+      setErrorMsg('Informe pelo menos a Ordem de Serviço, o Fornecedor ou o N° da Cotação.');
       return;
     }
 
@@ -119,6 +107,64 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
     if (!editingOrcamento) {
       setForm(getInitialOrcamentoForm());
     }
+  };
+
+  const handleStartInlineEdit = (orc: OrcamentoRecord) => {
+    if (inlineEditId === orc.id) {
+      setInlineEditId(null);
+      setInlineError('');
+      return;
+    }
+    if (editingOrcamento) {
+      onClearEditing();
+    }
+    setInlineEditId(orc.id);
+    setInlineForm({
+      data: orc.data,
+      ordemServico: orc.ordemServico,
+      fornecedor: orc.fornecedor,
+      cotacaoNumero: orc.cotacaoNumero,
+      valor: orc.valor,
+      enviadoEmail: orc.enviadoEmail,
+      autorizadoRegional: orc.autorizadoRegional,
+      autorizadoFornecedor: orc.autorizadoFornecedor,
+    });
+    setInlineError('');
+    setConfirmDeleteId(null);
+  };
+
+  const handleSaveInlineEdit = async (id: string) => {
+    if (inlineSaving) return;
+    if (
+      !inlineForm.ordemServico.trim() &&
+      !inlineForm.fornecedor.trim() &&
+      !inlineForm.cotacaoNumero.trim()
+    ) {
+      setInlineError('Informe pelo menos a Ordem de Serviço, o Fornecedor ou o N° da Cotação.');
+      return;
+    }
+
+    setInlineError('');
+    setInlineSaving(true);
+    const res = await onSaveOrcamento(
+      {
+        data: inlineForm.data,
+        ordemServico: inlineForm.ordemServico.trim(),
+        fornecedor: inlineForm.fornecedor.trim(),
+        cotacaoNumero: inlineForm.cotacaoNumero.trim(),
+        valor: inlineForm.valor.trim(),
+        enviadoEmail: inlineForm.enviadoEmail,
+        autorizadoRegional: inlineForm.autorizadoRegional,
+        autorizadoFornecedor: inlineForm.autorizadoFornecedor,
+      },
+      id
+    );
+    setInlineSaving(false);
+    if (!res.ok) {
+      setInlineError(res.error || 'Não foi possível salvar as alterações.');
+      return;
+    }
+    setInlineEditId(null);
   };
 
   const filteredOrcamentos = useMemo(() => {
@@ -175,7 +221,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <div>
               <label htmlFor="orc-data" className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5">
-                Data *
+                Data
               </label>
               <input
                 id="orc-data"
@@ -188,7 +234,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
 
             <div>
               <label htmlFor="orc-os" className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5">
-                Ordem de Serviço *
+                Ordem de Serviço
               </label>
               <input
                 id="orc-os"
@@ -205,7 +251,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                 htmlFor="orc-fornecedor"
                 className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
-                Fornecedor *
+                Fornecedor
               </label>
               <input
                 id="orc-fornecedor"
@@ -228,7 +274,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                 htmlFor="orc-cotacao"
                 className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
-                Cotação N° *
+                Cotação N°
               </label>
               <input
                 id="orc-cotacao"
@@ -242,7 +288,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
 
             <div>
               <label htmlFor="orc-valor" className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5">
-                Valor (R$) *
+                Valor (R$)
               </label>
               <input
                 id="orc-valor"
@@ -394,124 +440,327 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-300/75 dark:divide-neutral-800 text-sm">
-                {filteredOrcamentos.map((orc) => (
-                  <tr key={orc.id} className="hover:bg-slate-200/50 dark:hover:bg-neutral-800/60">
-                    <td className="py-3 pl-5 pr-3 font-mono text-xs tabular-nums text-slate-700 dark:text-neutral-300 whitespace-nowrap">
-                      {formatDateBR(orc.data)}
-                    </td>
-                    <td className="py-3 px-3 font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
-                      {orc.ordemServico}
-                    </td>
-                    <td className="py-3 px-3">
-                      <div className="font-medium text-slate-900 dark:text-neutral-100">{orc.fornecedor}</div>
-                      {(orc.updatedBy || orc.createdBy) && (
-                        <div className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5">
-                          Por: {orc.updatedBy || orc.createdBy}
-                        </div>
+                {filteredOrcamentos.map((orc) => {
+                  const isInlineEditing = inlineEditId === orc.id;
+                  return (
+                    <React.Fragment key={orc.id}>
+                      <tr
+                        className={`transition-colors ${
+                          isInlineEditing || editingOrcamento?.id === orc.id
+                            ? 'bg-red-100/50 dark:bg-red-950/30'
+                            : 'hover:bg-slate-200/50 dark:hover:bg-neutral-800/60'
+                        }`}
+                      >
+                        <td className="py-3 pl-5 pr-3 font-mono text-xs tabular-nums text-slate-700 dark:text-neutral-300 whitespace-nowrap">
+                          {formatDateBR(orc.data)}
+                        </td>
+                        <td className="py-3 px-3 font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
+                          {orc.ordemServico || '—'}
+                        </td>
+                        <td className="py-3 px-3">
+                          <div className="font-medium text-slate-900 dark:text-neutral-100">
+                            {orc.fornecedor || '—'}
+                          </div>
+                          {(orc.updatedBy || orc.createdBy) && (
+                            <div className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5">
+                              Por: {orc.updatedBy || orc.createdBy}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3 px-3 font-mono text-xs tabular-nums text-slate-700 dark:text-neutral-300 whitespace-nowrap">
+                          {orc.cotacaoNumero || '—'}
+                        </td>
+                        <td className="py-3 px-3 font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-neutral-100 text-right whitespace-nowrap">
+                          {orc.valor ? formatCurrencyBRL(orc.valor) : '—'}
+                        </td>
+
+                        <td className="py-3 px-3 text-center">
+                          <button
+                            type="button"
+                            onClick={() => onToggleChecklist(orc.id, 'enviadoEmail')}
+                            aria-label="Alternar Enviado e-mail"
+                            className={`inline-flex items-center justify-center rounded-md p-1.5 transition-colors ${
+                              orc.enviadoEmail
+                                ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 dark:text-emerald-300 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60'
+                                : 'text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:text-neutral-500 dark:hover:bg-neutral-800 dark:hover:text-neutral-200'
+                            }`}
+                          >
+                            {orc.enviadoEmail ? (
+                              <CheckSquare className="h-4 w-4" />
+                            ) : (
+                              <Square className="h-4 w-4" />
+                            )}
+                          </button>
+                        </td>
+
+                        <td className="py-3 px-3 text-center">
+                          <button
+                            type="button"
+                            onClick={() => onToggleChecklist(orc.id, 'autorizadoRegional')}
+                            aria-label="Alternar Autorizado regional"
+                            className={`inline-flex items-center justify-center rounded-md p-1.5 transition-colors ${
+                              orc.autorizadoRegional
+                                ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 dark:text-emerald-300 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60'
+                                : 'text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:text-neutral-500 dark:hover:bg-neutral-800 dark:hover:text-neutral-200'
+                            }`}
+                          >
+                            {orc.autorizadoRegional ? (
+                              <CheckSquare className="h-4 w-4" />
+                            ) : (
+                              <Square className="h-4 w-4" />
+                            )}
+                          </button>
+                        </td>
+
+                        <td className="py-3 px-3 text-center">
+                          <button
+                            type="button"
+                            onClick={() => onToggleChecklist(orc.id, 'autorizadoFornecedor')}
+                            aria-label="Alternar Autorizado fornecedor"
+                            className={`inline-flex items-center justify-center rounded-md p-1.5 transition-colors ${
+                              orc.autorizadoFornecedor
+                                ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 dark:text-emerald-300 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60'
+                                : 'text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:text-neutral-500 dark:hover:bg-neutral-800 dark:hover:text-neutral-200'
+                            }`}
+                          >
+                            {orc.autorizadoFornecedor ? (
+                              <CheckSquare className="h-4 w-4" />
+                            ) : (
+                              <Square className="h-4 w-4" />
+                            )}
+                          </button>
+                        </td>
+
+                        <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleStartInlineEdit(orc)}
+                              className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                                isInlineEditing
+                                  ? 'border-red-700 bg-red-700 text-white'
+                                  : 'border-slate-300 bg-slate-200/70 text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700'
+                              }`}
+                            >
+                              {isInlineEditing ? (
+                                <>
+                                  <X className="h-3.5 w-3.5" />
+                                  <span>Fechar</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Pencil className="h-3.5 w-3.5" />
+                                  <span>Editar</span>
+                                </>
+                              )}
+                            </button>
+                            {confirmDeleteId === orc.id ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onDeleteOrcamento(orc.id);
+                                  setConfirmDeleteId(null);
+                                }}
+                                className="rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+                              >
+                                Confirmar
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(orc.id)}
+                                aria-label="Excluir orçamento"
+                                className="rounded-md border border-slate-300 bg-slate-200/70 p-1.5 text-slate-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+
+                      {isInlineEditing && (
+                        <tr className="bg-slate-200/70 dark:bg-neutral-800/70">
+                          <td colSpan={9} className="p-5">
+                            <div className="space-y-4 rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-700 dark:bg-neutral-900 p-4">
+                              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-300 dark:border-neutral-800 pb-3">
+                                <span className="text-xs font-semibold text-slate-900 dark:text-neutral-100">
+                                  Editando Orçamento ·{' '}
+                                  {orc.cotacaoNumero || orc.ordemServico || orc.fornecedor}
+                                </span>
+                                <span className="text-[11px] text-slate-500 dark:text-neutral-400">
+                                  Atualize ou preencha os campos que faltavam e clique em Salvar Alterações.
+                                </span>
+                              </div>
+
+                              {inlineError && (
+                                <div className="rounded-lg border border-red-200 bg-red-50 dark:border-red-800/70 dark:bg-red-950/60 px-3 py-2 text-xs text-red-800 dark:text-red-300">
+                                  {inlineError}
+                                </div>
+                              )}
+
+                              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                                <div>
+                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                    Data
+                                  </label>
+                                  <input
+                                    type="date"
+                                    value={inlineForm.data}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({ ...prev, data: e.target.value }))
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                    Ordem de Serviço
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={inlineForm.ordemServico}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({
+                                        ...prev,
+                                        ordemServico: e.target.value,
+                                      }))
+                                    }
+                                    placeholder="Ex: OS-88412"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                    Fornecedor
+                                  </label>
+                                  <input
+                                    type="text"
+                                    list="fornecedores-list"
+                                    value={inlineForm.fornecedor}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({
+                                        ...prev,
+                                        fornecedor: e.target.value,
+                                      }))
+                                    }
+                                    placeholder="Nome do fornecedor..."
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                    Cotação N°
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={inlineForm.cotacaoNumero}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({
+                                        ...prev,
+                                        cotacaoNumero: e.target.value,
+                                      }))
+                                    }
+                                    placeholder="Ex: COT-2026-309"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                    Valor (R$)
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={inlineForm.valor}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({ ...prev, valor: e.target.value }))
+                                    }
+                                    placeholder="Ex: 680,00"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                                <label className="flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 dark:border-neutral-700 dark:bg-neutral-950 px-3 py-2 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={inlineForm.enviadoEmail}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({
+                                        ...prev,
+                                        enviadoEmail: e.target.checked,
+                                      }))
+                                    }
+                                    className="h-4 w-4 rounded border-slate-300 dark:border-neutral-600 text-red-700 focus:ring-red-700"
+                                  />
+                                  <span className="text-xs font-medium text-slate-800 dark:text-neutral-200">
+                                    Enviado e-mail
+                                  </span>
+                                </label>
+                                <label className="flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 dark:border-neutral-700 dark:bg-neutral-950 px-3 py-2 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={inlineForm.autorizadoRegional}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({
+                                        ...prev,
+                                        autorizadoRegional: e.target.checked,
+                                      }))
+                                    }
+                                    className="h-4 w-4 rounded border-slate-300 dark:border-neutral-600 text-red-700 focus:ring-red-700"
+                                  />
+                                  <span className="text-xs font-medium text-slate-800 dark:text-neutral-200">
+                                    Autorizado regional
+                                  </span>
+                                </label>
+                                <label className="flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 dark:border-neutral-700 dark:bg-neutral-950 px-3 py-2 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={inlineForm.autorizadoFornecedor}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({
+                                        ...prev,
+                                        autorizadoFornecedor: e.target.checked,
+                                      }))
+                                    }
+                                    className="h-4 w-4 rounded border-slate-300 dark:border-neutral-600 text-red-700 focus:ring-red-700"
+                                  />
+                                  <span className="text-xs font-medium text-slate-800 dark:text-neutral-200">
+                                    Autorizado fornecedor
+                                  </span>
+                                </label>
+                              </div>
+
+                              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setInlineEditId(null);
+                                    setInlineError('');
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-200/70 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+                                >
+                                  <RotateCcw className="h-3.5 w-3.5" />
+                                  <span>Cancelar</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={inlineSaving}
+                                  onClick={() => void handleSaveInlineEdit(orc.id)}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-red-700 px-4 py-1.5 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-60"
+                                >
+                                  <Check className="h-3.5 w-3.5" />
+                                  <span>{inlineSaving ? 'Salvando...' : 'Salvar Alterações'}</span>
+                                </button>
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
                       )}
-                    </td>
-                    <td className="py-3 px-3 font-mono text-xs tabular-nums text-slate-700 dark:text-neutral-300 whitespace-nowrap">
-                      {orc.cotacaoNumero}
-                    </td>
-                    <td className="py-3 px-3 font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-neutral-100 text-right whitespace-nowrap">
-                      {formatCurrencyBRL(orc.valor)}
-                    </td>
-
-                    <td className="py-3 px-3 text-center">
-                      <button
-                        type="button"
-                        onClick={() => onToggleChecklist(orc.id, 'enviadoEmail')}
-                        aria-label="Alternar Enviado e-mail"
-                        className={`inline-flex items-center justify-center rounded-md p-1.5 transition-colors ${
-                          orc.enviadoEmail
-                            ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 dark:text-emerald-300 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60'
-                            : 'text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:text-neutral-500 dark:hover:bg-neutral-800 dark:hover:text-neutral-200'
-                        }`}
-                      >
-                        {orc.enviadoEmail ? (
-                          <CheckSquare className="h-4 w-4" />
-                        ) : (
-                          <Square className="h-4 w-4" />
-                        )}
-                      </button>
-                    </td>
-
-                    <td className="py-3 px-3 text-center">
-                      <button
-                        type="button"
-                        onClick={() => onToggleChecklist(orc.id, 'autorizadoRegional')}
-                        aria-label="Alternar Autorizado regional"
-                        className={`inline-flex items-center justify-center rounded-md p-1.5 transition-colors ${
-                          orc.autorizadoRegional
-                            ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 dark:text-emerald-300 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60'
-                            : 'text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:text-neutral-500 dark:hover:bg-neutral-800 dark:hover:text-neutral-200'
-                        }`}
-                      >
-                        {orc.autorizadoRegional ? (
-                          <CheckSquare className="h-4 w-4" />
-                        ) : (
-                          <Square className="h-4 w-4" />
-                        )}
-                      </button>
-                    </td>
-
-                    <td className="py-3 px-3 text-center">
-                      <button
-                        type="button"
-                        onClick={() => onToggleChecklist(orc.id, 'autorizadoFornecedor')}
-                        aria-label="Alternar Autorizado fornecedor"
-                        className={`inline-flex items-center justify-center rounded-md p-1.5 transition-colors ${
-                          orc.autorizadoFornecedor
-                            ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 dark:text-emerald-300 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60'
-                            : 'text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:text-neutral-500 dark:hover:bg-neutral-800 dark:hover:text-neutral-200'
-                        }`}
-                      >
-                        {orc.autorizadoFornecedor ? (
-                          <CheckSquare className="h-4 w-4" />
-                        ) : (
-                          <Square className="h-4 w-4" />
-                        )}
-                      </button>
-                    </td>
-
-                    <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSelectForEdit(orc);
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                          }}
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-200/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                          <span>Editar</span>
-                        </button>
-                        {confirmDeleteId === orc.id ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onDeleteOrcamento(orc.id);
-                              setConfirmDeleteId(null);
-                            }}
-                            className="rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-red-700"
-                          >
-                            Confirmar
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(orc.id)}
-                            aria-label="Excluir orçamento"
-                            className="rounded-md border border-slate-300 bg-slate-200/70 p-1.5 text-slate-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                    </React.Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>

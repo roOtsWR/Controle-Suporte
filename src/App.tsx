@@ -347,6 +347,27 @@ export default function App() {
     return { ok: true };
   };
 
+  const handleSaveEntradasBatch = async (
+    items: Omit<EntradaMaterial, 'id' | 'createdAt' | 'updatedAt'>[]
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const res = await apiRequest<{ db?: AppDatabase }>(
+      '/api/entradas/batch',
+      { method: 'POST', body: JSON.stringify({ items }) },
+      authToken
+    );
+    if (res.db) setDb(res.db);
+
+    if (!res.ok) {
+      return { ok: false, error: res.error || 'Não foi possível salvar os itens do protocolo.' };
+    }
+
+    const proto = items[0]?.protocoloEntrada || '';
+    showToast(
+      `${items.length} ${items.length === 1 ? 'item salvo' : 'itens salvos'} no protocolo ${proto} e sincronizados em tempo real.`
+    );
+    return { ok: true };
+  };
+
   const handleDeleteEntrada = async (id: string) => {
     const res = await apiRequest<{ db?: AppDatabase }>(
       `/api/entradas/${encodeURIComponent(id)}`,
@@ -736,6 +757,7 @@ export default function App() {
               db={db}
               editingEntrada={editingEntrada}
               onSaveEntrada={handleSaveEntrada}
+              onSaveEntradasBatch={handleSaveEntradasBatch}
               onDeleteEntrada={(id) => void handleDeleteEntrada(id)}
               onSelectForEdit={setEditingEntrada}
               onClearEditing={() => setEditingEntrada(null)}
