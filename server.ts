@@ -6,6 +6,12 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { WebSocket, WebSocketServer } from 'ws';
+import {
+  findCatalogPatrimonioForComputer,
+  findEntradaComputerConflict,
+  normalizeComputerKey,
+  normalizePatLookupKey,
+} from './src/constants/computerCatalog.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -51,6 +57,7 @@ interface EntradaMaterial {
   protocoloEntrada: string;
   equipamento: string;
   patrimonio: string;
+  nomeComputador?: string;
   descricao: string;
   unidade: string;
   setor: string;
@@ -397,6 +404,7 @@ function buildSheetsPayload(db: AppDatabase) {
   const entradasRows: string[][] = [
     [
       'Patrimônio',
+      'Nome do Computador',
       'Protocolo Entrada',
       'Ano',
       'Mês',
@@ -413,6 +421,7 @@ function buildSheetsPayload(db: AppDatabase) {
     ],
     ...db.entradas.map((e) => [
       e.patrimonio,
+      e.nomeComputador || '',
       e.protocoloEntrada,
       e.ano,
       e.mes,
@@ -1165,6 +1174,8 @@ async function startServer() {
     const protocoloEntrada = String(body.protocoloEntrada || '').trim();
     const equipamento = String(body.equipamento || '').trim();
     const patrimonio = String(body.patrimonio || '').trim();
+    const nomeComputador = String(body.nomeComputador || '').trim();
+    const confirmComputerReassignment = Boolean(body.confirmComputerReassignment);
     const descricao = String(body.descricao || '').trim();
     const unidade = String(body.unidade || '').trim();
     const setor = String(body.setor || '').trim();
@@ -1175,6 +1186,30 @@ async function startServer() {
     if (!protocoloEntrada || !equipamento || !patrimonio || !descricao || !unidade || !setor) {
       res.status(400).json({ error: 'Preencha todos os campos obrigatórios da Entrada (incluindo Descrição / Configuração).' });
       return;
+    }
+
+    if (nomeComputador) {
+      const systemConflict = findEntradaComputerConflict(
+        nomeComputador,
+        patrimonio,
+        serverDb.entradas
+      );
+      if (systemConflict) {
+        res.status(409).json({
+          error: `O nome do computador "${systemConflict.nomeComputador}" já está registrado no sistema para o patrimônio "${systemConflict.patrimonio}". Não é permitido vincular dois patrimônios ao mesmo nome de computador.`,
+          db: getClientSafeDb(),
+        });
+        return;
+      }
+
+      const catalogConflictPat = findCatalogPatrimonioForComputer(nomeComputador, patrimonio);
+      if (catalogConflictPat && !confirmComputerReassignment) {
+        res.status(409).json({
+          error: `O nome do computador "${nomeComputador}" consta na base registrada vinculado ao patrimônio "${catalogConflictPat}". Corrija ou confirme a mudança de patrimônio.`,
+          db: getClientSafeDb(),
+        });
+        return;
+      }
     }
 
     const patKey = normalizePatrimonio(patrimonio);
@@ -1213,6 +1248,7 @@ async function startServer() {
       protocoloEntrada,
       equipamento,
       patrimonio,
+      nomeComputador,
       descricao,
       unidade,
       setor,
@@ -1235,6 +1271,9 @@ async function startServer() {
       timestamp: now,
       changes: [
         { field: 'Protocolo de Entrada', from: '', to: novo.protocoloEntrada },
+        ...(novo.nomeComputador
+          ? [{ field: 'Nome do Computador', from: '', to: novo.nomeComputador }]
+          : []),
         { field: 'Unidade / Setor', from: '', to: `${novo.unidade} · ${novo.setor}` },
         ...(novo.defeitoRelatado
           ? [{ field: 'Defeito Relatado', from: '', to: novo.defeitoRelatado }]
@@ -1266,6 +1305,7 @@ async function startServer() {
 
     const baseTime = Date.now();
     const seenBatchPats = new Set<string>();
+    const seenBatchComputers = new Map<string, string>();
     const novos: EntradaMaterial[] = [];
     const logs: HistoryEntry[] = [];
 
@@ -1276,6 +1316,8 @@ async function startServer() {
       const protocoloEntrada = String(body.protocoloEntrada || '').trim();
       const equipamento = String(body.equipamento || '').trim();
       const patrimonio = String(body.patrimonio || '').trim();
+      const nomeComputador = String(body.nomeComputador || '').trim();
+      const confirmComputerReassignment = Boolean(body.confirmComputerReassignment);
       const descricao = String(body.descricao || '').trim();
       const unidade = String(body.unidade || '').trim();
       const setor = String(body.setor || '').trim();
@@ -1305,6 +1347,40 @@ async function startServer() {
         return;
       }
       seenBatchPats.add(patKey);
+
+      if (nomeComputador) {
+        const compKey = normalizeComputerKey(nomeComputador);
+        const batchPat = seenBatchComputers.get(compKey);
+        if (batchPat && normalizePatLookupKey(batchPat) !== normalizePatLookupKey(patrimonio)) {
+          res.status(409).json({
+            error: `O nome do computador "${nomeComputador}" está duplicado entre os patrimônios "${batchPat}" e "${patrimonio}" neste protocolo.`,
+          });
+          return;
+        }
+        seenBatchComputers.set(compKey, patrimonio);
+
+        const systemConflict = findEntradaComputerConflict(
+          nomeComputador,
+          patrimonio,
+          serverDb.entradas
+        );
+        if (systemConflict) {
+          res.status(409).json({
+            error: `O nome do computador "${systemConflict.nomeComputador}" já está registrado no sistema para o patrimônio "${systemConflict.patrimonio}".`,
+            db: getClientSafeDb(),
+          });
+          return;
+        }
+
+        const catalogConflictPat = findCatalogPatrimonioForComputer(nomeComputador, patrimonio);
+        if (catalogConflictPat && !confirmComputerReassignment) {
+          res.status(409).json({
+            error: `O nome do computador "${nomeComputador}" consta na base registrada vinculado ao patrimônio "${catalogConflictPat}".`,
+            db: getClientSafeDb(),
+          });
+          return;
+        }
+      }
 
       const dupSameProtoPat = serverDb.entradas.find(
         (e) =>
@@ -1341,6 +1417,7 @@ async function startServer() {
         protocoloEntrada,
         equipamento,
         patrimonio,
+        nomeComputador,
         descricao,
         unidade,
         setor,
@@ -1363,6 +1440,9 @@ async function startServer() {
         timestamp: itemTs,
         changes: [
           { field: 'Protocolo de Entrada', from: '', to: novo.protocoloEntrada },
+          ...(novo.nomeComputador
+            ? [{ field: 'Nome do Computador', from: '', to: novo.nomeComputador }]
+            : []),
           { field: 'Unidade / Setor', from: '', to: `${novo.unidade} · ${novo.setor}` },
           ...(novo.defeitoRelatado
             ? [{ field: 'Defeito Relatado', from: '', to: novo.defeitoRelatado }]
@@ -1406,12 +1486,14 @@ async function startServer() {
       return;
     }
 
+    const confirmComputerReassignment = Boolean(body.confirmComputerReassignment);
     const data = {
       ano: String(body.ano || existing.ano).trim(),
       mes: String(body.mes || existing.mes).trim(),
       protocoloEntrada: String(body.protocoloEntrada || '').trim(),
       equipamento: String(body.equipamento || '').trim(),
       patrimonio: String(body.patrimonio || '').trim(),
+      nomeComputador: String(body.nomeComputador || '').trim(),
       descricao: String(body.descricao || '').trim(),
       unidade: String(body.unidade || '').trim(),
       setor: String(body.setor || '').trim(),
@@ -1425,6 +1507,34 @@ async function startServer() {
     if (!data.protocoloEntrada || !data.equipamento || !data.patrimonio || !data.descricao || !data.unidade || !data.setor) {
       res.status(400).json({ error: 'Preencha todos os campos obrigatórios da Entrada (incluindo Descrição / Configuração).' });
       return;
+    }
+
+    if (data.nomeComputador) {
+      const systemConflict = findEntradaComputerConflict(
+        data.nomeComputador,
+        data.patrimonio,
+        serverDb.entradas,
+        id
+      );
+      if (systemConflict) {
+        res.status(409).json({
+          error: `O nome do computador "${systemConflict.nomeComputador}" já está registrado no sistema para o patrimônio "${systemConflict.patrimonio}". Não é permitido vincular dois patrimônios ao mesmo nome de computador.`,
+          db: getClientSafeDb(),
+        });
+        return;
+      }
+
+      const catalogConflictPat = findCatalogPatrimonioForComputer(
+        data.nomeComputador,
+        data.patrimonio
+      );
+      if (catalogConflictPat && !confirmComputerReassignment) {
+        res.status(409).json({
+          error: `O nome do computador "${data.nomeComputador}" consta na base registrada vinculado ao patrimônio "${catalogConflictPat}". Corrija ou confirme a mudança de patrimônio.`,
+          db: getClientSafeDb(),
+        });
+        return;
+      }
     }
 
     const dupSameProtoPat = serverDb.entradas.find(
@@ -1447,6 +1557,7 @@ async function startServer() {
       { label: 'Protocolo de Entrada', oldVal: existing.protocoloEntrada, newVal: data.protocoloEntrada },
       { label: 'Equipamento', oldVal: existing.equipamento, newVal: data.equipamento },
       { label: 'Patrimônio', oldVal: existing.patrimonio, newVal: data.patrimonio },
+      { label: 'Nome do Computador', oldVal: existing.nomeComputador || '', newVal: data.nomeComputador },
       { label: 'Descrição / Configuração', oldVal: existing.descricao, newVal: data.descricao },
       { label: 'Unidade', oldVal: existing.unidade, newVal: data.unidade },
       { label: 'Setor', oldVal: existing.setor, newVal: data.setor },
@@ -2632,7 +2743,7 @@ async function startServer() {
   app.post('/api/orcamentos', requireAuth, (req: AuthedRequest, res) => {
     const actorName = req.authUser!.username;
     const body = req.body || {};
-    const data = String(body.data || new Date().toISOString().slice(0, 10)).trim();
+    const data = String(body.data || '').trim();
     const ordemServico = String(body.ordemServico || '').trim();
     const fornecedor = String(body.fornecedor || '').trim();
     const cotacaoNumero = String(body.cotacaoNumero || '').trim();
@@ -2641,9 +2752,10 @@ async function startServer() {
     const autorizadoRegional = Boolean(body.autorizadoRegional);
     const autorizadoFornecedor = Boolean(body.autorizadoFornecedor);
 
-    if (!ordemServico && !fornecedor && !cotacaoNumero) {
+    if (!data || !ordemServico || !fornecedor || !cotacaoNumero || !valor) {
       res.status(400).json({
-        error: 'Informe pelo menos a Ordem de Serviço, o Fornecedor ou o N° da Cotação.',
+        error:
+          'Para salvar um novo orçamento, preencha todos os campos obrigatórios (Data, Ordem de Serviço, Fornecedor, Cotação N° e Valor).',
       });
       return;
     }

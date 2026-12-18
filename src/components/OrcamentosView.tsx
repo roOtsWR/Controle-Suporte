@@ -4,7 +4,6 @@ import {
   ASSISTENCIAS_TECNICAS_LIST,
   formatCurrencyBRL,
   formatDateBR,
-  getTodayISO,
   parseCurrencyValue,
 } from '../constants/catalogs';
 import { AppDatabase, OrcamentoRecord } from '../types/inventory';
@@ -27,7 +26,7 @@ interface OrcamentosViewProps {
 }
 
 const getInitialOrcamentoForm = () => ({
-  data: getTodayISO(),
+  data: '',
   ordemServico: '',
   fornecedor: '',
   cotacaoNumero: '',
@@ -77,8 +76,22 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
-    if (!form.ordemServico.trim() && !form.fornecedor.trim() && !form.cotacaoNumero.trim()) {
-      setErrorMsg('Informe pelo menos a Ordem de Serviço, o Fornecedor ou o N° da Cotação.');
+
+    if (editingOrcamento) {
+      if (!form.ordemServico.trim() && !form.fornecedor.trim() && !form.cotacaoNumero.trim()) {
+        setErrorMsg('Informe pelo menos a Ordem de Serviço, o Fornecedor ou o N° da Cotação.');
+        return;
+      }
+    } else if (
+      !form.data.trim() ||
+      !form.ordemServico.trim() ||
+      !form.fornecedor.trim() ||
+      !form.cotacaoNumero.trim() ||
+      !form.valor.trim()
+    ) {
+      setErrorMsg(
+        'Para salvar um novo orçamento, preencha todos os campos obrigatórios (Data, Ordem de Serviço, Fornecedor, Cotação N° e Valor).'
+      );
       return;
     }
 
@@ -221,7 +234,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <div>
               <label htmlFor="orc-data" className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5">
-                Data
+                Data {!editingOrcamento && <span className="text-red-700">*</span>}
               </label>
               <input
                 id="orc-data"
@@ -234,7 +247,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
 
             <div>
               <label htmlFor="orc-os" className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5">
-                Ordem de Serviço
+                Ordem de Serviço {!editingOrcamento && <span className="text-red-700">*</span>}
               </label>
               <input
                 id="orc-os"
@@ -251,7 +264,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                 htmlFor="orc-fornecedor"
                 className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
-                Fornecedor
+                Fornecedor {!editingOrcamento && <span className="text-red-700">*</span>}
               </label>
               <input
                 id="orc-fornecedor"
@@ -274,7 +287,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                 htmlFor="orc-cotacao"
                 className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
-                Cotação N°
+                Cotação N° {!editingOrcamento && <span className="text-red-700">*</span>}
               </label>
               <input
                 id="orc-cotacao"
@@ -288,7 +301,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
 
             <div>
               <label htmlFor="orc-valor" className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5">
-                Valor (R$)
+                Valor (R$) {!editingOrcamento && <span className="text-red-700">*</span>}
               </label>
               <input
                 id="orc-valor"

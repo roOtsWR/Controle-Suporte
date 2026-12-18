@@ -8,23 +8,31 @@ import {
   STATUS_LABELS,
   UNIDADES_ENTRADA_LIST,
 } from '../constants/catalogs';
+import {
+  ALL_REGISTERED_COMPUTER_NAMES,
+  findCatalogPatrimonioForComputer,
+  findEntradaComputerConflict,
+  lookupComputerNameByPatrimonio,
+  normalizeComputerKey,
+} from '../constants/computerCatalog';
 import { generateId, getEntradaStatus } from '../services/storage';
 import { AppDatabase, EntradaMaterial, EquipmentStatus } from '../types/inventory';
 import { ModuleHistoryPanel } from './ModuleHistoryPanel';
 import { StatusBadge } from './StatusBadge';
 
 type EntradaFormData = Omit<EntradaMaterial, 'id' | 'createdAt' | 'updatedAt'>;
-type PendingProtocolItem = EntradaFormData & { tempId: string };
+type EntradaSavePayload = EntradaFormData & { confirmComputerReassignment?: boolean };
+type PendingProtocolItem = EntradaSavePayload & { tempId: string };
 
 interface EntradaViewProps {
   db: AppDatabase;
   editingEntrada: EntradaMaterial | null;
   onSaveEntrada: (
-    data: EntradaFormData,
+    data: EntradaSavePayload,
     editingId?: string
   ) => Promise<{ ok: boolean; error?: string }>;
   onSaveEntradasBatch: (
-    items: EntradaFormData[]
+    items: EntradaSavePayload[]
   ) => Promise<{ ok: boolean; error?: string }>;
   onDeleteEntrada: (id: string) => void;
   onSelectForEdit: (entrada: EntradaMaterial | null) => void;
@@ -39,6 +47,7 @@ const getInitialForm = () => {
     protocoloEntrada: '',
     equipamento: '',
     patrimonio: '',
+    nomeComputador: '',
     descricao: '',
     unidade: '',
     setor: '',
@@ -59,6 +68,8 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
 }) => {
   const [form, setForm] = useState(getInitialForm);
   const [pendingItems, setPendingItems] = useState<PendingProtocolItem[]>([]);
+  const [isNomeComputadorAuto, setIsNomeComputadorAuto] = useState(false);
+  const [confirmCatalogOverride, setConfirmCatalogOverride] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | EquipmentStatus>('all');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -78,6 +89,49 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
     return UNIDADES_ENTRADA_LIST;
   }, [form.unidade]);
 
+  const computerNameOptions = useMemo(() => {
+    const set = new Set<string>(ALL_REGISTERED_COMPUTER_NAMES);
+    for (const item of db.entradas) {
+      const name = (item.nomeComputador || '').trim();
+      if (name) set.add(name);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  }, [db.entradas]);
+
+  const patLookup = useMemo(
+    () => lookupComputerNameByPatrimonio(form.patrimonio, db.entradas),
+    [form.patrimonio, db.entradas]
+  );
+
+  const pendingComputerConflict = useMemo(() => {
+    const compKey = normalizeComputerKey(form.nomeComputador);
+    if (!compKey || editingEntrada) return null;
+    const patKey = normalizePatrimonio(form.patrimonio);
+    return (
+      pendingItems.find(
+        (item) =>
+          normalizeComputerKey(item.nomeComputador || '') === compKey &&
+          normalizePatrimonio(item.patrimonio) !== patKey
+      ) || null
+    );
+  }, [form.nomeComputador, form.patrimonio, pendingItems, editingEntrada]);
+
+  const systemComputerConflict = useMemo(
+    () =>
+      findEntradaComputerConflict(
+        form.nomeComputador,
+        form.patrimonio,
+        db.entradas,
+        editingEntrada?.id
+      ),
+    [form.nomeComputador, form.patrimonio, db.entradas, editingEntrada?.id]
+  );
+
+  const catalogConflictPat = useMemo(
+    () => findCatalogPatrimonioForComputer(form.nomeComputador, form.patrimonio),
+    [form.nomeComputador, form.patrimonio]
+  );
+
   useEffect(() => {
     if (editingEntrada) {
       setForm({
@@ -86,6 +140,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
         protocoloEntrada: editingEntrada.protocoloEntrada,
         equipamento: editingEntrada.equipamento,
         patrimonio: editingEntrada.patrimonio,
+        nomeComputador: editingEntrada.nomeComputador || '',
         descricao: editingEntrada.descricao,
         unidade: editingEntrada.unidade,
         setor: editingEntrada.setor,
@@ -94,9 +149,13 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
         acompanhaDescricao: editingEntrada.acompanhaDescricao,
       });
       setPendingItems([]);
+      setIsNomeComputadorAuto(false);
+      setConfirmCatalogOverride(false);
       setErrorMsg('');
     } else {
       setForm(getInitialForm());
+      setIsNomeComputadorAuto(false);
+      setConfirmCatalogOverride(false);
     }
   }, [editingEntrada]);
 
@@ -116,7 +175,41 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
     return 'pendente';
   }, [editingEntrada, form, db]);
 
-  const validateCurrentFormItem = (): { ok: true; data: EntradaFormData } | { ok: false; error: string } => {
+  const handlePatrimonioChange = (nextPatrimonio: string) => {
+    const found = lookupComputerNameByPatrimonio(nextPatrimonio, db.entradas);
+    setConfirmCatalogOverride(false);
+    setForm((prev) => {
+      let nextNomeComputador = prev.nomeComputador;
+      let nextAuto = isNomeComputadorAuto;
+
+      if (found) {
+        if (!prev.nomeComputador.trim() || isNomeComputadorAuto) {
+          nextNomeComputador = found.nomeComputador;
+          nextAuto = true;
+        }
+      } else if (isNomeComputadorAuto) {
+        nextNomeComputador = '';
+        nextAuto = false;
+      }
+
+      setIsNomeComputadorAuto(nextAuto);
+      return {
+        ...prev,
+        patrimonio: nextPatrimonio,
+        nomeComputador: nextNomeComputador,
+      };
+    });
+  };
+
+  const handleNomeComputadorChange = (nextNome: string) => {
+    setIsNomeComputadorAuto(false);
+    setConfirmCatalogOverride(false);
+    setForm((prev) => ({ ...prev, nomeComputador: nextNome }));
+  };
+
+  const validateCurrentFormItem = ():
+    | { ok: true; data: EntradaSavePayload }
+    | { ok: false; error: string } => {
     if (!form.ano.trim() || !form.mes.trim()) {
       return { ok: false, error: 'Informe o Ano e o Mês da movimentação.' };
     }
@@ -142,6 +235,28 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
       return { ok: false, error: 'Descreva o que acompanha o equipamento ou selecione "Não".' };
     }
 
+    const trimmedComputer = form.nomeComputador.trim();
+    if (trimmedComputer) {
+      if (systemComputerConflict) {
+        return {
+          ok: false,
+          error: `O nome do computador "${systemComputerConflict.nomeComputador}" já está registrado no sistema para o patrimônio ${systemComputerConflict.patrimonio}. Não é permitido vincular dois patrimônios ao mesmo nome de computador.`,
+        };
+      }
+      if (pendingComputerConflict) {
+        return {
+          ok: false,
+          error: `O nome do computador "${pendingComputerConflict.nomeComputador}" já foi usado no patrimônio ${pendingComputerConflict.patrimonio} na lista deste protocolo.`,
+        };
+      }
+      if (catalogConflictPat && !confirmCatalogOverride) {
+        return {
+          ok: false,
+          error: `O nome do computador "${trimmedComputer}" consta na base registrada vinculado ao patrimônio ${catalogConflictPat}. Corrija o nome/patrimônio ou confirme a alteração abaixo do campo.`,
+        };
+      }
+    }
+
     return {
       ok: true,
       data: {
@@ -150,18 +265,23 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
         protocoloEntrada: form.protocoloEntrada.trim(),
         equipamento: form.equipamento,
         patrimonio: form.patrimonio.trim(),
+        nomeComputador: trimmedComputer,
         descricao: form.descricao.trim(),
         unidade: form.unidade.trim(),
         setor: form.setor.trim(),
         defeitoRelatado: form.defeitoRelatado.trim(),
         acompanhaAlgo: form.acompanhaAlgo,
         acompanhaDescricao: form.acompanhaAlgo ? form.acompanhaDescricao.trim() : '',
+        ...(catalogConflictPat && confirmCatalogOverride
+          ? { confirmComputerReassignment: true }
+          : {}),
       },
     };
   };
 
   const hasAnyItemSpecificInput = Boolean(
     form.patrimonio.trim() ||
+      form.nomeComputador.trim() ||
       form.equipamento.trim() ||
       form.descricao.trim() ||
       form.defeitoRelatado.trim() ||
@@ -216,10 +336,13 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
       { ...validated.data, tempId: generateId() },
     ]);
 
+    setIsNomeComputadorAuto(false);
+    setConfirmCatalogOverride(false);
     setForm((prev) => ({
       ...prev,
       equipamento: '',
       patrimonio: '',
+      nomeComputador: '',
       descricao: '',
       defeitoRelatado: '',
       acompanhaAlgo: false,
@@ -236,6 +359,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
       protocoloEntrada: target.protocoloEntrada,
       equipamento: target.equipamento,
       patrimonio: target.patrimonio,
+      nomeComputador: target.nomeComputador || '',
       descricao: target.descricao,
       unidade: target.unidade,
       setor: target.setor,
@@ -243,6 +367,8 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
       acompanhaAlgo: target.acompanhaAlgo,
       acompanhaDescricao: target.acompanhaDescricao,
     });
+    setIsNomeComputadorAuto(false);
+    setConfirmCatalogOverride(Boolean(target.confirmComputerReassignment));
     setPendingItems((prev) => prev.filter((item) => item.tempId !== tempId));
     setErrorMsg('');
   };
@@ -286,6 +412,8 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
         setErrorMsg(res.error || 'Não foi possível salvar a entrada.');
         return;
       }
+      setIsNomeComputadorAuto(false);
+      setConfirmCatalogOverride(false);
       setForm(getInitialForm());
       return;
     }
@@ -303,7 +431,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
       return;
     }
 
-    const itemsToSave: EntradaFormData[] = pendingItems.map(({ tempId: _tempId, ...rest }) => ({
+    const itemsToSave: EntradaSavePayload[] = pendingItems.map(({ tempId: _tempId, ...rest }) => ({
       ...rest,
       ano: headerAno,
       mes: headerMes,
@@ -340,6 +468,8 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
     }
 
     setPendingItems([]);
+    setIsNomeComputadorAuto(false);
+    setConfirmCatalogOverride(false);
     setForm(getInitialForm());
   };
 
@@ -359,6 +489,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
           entrada.protocoloEntrada,
           entrada.equipamento,
           entrada.patrimonio,
+          entrada.nomeComputador || '',
           entrada.descricao,
           entrada.unidade,
           entrada.setor,
@@ -407,7 +538,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
               <label htmlFor="entrada-ano" className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5">
                 Ano *
@@ -464,7 +595,9 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                 className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
+          </div>
 
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
               <label
                 htmlFor="entrada-patrimonio"
@@ -476,14 +609,108 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                 id="entrada-patrimonio"
                 type="text"
                 value={form.patrimonio}
-                onChange={(e) => setForm((prev) => ({ ...prev, patrimonio: e.target.value }))}
-                placeholder="Ex: PAT-10482"
+                onChange={(e) => handlePatrimonioChange(e.target.value)}
+                placeholder="Ex: 4750 ou PAT-10482"
                 className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm font-medium text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <label
+                htmlFor="entrada-nome-computador"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
+              >
+                Nome do Computador
+              </label>
+              <input
+                id="entrada-nome-computador"
+                type="text"
+                list="computadores-opcoes"
+                value={form.nomeComputador}
+                onChange={(e) => handleNomeComputadorChange(e.target.value)}
+                placeholder="Ex: ANCEDT218001001"
+                className={`w-full rounded-lg border bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:outline-none focus:ring-2 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500 ${
+                  systemComputerConflict || pendingComputerConflict || (catalogConflictPat && !confirmCatalogOverride)
+                    ? 'border-red-500 focus:border-red-700 focus:ring-red-700/15'
+                    : 'border-slate-300 focus:border-red-700 focus:ring-red-700/15 dark:border-neutral-700'
+                }`}
+              />
+              <datalist id="computadores-opcoes">
+                {computerNameOptions.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+
+              {systemComputerConflict ? (
+                <p className="mt-1 text-[11px] font-medium text-red-700 dark:text-red-400">
+                  Já vinculado no sistema ao patrimônio {systemComputerConflict.patrimonio}.
+                </p>
+              ) : pendingComputerConflict ? (
+                <p className="mt-1 text-[11px] font-medium text-red-700 dark:text-red-400">
+                  Já adicionado neste protocolo no patrimônio {pendingComputerConflict.patrimonio}.
+                </p>
+              ) : catalogConflictPat ? (
+                <div className="mt-1 space-y-1">
+                  <p className="text-[11px] font-medium text-red-700 dark:text-red-400">
+                    Na base registrada, este nome pertence ao patrimônio {catalogConflictPat}.
+                  </p>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-700 dark:text-neutral-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={confirmCatalogOverride}
+                      onChange={(e) => setConfirmCatalogOverride(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded border-slate-300 text-red-700 focus:ring-red-700"
+                    />
+                    <span>Confirmar mudança de patrimônio para este computador</span>
+                  </label>
+                </div>
+              ) : patLookup && isNomeComputadorAuto ? (
+                <p className="mt-1 text-[11px] text-emerald-700 dark:text-emerald-400">
+                  Preenchido automaticamente ({patLookup.source === 'sistema' ? 'registro do sistema' : 'tabela de computadores'}).
+                </p>
+              ) : patLookup && patLookup.alternativas.length > 0 && !form.nomeComputador.trim() ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForm((prev) => ({ ...prev, nomeComputador: patLookup.nomeComputador }));
+                    setIsNomeComputadorAuto(true);
+                    setConfirmCatalogOverride(false);
+                  }}
+                  className="mt-1 text-[11px] font-medium text-red-700 hover:underline dark:text-red-400"
+                >
+                  Usar nome registrado: {patLookup.nomeComputador}
+                </button>
+              ) : form.patrimonio.trim() && !patLookup ? (
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-neutral-400">
+                  Sem vínculo automático — adicione manualmente se aplicável.
+                </p>
+              ) : null}
+
+              {patLookup && patLookup.alternativas.length > 1 && (
+                <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-slate-600 dark:text-neutral-400">
+                  <span>Opções na base:</span>
+                  {patLookup.alternativas.slice(0, 4).map((alt) => (
+                    <button
+                      key={alt}
+                      type="button"
+                      onClick={() => {
+                        setForm((prev) => ({ ...prev, nomeComputador: alt }));
+                        setIsNomeComputadorAuto(false);
+                        setConfirmCatalogOverride(false);
+                      }}
+                      className={`rounded border px-1.5 py-0.5 font-mono text-[10px] transition-colors ${
+                        form.nomeComputador.trim().toLowerCase() === alt.toLowerCase()
+                          ? 'border-red-700 bg-red-50 text-red-800 dark:bg-red-950/60 dark:text-red-300'
+                          : 'border-slate-300 bg-slate-200/70 text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'
+                      }`}
+                    >
+                      {alt}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <div>
               <label
                 htmlFor="entrada-equipamento"
@@ -505,7 +732,9 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                 ))}
               </select>
             </div>
+          </div>
 
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label
                 htmlFor="entrada-unidade"
@@ -686,6 +915,14 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                         <span className="font-mono font-semibold text-red-700 dark:text-red-400">
                           {item.patrimonio}
                         </span>
+                        {item.nomeComputador && (
+                          <>
+                            <span className="text-slate-400 dark:text-neutral-500">·</span>
+                            <span className="font-mono text-slate-700 dark:text-neutral-300">
+                              PC: {item.nomeComputador}
+                            </span>
+                          </>
+                        )}
                         <span className="text-slate-400 dark:text-neutral-500">·</span>
                         <span className="text-slate-600 dark:text-neutral-300">
                           {item.unidade} ({item.setor})
@@ -753,6 +990,8 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                     onClick={() => {
                       setForm(getInitialForm());
                       setPendingItems([]);
+                      setIsNomeComputadorAuto(false);
+                      setConfirmCatalogOverride(false);
                       setErrorMsg('');
                     }}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 transition-colors whitespace-nowrap"
@@ -863,7 +1102,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                 <tr className="border-b border-slate-300 bg-slate-200/75 text-xs font-medium text-slate-600 dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-300">
                   <th className="py-3 pl-5 pr-3 whitespace-nowrap">Ano / Mês</th>
                   <th className="py-3 px-3 whitespace-nowrap">Protocolo</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Patrimônio</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Patrimônio / Computador</th>
                   <th className="py-3 px-3 whitespace-nowrap">Equipamento / Descrição</th>
                   <th className="py-3 px-3 whitespace-nowrap">Unidade / Setor</th>
                   <th className="py-3 px-3 whitespace-nowrap">Defeito & Acessórios</th>
@@ -885,8 +1124,15 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                     <td className="py-3 px-3 font-mono text-xs tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
                       {entrada.protocoloEntrada}
                     </td>
-                    <td className="py-3 px-3 font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
-                      {entrada.patrimonio}
+                    <td className="py-3 px-3 font-mono text-xs tabular-nums whitespace-nowrap">
+                      <div className="font-semibold text-slate-900 dark:text-neutral-100">
+                        {entrada.patrimonio}
+                      </div>
+                      {entrada.nomeComputador && (
+                        <div className="text-[11px] text-slate-600 dark:text-neutral-400 mt-0.5">
+                          {entrada.nomeComputador}
+                        </div>
+                      )}
                     </td>
                     <td className="py-3 px-3 max-w-xs">
                       <div className="font-medium text-slate-900 dark:text-neutral-100">{entrada.equipamento}</div>

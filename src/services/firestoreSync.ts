@@ -38,6 +38,7 @@ export function toFirestoreEntrada(item: EntradaMaterial, ownerUid: string) {
     protocoloEntrada: clip(item.protocoloEntrada, 100) || '-',
     equipamento: clip(item.equipamento, 120) || 'Equipamento',
     patrimonio: clip(item.patrimonio, 100) || '-',
+    nomeComputador: clip(item.nomeComputador, 120),
     descricao: clip(item.descricao, 1000),
     unidade: clip(item.unidade, 150) || '-',
     setor: clip(item.setor, 150) || '-',

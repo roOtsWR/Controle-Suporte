@@ -327,7 +327,9 @@ export default function App() {
   };
 
   const handleSaveEntrada = async (
-    data: Omit<EntradaMaterial, 'id' | 'createdAt' | 'updatedAt'>,
+    data: Omit<EntradaMaterial, 'id' | 'createdAt' | 'updatedAt'> & {
+      confirmComputerReassignment?: boolean;
+    },
     editingId?: string
   ): Promise<{ ok: boolean; error?: string }> => {
     const url = editingId ? `/api/entradas/${encodeURIComponent(editingId)}` : '/api/entradas';
@@ -357,7 +359,9 @@ export default function App() {
   };
 
   const handleSaveEntradasBatch = async (
-    items: Omit<EntradaMaterial, 'id' | 'createdAt' | 'updatedAt'>[]
+    items: (Omit<EntradaMaterial, 'id' | 'createdAt' | 'updatedAt'> & {
+      confirmComputerReassignment?: boolean;
+    })[]
   ): Promise<{ ok: boolean; error?: string }> => {
     const res = await apiRequest<{ db?: AppDatabase }>(
       '/api/entradas/batch',
@@ -610,8 +614,13 @@ export default function App() {
       ? `/api/orcamentos/${encodeURIComponent(editingId)}`
       : '/api/orcamentos';
     const method = editingId ? 'PUT' : 'POST';
+    const existingTarget = editingId
+      ? editingOrcamento?.id === editingId
+        ? editingOrcamento
+        : db.orcamentos.find((o) => o.id === editingId)
+      : undefined;
     const payload = editingId
-      ? { ...data, expectedUpdatedAt: editingOrcamento?.updatedAt }
+      ? { ...data, expectedUpdatedAt: existingTarget?.updatedAt }
       : data;
 
     const res = await apiRequest<{ db?: AppDatabase }>(
@@ -739,6 +748,7 @@ export default function App() {
   const handleExportCSV = () => {
     const headers = [
       'Patrimonio',
+      'Nome do Computador',
       'Protocolo Entrada',
       'Ano',
       'Mes',
@@ -756,6 +766,7 @@ export default function App() {
     const rows = [
       ...db.entradas.map((e) => [
         e.patrimonio,
+        e.nomeComputador || '',
         e.protocoloEntrada,
         e.ano,
         e.mes,
@@ -771,6 +782,7 @@ export default function App() {
       ]),
       ...db.devolucoes.map((d) => [
         d.patrimonio,
+        '',
         d.protocoloDevolucao,
         d.ano,
         d.mes,
