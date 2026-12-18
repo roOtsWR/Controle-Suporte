@@ -24,7 +24,13 @@ type EquipmentStatus = 'pendente' | 'assistencia' | 'concluido';
 type UserRole = 'master' | 'user';
 type SituacaoConserto = 'Conserto realizado' | 'Sem conserto';
 type SituacaoServico = 'Na autorizada' | 'Recebido';
-type HistoryModule = 'entrada' | 'saida' | 'assistencias' | 'orcamentos';
+type HistoryModule =
+  | 'entrada'
+  | 'devolucao'
+  | 'saida'
+  | 'protocoloEnvio'
+  | 'assistencias'
+  | 'orcamentos';
 type HistoryAction = 'criado' | 'editado' | 'excluido';
 
 interface AppUser {
@@ -57,6 +63,26 @@ interface EntradaMaterial {
   updatedAt: string;
 }
 
+interface DevolucaoMaterial {
+  id: string;
+  ano: string;
+  mes: string;
+  protocoloDevolucao: string;
+  equipamento: string;
+  patrimonio: string;
+  descricao: string;
+  unidade: string;
+  setor: string;
+  motivoDevolucao: string;
+  acompanhaAlgo: boolean;
+  acompanhaDescricao: string;
+  status: 'Devolução da unidade';
+  createdBy?: string;
+  updatedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 interface SaidaMaterial {
   id: string;
   patrimonio: string;
@@ -68,6 +94,30 @@ interface SaidaMaterial {
   responsavelConserto: string;
   protocoloSaida: string;
   dataSaida: string;
+  createdBy?: string;
+  updatedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface ProtocolItem {
+  id: string;
+  material: string;
+  configuracao: string;
+  servicoExecutado: string;
+  numeroPatrimonio: string;
+}
+
+interface ProtocoloEnvioRecord {
+  id: string;
+  protocolCode: string;
+  items: ProtocolItem[];
+  observacoes: string;
+  sedeRemetente: string;
+  sedeDestino: string;
+  createdAtISO: string;
+  createdByName: string;
+  motoristaName: string;
   createdBy?: string;
   updatedBy?: string;
   createdAt: string;
@@ -131,7 +181,9 @@ interface HistoryEntry {
 
 interface AppDatabase {
   entradas: EntradaMaterial[];
+  devolucoes: DevolucaoMaterial[];
   saidas: SaidaMaterial[];
+  protocolosEnvio: ProtocoloEnvioRecord[];
   assistencias: AssistenciaRecord[];
   orcamentos: OrcamentoRecord[];
   historico: HistoryEntry[];
@@ -201,7 +253,9 @@ function loadDatabaseFromDisk(): AppDatabase {
   if (!fs.existsSync(DB_FILE)) {
     const initial: AppDatabase = {
       entradas: [],
+      devolucoes: [],
       saidas: [],
+      protocolosEnvio: [],
       assistencias: [],
       orcamentos: [],
       historico: [],
@@ -215,7 +269,9 @@ function loadDatabaseFromDisk(): AppDatabase {
     const parsed = JSON.parse(raw) as Partial<AppDatabase>;
     return {
       entradas: Array.isArray(parsed.entradas) ? parsed.entradas : [],
+      devolucoes: Array.isArray(parsed.devolucoes) ? parsed.devolucoes : [],
       saidas: Array.isArray(parsed.saidas) ? parsed.saidas : [],
+      protocolosEnvio: Array.isArray(parsed.protocolosEnvio) ? parsed.protocolosEnvio : [],
       assistencias: Array.isArray(parsed.assistencias) ? parsed.assistencias : [],
       orcamentos: Array.isArray(parsed.orcamentos) ? parsed.orcamentos : [],
       historico: Array.isArray(parsed.historico) ? parsed.historico : [],
@@ -225,7 +281,9 @@ function loadDatabaseFromDisk(): AppDatabase {
     console.error('Erro ao ler banco de dados do disco, iniciando base limpa:', err);
     return {
       entradas: [],
+      devolucoes: [],
       saidas: [],
+      protocolosEnvio: [],
       assistencias: [],
       orcamentos: [],
       historico: [],
@@ -478,9 +536,83 @@ function buildSheetsPayload(db: AppDatabase) {
     ]),
   ];
 
+  const devolucoesRows: string[][] = [
+    [
+      'Patrimônio',
+      'Protocolo Devolução',
+      'Ano',
+      'Mês',
+      'Equipamento',
+      'Descrição',
+      'Unidade',
+      'Setor',
+      'Motivo da Devolução',
+      'Acompanha',
+      'Status Atual',
+      'Criado Por',
+      'Editado Por',
+      'Atualizado Em',
+    ],
+    ...db.devolucoes.map((d) => [
+      d.patrimonio,
+      d.protocoloDevolucao,
+      d.ano,
+      d.mes,
+      d.equipamento,
+      d.descricao,
+      d.unidade,
+      d.setor,
+      d.motivoDevolucao,
+      d.acompanhaAlgo ? `Sim: ${d.acompanhaDescricao}` : 'Não',
+      d.status || 'Devolução da unidade',
+      d.createdBy || '',
+      d.updatedBy || '',
+      d.updatedAt,
+    ]),
+  ];
+
+  const protocolosRows: string[][] = [
+    [
+      'Protocolo Nº',
+      'Unidade Remetente',
+      'Unidade Destino',
+      'Qtd Itens',
+      'Itens Movimentados',
+      'Observações',
+      'Responsável Confecção',
+      'Motorista do Malote',
+      'Data/Hora Protocolo',
+      'Criado Por',
+      'Editado Por',
+      'Atualizado Em',
+    ],
+    ...db.protocolosEnvio.map((p) => [
+      p.protocolCode,
+      p.sedeRemetente,
+      p.sedeDestino,
+      String((p.items || []).length),
+      (p.items || [])
+        .map((it) =>
+          [it.material, it.configuracao, it.servicoExecutado, it.numeroPatrimonio]
+            .filter(Boolean)
+            .join(' | ')
+        )
+        .join(' || '),
+      p.observacoes || '',
+      p.createdByName || '',
+      p.motoristaName || '',
+      p.createdAtISO || p.createdAt,
+      p.createdBy || '',
+      p.updatedBy || '',
+      p.updatedAt,
+    ]),
+  ];
+
   const totalRows =
     db.entradas.length +
+    db.devolucoes.length +
     db.saidas.length +
+    db.protocolosEnvio.length +
     db.assistencias.length +
     db.orcamentos.length;
 
@@ -488,7 +620,9 @@ function buildSheetsPayload(db: AppDatabase) {
     totalRows,
     sheets: {
       Entradas: entradasRows,
+      Devolucoes: devolucoesRows,
       Saidas: saidasRows,
+      ProtocolosEnvio: protocolosRows,
       Assistencias: assistenciasRows,
       Orcamentos: orcamentosRows,
       Historico: historicoRows,
@@ -569,7 +703,9 @@ function sanitizeUserForClient(user: AppUser): AppUser {
 function getClientSafeDb(): AppDatabase {
   return {
     entradas: serverDb.entradas,
+    devolucoes: serverDb.devolucoes,
     saidas: serverDb.saidas,
+    protocolosEnvio: serverDb.protocolosEnvio,
     assistencias: serverDb.assistencias,
     orcamentos: serverDb.orcamentos,
     historico: serverDb.historico.slice(0, 1000),
@@ -1384,6 +1520,401 @@ async function startServer() {
     res.json({ ok: true, db: getClientSafeDb() });
   });
 
+  // DEVOLUÇÕES
+  app.post('/api/devolucoes', requireAuth, (req: AuthedRequest, res) => {
+    const actorName = req.authUser!.username;
+    const body = req.body || {};
+    const ano = String(body.ano || '').trim();
+    const mes = String(body.mes || '').trim();
+    const protocoloDevolucao = String(body.protocoloDevolucao || '').trim();
+    const equipamento = String(body.equipamento || '').trim();
+    const patrimonio = String(body.patrimonio || '').trim();
+    const descricao = String(body.descricao || '').trim();
+    const unidade = String(body.unidade || '').trim();
+    const setor = String(body.setor || '').trim();
+    const motivoDevolucao = String(body.motivoDevolucao || '').trim();
+    const acompanhaAlgo = Boolean(body.acompanhaAlgo);
+    const acompanhaDescricao = acompanhaAlgo ? String(body.acompanhaDescricao || '').trim() : '';
+
+    if (
+      !protocoloDevolucao ||
+      !equipamento ||
+      !patrimonio ||
+      !descricao ||
+      !unidade ||
+      !setor
+    ) {
+      res.status(400).json({
+        error:
+          'Preencha todos os campos obrigatórios da Devolução (incluindo Descrição / Configuração).',
+      });
+      return;
+    }
+
+    if (acompanhaAlgo && !acompanhaDescricao) {
+      res.status(400).json({
+        error: 'Descreva o que acompanha o equipamento ou selecione "Não".',
+      });
+      return;
+    }
+
+    const patKey = normalizePatrimonio(patrimonio);
+    const dupSameProtoPat = serverDb.devolucoes.find(
+      (d) =>
+        normalizeKey(d.protocoloDevolucao) === normalizeKey(protocoloDevolucao) &&
+        normalizePatrimonio(d.patrimonio) === patKey
+    );
+    if (dupSameProtoPat) {
+      res.status(409).json({
+        error: `O patrimônio "${dupSameProtoPat.patrimonio}" já está registrado no protocolo de devolução "${dupSameProtoPat.protocoloDevolucao}".`,
+        db: getClientSafeDb(),
+      });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const novo: DevolucaoMaterial = {
+      id: generateId(),
+      ano: ano || String(new Date().getFullYear()),
+      mes: mes || String(new Date().getMonth() + 1).padStart(2, '0'),
+      protocoloDevolucao,
+      equipamento,
+      patrimonio,
+      descricao,
+      unidade,
+      setor,
+      motivoDevolucao,
+      acompanhaAlgo,
+      acompanhaDescricao,
+      status: 'Devolução da unidade',
+      createdBy: actorName,
+      updatedBy: actorName,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const logEntry: HistoryEntry = {
+      id: generateId(),
+      module: 'devolucao',
+      recordId: novo.id,
+      action: 'criado',
+      recordTitle: `${novo.equipamento} · ${novo.patrimonio}`,
+      performedBy: actorName,
+      timestamp: now,
+      changes: [
+        { field: 'Protocolo de Devolução', from: '', to: novo.protocoloDevolucao },
+        { field: 'Unidade / Setor', from: '', to: `${novo.unidade} · ${novo.setor}` },
+        { field: 'Status', from: '', to: novo.status },
+        ...(novo.motivoDevolucao
+          ? [{ field: 'Motivo da Devolução', from: '', to: novo.motivoDevolucao }]
+          : []),
+      ],
+    };
+
+    serverDb = {
+      ...serverDb,
+      devolucoes: [novo, ...serverDb.devolucoes],
+      historico: [logEntry, ...serverDb.historico],
+    };
+    broadcastSync(`Nova devolução: ${novo.equipamento} (${novo.patrimonio})`, actorName);
+    res.status(201).json({ ok: true, item: novo, db: getClientSafeDb() });
+  });
+
+  app.post('/api/devolucoes/batch', requireAuth, (req: AuthedRequest, res) => {
+    const actorName = req.authUser!.username;
+    const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
+
+    if (rawItems.length === 0) {
+      res.status(400).json({
+        error: 'Adicione pelo menos um equipamento ao protocolo de devolução antes de salvar.',
+      });
+      return;
+    }
+    if (rawItems.length > 100) {
+      res.status(400).json({ error: 'Limite máximo de 100 itens por lote.' });
+      return;
+    }
+
+    const baseTime = Date.now();
+    const seenBatchPats = new Set<string>();
+    const novos: DevolucaoMaterial[] = [];
+    const logs: HistoryEntry[] = [];
+
+    for (let idx = 0; idx < rawItems.length; idx += 1) {
+      const body = rawItems[idx] || {};
+      const ano = String(body.ano || '').trim();
+      const mes = String(body.mes || '').trim();
+      const protocoloDevolucao = String(body.protocoloDevolucao || '').trim();
+      const equipamento = String(body.equipamento || '').trim();
+      const patrimonio = String(body.patrimonio || '').trim();
+      const descricao = String(body.descricao || '').trim();
+      const unidade = String(body.unidade || '').trim();
+      const setor = String(body.setor || '').trim();
+      const motivoDevolucao = String(body.motivoDevolucao || '').trim();
+      const acompanhaAlgo = Boolean(body.acompanhaAlgo);
+      const acompanhaDescricao = acompanhaAlgo ? String(body.acompanhaDescricao || '').trim() : '';
+
+      if (
+        !protocoloDevolucao ||
+        !equipamento ||
+        !patrimonio ||
+        !descricao ||
+        !unidade ||
+        !setor
+      ) {
+        res.status(400).json({
+          error: `O item #${idx + 1} está com campos obrigatórios em branco.`,
+        });
+        return;
+      }
+
+      if (acompanhaAlgo && !acompanhaDescricao) {
+        res.status(400).json({
+          error: `Informe o que acompanha o item #${idx + 1} (${patrimonio}).`,
+        });
+        return;
+      }
+
+      const patKey = normalizePatrimonio(patrimonio);
+      if (seenBatchPats.has(patKey)) {
+        res.status(409).json({
+          error: `O patrimônio "${patrimonio}" está duplicado na lista deste protocolo.`,
+        });
+        return;
+      }
+      seenBatchPats.add(patKey);
+
+      const dupSameProtoPat = serverDb.devolucoes.find(
+        (d) =>
+          normalizeKey(d.protocoloDevolucao) === normalizeKey(protocoloDevolucao) &&
+          normalizePatrimonio(d.patrimonio) === patKey
+      );
+      if (dupSameProtoPat) {
+        res.status(409).json({
+          error: `O patrimônio "${dupSameProtoPat.patrimonio}" já está registrado no protocolo "${dupSameProtoPat.protocoloDevolucao}".`,
+          db: getClientSafeDb(),
+        });
+        return;
+      }
+
+      const itemTs = new Date(baseTime + idx).toISOString();
+      const novo: DevolucaoMaterial = {
+        id: generateId(),
+        ano: ano || String(new Date().getFullYear()),
+        mes: mes || String(new Date().getMonth() + 1).padStart(2, '0'),
+        protocoloDevolucao,
+        equipamento,
+        patrimonio,
+        descricao,
+        unidade,
+        setor,
+        motivoDevolucao,
+        acompanhaAlgo,
+        acompanhaDescricao,
+        status: 'Devolução da unidade',
+        createdBy: actorName,
+        updatedBy: actorName,
+        createdAt: itemTs,
+        updatedAt: itemTs,
+      };
+
+      const logEntry: HistoryEntry = {
+        id: generateId(),
+        module: 'devolucao',
+        recordId: novo.id,
+        action: 'criado',
+        recordTitle: `${novo.equipamento} · ${novo.patrimonio}`,
+        performedBy: actorName,
+        timestamp: itemTs,
+        changes: [
+          { field: 'Protocolo de Devolução', from: '', to: novo.protocoloDevolucao },
+          { field: 'Unidade / Setor', from: '', to: `${novo.unidade} · ${novo.setor}` },
+          { field: 'Status', from: '', to: novo.status },
+          ...(novo.motivoDevolucao
+            ? [{ field: 'Motivo da Devolução', from: '', to: novo.motivoDevolucao }]
+            : []),
+        ],
+      };
+
+      novos.push(novo);
+      logs.push(logEntry);
+    }
+
+    serverDb = {
+      ...serverDb,
+      devolucoes: [...novos.slice().reverse(), ...serverDb.devolucoes],
+      historico: [...logs.slice().reverse(), ...serverDb.historico],
+    };
+
+    const protoLabel = novos[0]?.protocoloDevolucao || '';
+    broadcastSync(
+      `Nova devolução (${novos.length} ${novos.length === 1 ? 'item' : 'itens'} · Protocolo ${protoLabel})`,
+      actorName
+    );
+    res.status(201).json({ ok: true, items: novos, db: getClientSafeDb() });
+  });
+
+  app.put('/api/devolucoes/:id', requireAuth, (req: AuthedRequest, res) => {
+    const actorName = req.authUser!.username;
+    const id = req.params.id;
+    const existing = serverDb.devolucoes.find((d) => d.id === id);
+    if (!existing) {
+      res.status(404).json({
+        error: 'Devolução não encontrada (pode ter sido excluída por outro usuário).',
+        db: getClientSafeDb(),
+      });
+      return;
+    }
+
+    const body = req.body || {};
+    if (body.expectedUpdatedAt && body.expectedUpdatedAt !== existing.updatedAt) {
+      res.status(409).json({
+        error: `Conflito de edição: este registro foi alterado recentemente por ${existing.updatedBy || 'outro usuário'}. Atualize e revise os dados antes de salvar.`,
+        db: getClientSafeDb(),
+      });
+      return;
+    }
+
+    const data = {
+      ano: String(body.ano || existing.ano).trim(),
+      mes: String(body.mes || existing.mes).trim(),
+      protocoloDevolucao: String(body.protocoloDevolucao || '').trim(),
+      equipamento: String(body.equipamento || '').trim(),
+      patrimonio: String(body.patrimonio || '').trim(),
+      descricao: String(body.descricao || '').trim(),
+      unidade: String(body.unidade || '').trim(),
+      setor: String(body.setor || '').trim(),
+      motivoDevolucao: String(body.motivoDevolucao || '').trim(),
+      acompanhaAlgo: Boolean(body.acompanhaAlgo),
+      acompanhaDescricao: Boolean(body.acompanhaAlgo)
+        ? String(body.acompanhaDescricao || '').trim()
+        : '',
+      status: 'Devolução da unidade' as const,
+    };
+
+    if (
+      !data.protocoloDevolucao ||
+      !data.equipamento ||
+      !data.patrimonio ||
+      !data.descricao ||
+      !data.unidade ||
+      !data.setor
+    ) {
+      res.status(400).json({
+        error:
+          'Preencha todos os campos obrigatórios da Devolução (incluindo Descrição / Configuração).',
+      });
+      return;
+    }
+
+    if (data.acompanhaAlgo && !data.acompanhaDescricao) {
+      res.status(400).json({
+        error: 'Descreva o que acompanha o equipamento ou selecione "Não".',
+      });
+      return;
+    }
+
+    const dupSameProtoPat = serverDb.devolucoes.find(
+      (d) =>
+        d.id !== id &&
+        normalizeKey(d.protocoloDevolucao) === normalizeKey(data.protocoloDevolucao) &&
+        normalizePatrimonio(d.patrimonio) === normalizePatrimonio(data.patrimonio)
+    );
+    if (dupSameProtoPat) {
+      res.status(409).json({
+        error: `O patrimônio "${dupSameProtoPat.patrimonio}" já está registrado no protocolo "${dupSameProtoPat.protocoloDevolucao}".`,
+        db: getClientSafeDb(),
+      });
+      return;
+    }
+
+    const changes = diffRecordFields([
+      { label: 'Ano', oldVal: existing.ano, newVal: data.ano },
+      { label: 'Mês', oldVal: existing.mes, newVal: data.mes },
+      {
+        label: 'Protocolo de Devolução',
+        oldVal: existing.protocoloDevolucao,
+        newVal: data.protocoloDevolucao,
+      },
+      { label: 'Equipamento', oldVal: existing.equipamento, newVal: data.equipamento },
+      { label: 'Patrimônio', oldVal: existing.patrimonio, newVal: data.patrimonio },
+      { label: 'Descrição / Configuração', oldVal: existing.descricao, newVal: data.descricao },
+      { label: 'Unidade', oldVal: existing.unidade, newVal: data.unidade },
+      { label: 'Setor', oldVal: existing.setor, newVal: data.setor },
+      {
+        label: 'Motivo da Devolução',
+        oldVal: existing.motivoDevolucao,
+        newVal: data.motivoDevolucao,
+      },
+      {
+        label: 'Acompanha Algo',
+        oldVal: existing.acompanhaAlgo ? 'Sim' : 'Não',
+        newVal: data.acompanhaAlgo ? 'Sim' : 'Não',
+      },
+      {
+        label: 'Descrição do que Acompanha',
+        oldVal: existing.acompanhaDescricao,
+        newVal: data.acompanhaDescricao,
+      },
+    ]);
+
+    const now = new Date().toISOString();
+    const logEntry: HistoryEntry | null =
+      changes.length > 0
+        ? {
+            id: generateId(),
+            module: 'devolucao',
+            recordId: id,
+            action: 'editado',
+            recordTitle: `${data.equipamento} · ${data.patrimonio}`,
+            performedBy: actorName,
+            timestamp: now,
+            changes,
+          }
+        : null;
+
+    serverDb = {
+      ...serverDb,
+      devolucoes: serverDb.devolucoes.map((item) =>
+        item.id === id ? { ...item, ...data, updatedBy: actorName, updatedAt: now } : item
+      ),
+      historico: logEntry ? [logEntry, ...serverDb.historico] : serverDb.historico,
+    };
+    broadcastSync(`Devolução editada: ${data.patrimonio}`, actorName);
+    res.json({ ok: true, db: getClientSafeDb() });
+  });
+
+  app.delete('/api/devolucoes/:id', requireAuth, (req: AuthedRequest, res) => {
+    const actorName = req.authUser!.username;
+    const id = req.params.id;
+    const target = serverDb.devolucoes.find((d) => d.id === id);
+    if (!target) {
+      res.status(404).json({ error: 'Devolução já removida.', db: getClientSafeDb() });
+      return;
+    }
+    const now = new Date().toISOString();
+    const logEntry: HistoryEntry = {
+      id: generateId(),
+      module: 'devolucao',
+      recordId: id,
+      action: 'excluido',
+      recordTitle: `${target.equipamento} · ${target.patrimonio}`,
+      performedBy: actorName,
+      timestamp: now,
+      changes: [
+        { field: 'Protocolo de Devolução', from: '', to: target.protocoloDevolucao },
+        { field: 'Unidade / Setor', from: '', to: `${target.unidade} · ${target.setor}` },
+      ],
+    };
+    serverDb = {
+      ...serverDb,
+      devolucoes: serverDb.devolucoes.filter((d) => d.id !== id),
+      historico: [logEntry, ...serverDb.historico],
+    };
+    broadcastSync(`Devolução excluída: ${target.patrimonio}`, actorName);
+    res.json({ ok: true, db: getClientSafeDb() });
+  });
+
   // SAÍDAS
   app.post('/api/saidas', requireAuth, (req: AuthedRequest, res) => {
     const actorName = req.authUser!.username;
@@ -1602,6 +2133,242 @@ async function startServer() {
       historico: [logEntry, ...serverDb.historico],
     };
     broadcastSync(`Saída excluída: ${target.patrimonio}`, actorName);
+    res.json({ ok: true, db: getClientSafeDb() });
+  });
+
+  // PROTOCOLOS DE ENVIO
+  const sanitizeProtocolItems = (raw: unknown): ProtocolItem[] => {
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .slice(0, 100)
+      .map((item) => {
+        const obj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+        return {
+          id: String(obj.id || generateId()).slice(0, 120),
+          material: String(obj.material || '').trim().slice(0, 150),
+          configuracao: String(obj.configuracao || '').trim().slice(0, 500),
+          servicoExecutado: String(obj.servicoExecutado || '').trim().slice(0, 500),
+          numeroPatrimonio: String(obj.numeroPatrimonio || '').trim().slice(0, 100),
+        };
+      })
+      .filter(
+        (it) => it.material || it.configuracao || it.servicoExecutado || it.numeroPatrimonio
+      );
+  };
+
+  app.post('/api/protocolos-envio', requireAuth, (req: AuthedRequest, res) => {
+    const actorName = req.authUser!.username;
+    const body = req.body || {};
+    const protocolCode = String(body.protocolCode || '').trim().slice(0, 80);
+    const items = sanitizeProtocolItems(body.items);
+    const observacoes = String(body.observacoes || '').trim().slice(0, 2000);
+    const sedeRemetente = String(body.sedeRemetente || '').trim().slice(0, 150);
+    const sedeDestino = String(body.sedeDestino || '').trim().slice(0, 150);
+    const createdAtISO =
+      String(body.createdAtISO || new Date().toISOString()).trim().slice(0, 64);
+    const createdByName = String(body.createdByName || actorName).trim().slice(0, 150);
+    const motoristaName = String(body.motoristaName || '').trim().slice(0, 150);
+
+    if (!protocolCode || items.length === 0 || !sedeRemetente || !sedeDestino) {
+      res.status(400).json({
+        error:
+          'Informe o Número do Protocolo, Unidade Remetente, Unidade Destino e pelo menos um item.',
+      });
+      return;
+    }
+
+    const dupCode = serverDb.protocolosEnvio.find(
+      (p) => normalizeKey(p.protocolCode) === normalizeKey(protocolCode)
+    );
+    if (dupCode) {
+      res.status(409).json({
+        error: `Já existe um Protocolo de Envio salvo com o número "${dupCode.protocolCode}".`,
+        db: getClientSafeDb(),
+      });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const novo: ProtocoloEnvioRecord = {
+      id: generateId(),
+      protocolCode,
+      items,
+      observacoes,
+      sedeRemetente,
+      sedeDestino,
+      createdAtISO,
+      createdByName,
+      motoristaName,
+      createdBy: actorName,
+      updatedBy: actorName,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const logEntry: HistoryEntry = {
+      id: generateId(),
+      module: 'protocoloEnvio',
+      recordId: novo.id,
+      action: 'criado',
+      recordTitle: `Protocolo Nº ${novo.protocolCode}`,
+      performedBy: actorName,
+      timestamp: now,
+      changes: [
+        { field: 'Rota', from: '', to: `${novo.sedeRemetente} → ${novo.sedeDestino}` },
+        {
+          field: 'Itens',
+          from: '',
+          to: `${novo.items.length} ${novo.items.length === 1 ? 'item' : 'itens'}`,
+        },
+        ...(novo.motoristaName
+          ? [{ field: 'Motorista do Malote', from: '', to: novo.motoristaName }]
+          : []),
+      ],
+    };
+
+    serverDb = {
+      ...serverDb,
+      protocolosEnvio: [novo, ...serverDb.protocolosEnvio],
+      historico: [logEntry, ...serverDb.historico],
+    };
+    broadcastSync(`Novo Protocolo de Envio Nº ${novo.protocolCode}`, actorName);
+    res.status(201).json({ ok: true, item: novo, db: getClientSafeDb() });
+  });
+
+  app.put('/api/protocolos-envio/:id', requireAuth, (req: AuthedRequest, res) => {
+    const actorName = req.authUser!.username;
+    const id = req.params.id;
+    const existing = serverDb.protocolosEnvio.find((p) => p.id === id);
+    if (!existing) {
+      res.status(404).json({
+        error: 'Protocolo de envio não encontrado (pode ter sido excluído por outro usuário).',
+        db: getClientSafeDb(),
+      });
+      return;
+    }
+
+    const body = req.body || {};
+    if (body.expectedUpdatedAt && body.expectedUpdatedAt !== existing.updatedAt) {
+      res.status(409).json({
+        error: `Conflito de edição: este protocolo foi alterado recentemente por ${existing.updatedBy || 'outro usuário'}.`,
+        db: getClientSafeDb(),
+      });
+      return;
+    }
+
+    const nextData = {
+      protocolCode: String(body.protocolCode || '').trim().slice(0, 80),
+      items: sanitizeProtocolItems(body.items),
+      observacoes: String(body.observacoes || '').trim().slice(0, 2000),
+      sedeRemetente: String(body.sedeRemetente || '').trim().slice(0, 150),
+      sedeDestino: String(body.sedeDestino || '').trim().slice(0, 150),
+      createdAtISO: String(body.createdAtISO || existing.createdAtISO).trim().slice(0, 64),
+      createdByName: String(body.createdByName || existing.createdByName).trim().slice(0, 150),
+      motoristaName: String(body.motoristaName || '').trim().slice(0, 150),
+    };
+
+    if (
+      !nextData.protocolCode ||
+      nextData.items.length === 0 ||
+      !nextData.sedeRemetente ||
+      !nextData.sedeDestino
+    ) {
+      res.status(400).json({
+        error:
+          'Informe o Número do Protocolo, Unidade Remetente, Unidade Destino e pelo menos um item.',
+      });
+      return;
+    }
+
+    const dupCode = serverDb.protocolosEnvio.find(
+      (p) => p.id !== id && normalizeKey(p.protocolCode) === normalizeKey(nextData.protocolCode)
+    );
+    if (dupCode) {
+      res.status(409).json({
+        error: `Já existe outro protocolo salvo com o número "${dupCode.protocolCode}".`,
+        db: getClientSafeDb(),
+      });
+      return;
+    }
+
+    const formatItemsSummary = (list: ProtocolItem[]) =>
+      list
+        .map((it) => `${it.material || '-'}(${it.numeroPatrimonio || '-'})`)
+        .join(', ');
+
+    const changes = diffRecordFields([
+      { label: 'Protocolo Nº', oldVal: existing.protocolCode, newVal: nextData.protocolCode },
+      { label: 'Unidade Remetente', oldVal: existing.sedeRemetente, newVal: nextData.sedeRemetente },
+      { label: 'Unidade Destino', oldVal: existing.sedeDestino, newVal: nextData.sedeDestino },
+      {
+        label: 'Itens',
+        oldVal: formatItemsSummary(existing.items || []),
+        newVal: formatItemsSummary(nextData.items),
+      },
+      { label: 'Observações', oldVal: existing.observacoes, newVal: nextData.observacoes },
+      { label: 'Motorista do Malote', oldVal: existing.motoristaName, newVal: nextData.motoristaName },
+    ]);
+
+    const now = new Date().toISOString();
+    const logEntry: HistoryEntry | null =
+      changes.length > 0
+        ? {
+            id: generateId(),
+            module: 'protocoloEnvio',
+            recordId: id,
+            action: 'editado',
+            recordTitle: `Protocolo Nº ${nextData.protocolCode}`,
+            performedBy: actorName,
+            timestamp: now,
+            changes,
+          }
+        : null;
+
+    serverDb = {
+      ...serverDb,
+      protocolosEnvio: serverDb.protocolosEnvio.map((item) =>
+        item.id === id ? { ...item, ...nextData, updatedBy: actorName, updatedAt: now } : item
+      ),
+      historico: logEntry ? [logEntry, ...serverDb.historico] : serverDb.historico,
+    };
+    broadcastSync(`Protocolo de Envio atualizado: ${nextData.protocolCode}`, actorName);
+    res.json({ ok: true, db: getClientSafeDb() });
+  });
+
+  app.delete('/api/protocolos-envio/:id', requireAuth, (req: AuthedRequest, res) => {
+    const actorName = req.authUser!.username;
+    const id = req.params.id;
+    const target = serverDb.protocolosEnvio.find((p) => p.id === id);
+    if (!target) {
+      res.status(404).json({ error: 'Protocolo de envio já removido.', db: getClientSafeDb() });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const logEntry: HistoryEntry = {
+      id: generateId(),
+      module: 'protocoloEnvio',
+      recordId: id,
+      action: 'excluido',
+      recordTitle: `Protocolo Nº ${target.protocolCode}`,
+      performedBy: actorName,
+      timestamp: now,
+      changes: [
+        { field: 'Rota', from: '', to: `${target.sedeRemetente} → ${target.sedeDestino}` },
+        {
+          field: 'Itens',
+          from: '',
+          to: `${(target.items || []).length} ${(target.items || []).length === 1 ? 'item' : 'itens'}`,
+        },
+      ],
+    };
+
+    serverDb = {
+      ...serverDb,
+      protocolosEnvio: serverDb.protocolosEnvio.filter((p) => p.id !== id),
+      historico: [logEntry, ...serverDb.historico],
+    };
+    broadcastSync(`Protocolo de Envio excluído: ${target.protocolCode}`, actorName);
     res.json({ ok: true, db: getClientSafeDb() });
   });
 
@@ -2128,7 +2895,9 @@ async function startServer() {
     }
     serverDb = {
       entradas: parsed.entradas ?? [],
+      devolucoes: Array.isArray(parsed.devolucoes) ? parsed.devolucoes : [],
       saidas: Array.isArray(parsed.saidas) ? parsed.saidas : [],
+      protocolosEnvio: Array.isArray(parsed.protocolosEnvio) ? parsed.protocolosEnvio : [],
       assistencias: Array.isArray(parsed.assistencias) ? parsed.assistencias : [],
       orcamentos: Array.isArray(parsed.orcamentos) ? parsed.orcamentos : [],
       historico: Array.isArray(parsed.historico) ? parsed.historico : [],
@@ -2471,15 +3240,19 @@ async function startServer() {
     const sheetParam = String(req.query.sheet || 'entradas').toLowerCase();
     const { sheets } = buildSheetsPayload(serverDb);
     const rows =
-      sheetParam === 'saidas'
-        ? sheets.Saidas
-        : sheetParam === 'assistencias'
-          ? sheets.Assistencias
-          : sheetParam === 'orcamentos'
-            ? sheets.Orcamentos
-            : sheetParam === 'historico'
-              ? sheets.Historico
-              : sheets.Entradas;
+      sheetParam === 'devolucoes'
+        ? sheets.Devolucoes
+        : sheetParam === 'saidas'
+          ? sheets.Saidas
+          : sheetParam === 'protocolos'
+            ? sheets.ProtocolosEnvio
+            : sheetParam === 'assistencias'
+              ? sheets.Assistencias
+              : sheetParam === 'orcamentos'
+                ? sheets.Orcamentos
+                : sheetParam === 'historico'
+                  ? sheets.Historico
+                  : sheets.Entradas;
 
     const escapeCsv = (val: string) => `"${String(val || '').replace(/"/g, '""')}"`;
     const csv = '\uFEFF' + rows.map((row) => row.map(escapeCsv).join(',')).join('\n');

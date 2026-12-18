@@ -1,14 +1,27 @@
 import React from 'react';
-import { CheckCircle2, Clock, Wrench } from 'lucide-react';
+import { CheckCircle2, Clock, Undo2, Wrench } from 'lucide-react';
 import { STATUS_LABELS } from '../constants/catalogs';
 import { EquipmentStatus } from '../types/inventory';
 
 interface StatusBadgeProps {
-  status: EquipmentStatus;
+  status: EquipmentStatus | 'devolucao';
   compact?: boolean;
 }
 
 export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, compact = false }) => {
+  if (status === 'devolucao') {
+    return (
+      <span
+        className={`inline-flex items-center gap-1.5 rounded-md border border-indigo-200 bg-indigo-50 font-medium text-indigo-800 dark:border-indigo-800/70 dark:bg-indigo-950/60 dark:text-indigo-300 whitespace-nowrap shrink-0 ${
+          compact ? 'px-2 py-0.5 text-xs' : 'px-2.5 py-1 text-xs'
+        }`}
+      >
+        <Undo2 className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+        <span>Devolução da unidade</span>
+      </span>
+    );
+  }
+
   if (status === 'concluido') {
     return (
       <span

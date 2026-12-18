@@ -110,13 +110,17 @@ export const GoogleSheetDriveSection: React.FC<GoogleSheetDriveSectionProps> = (
     }
   };
 
-  const getImportDataFormula = (sheet: 'entradas' | 'saidas' | 'assistencias' | 'orcamentos') => {
+  const getImportDataFormula = (
+    sheet: 'entradas' | 'devolucoes' | 'saidas' | 'protocolos' | 'assistencias' | 'orcamentos'
+  ) => {
     const key = status?.feedKey || '';
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
     return `=IMPORTDATA("${origin}/api/sheets/feed.csv?key=${key}&sheet=${sheet}")`;
   };
 
-  const handleCopyFormula = async (sheet: 'entradas' | 'saidas' | 'assistencias' | 'orcamentos') => {
+  const handleCopyFormula = async (
+    sheet: 'entradas' | 'devolucoes' | 'saidas' | 'protocolos' | 'assistencias' | 'orcamentos'
+  ) => {
     await navigator.clipboard.writeText(getImportDataFormula(sheet));
     setCopiedFormula(sheet);
     onNotify(`Fórmula da aba ${sheet} copiada!`);
@@ -136,8 +140,8 @@ export const GoogleSheetDriveSection: React.FC<GoogleSheetDriveSectionProps> = (
             </h2>
             <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5">
               Tudo que qualquer usuário preencher no aplicativo alimenta automaticamente as abas
-              (Entradas, Saídas, Assistências, Orçamentos e Histórico) da planilha no seu Drive,
-              sem exigir conta Google dos outros usuários.
+              (Entradas, Devoluções, Saídas, Assistências, Orçamentos e Histórico) da planilha no seu
+              Drive, sem exigir conta Google dos outros usuários.
             </p>
           </div>
         </div>
@@ -270,7 +274,17 @@ export const GoogleSheetDriveSection: React.FC<GoogleSheetDriveSectionProps> = (
                 Alternativa rápida via fórmula no Google Sheets (somente leitura):
               </p>
               <div className="flex flex-wrap gap-2">
-                {(['entradas', 'saidas', 'assistencias', 'orcamentos'] as const).map((tab) => (
+                {(
+                  [
+                    'entradas',
+                    'devolucoes',
+                    'saidas',
+                    'protocolos',
+                    'assistencias',
+                    'orcamentos',
+                  ] as const
+                ).map(
+                  (tab) => (
                   <button
                     key={tab}
                     type="button"

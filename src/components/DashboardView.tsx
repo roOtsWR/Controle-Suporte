@@ -10,6 +10,7 @@ import {
   Package,
   Pencil,
   Search,
+  Undo2,
   Wrench,
   X,
 } from 'lucide-react';
@@ -171,7 +172,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     } else {
       const allRecords = [
         ...db.entradas,
+        ...db.devolucoes,
         ...db.saidas,
+        ...db.protocolosEnvio,
         ...db.assistencias,
         ...db.orcamentos,
       ];
@@ -237,6 +240,32 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       .slice(0, 5);
   }, [db.entradas]);
 
+  const devolucoesStats = useMemo(() => {
+    const byMaterial = new Map<string, number>();
+    const unidadesSet = new Set<string>();
+    const protocolosSet = new Set<string>();
+
+    for (const d of db.devolucoes) {
+      const equip = d.equipamento.trim() || 'Não informado';
+      byMaterial.set(equip, (byMaterial.get(equip) ?? 0) + 1);
+      if (d.unidade.trim()) unidadesSet.add(d.unidade.trim());
+      if (d.protocoloDevolucao.trim()) {
+        protocolosSet.add(d.protocoloDevolucao.trim().toLowerCase());
+      }
+    }
+
+    const topMateriais = Array.from(byMaterial.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR'))
+      .slice(0, 5);
+
+    return {
+      total: db.devolucoes.length,
+      unidadesCount: unidadesSet.size,
+      protocolosCount: protocolosSet.size,
+      topMateriais,
+    };
+  }, [db.devolucoes]);
+
   const filteredQueue = useMemo(() => {
     const q = quickFilter.trim().toLowerCase();
     return entriesWithStatus.filter(({ entrada, status }) => {
@@ -267,10 +296,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return found ? found.label.split(' - ')[1] : mes;
   };
 
-  if (db.entradas.length === 0 && db.orcamentos.length === 0) {
+  if (db.entradas.length === 0 && db.orcamentos.length === 0 && db.devolucoes.length === 0) {
     return (
       <div className="space-y-6">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-5">
             <p className="text-xs font-medium text-slate-500 dark:text-neutral-400">Total de Entradas</p>
             <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">0</p>
@@ -287,6 +316,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Concluídos</p>
             <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">0</p>
           </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('devolucao')}
+            className="text-left rounded-xl border border-slate-300 bg-slate-100 hover:border-indigo-400 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-indigo-600 p-5 transition-colors"
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium text-indigo-700 dark:text-indigo-400">Devoluções</p>
+              <Undo2 className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+            </div>
+            <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">0</p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-neutral-400">Devolução da unidade</p>
+          </button>
         </div>
 
         <NewsletterPanel authToken={authToken} />
@@ -325,7 +366,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <button
           type="button"
           onClick={() => setStatusFilter('all')}
@@ -405,7 +446,30 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
             {counts.concluido}
           </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-neutral-400">Devolução salva na saída</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-neutral-400">Saída registrada e concluída</p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('devolucao')}
+          className="text-left rounded-xl border border-slate-300 bg-slate-100 hover:border-indigo-400 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-indigo-600 p-5 transition-colors"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-indigo-800 dark:text-indigo-300">Devoluções</span>
+            <Undo2 className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+          </div>
+          <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
+            {devolucoesStats.total}
+          </p>
+          <p className="mt-1 text-xs text-indigo-800 dark:text-indigo-400 font-medium">
+            {devolucoesStats.total === 0
+              ? 'Nenhum material devolvido'
+              : `${devolucoesStats.unidadesCount} ${
+                  devolucoesStats.unidadesCount === 1 ? 'unidade' : 'unidades'
+                } · ${devolucoesStats.protocolosCount} ${
+                  devolucoesStats.protocolosCount === 1 ? 'protocolo' : 'protocolos'
+                }`}
+          </p>
         </button>
       </section>
 
@@ -655,7 +719,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-neutral-100">
@@ -691,6 +755,64 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               ))}
             </div>
           )}
+        </div>
+
+        <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-5 flex flex-col justify-between space-y-4">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-neutral-100">
+                  Devoluções por Material
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-neutral-400">
+                  Quantidade de materiais devolvidos pelas unidades
+                </p>
+              </div>
+              <span className="font-mono text-sm font-semibold tabular-nums text-indigo-700 dark:text-indigo-400">
+                {devolucoesStats.total}
+              </span>
+            </div>
+
+            {devolucoesStats.topMateriais.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-neutral-400 py-4">
+                Nenhuma devolução registrada até o momento.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {devolucoesStats.topMateriais.map(([nome, qtd]) => (
+                  <div key={nome} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-slate-700 dark:text-neutral-300 truncate">
+                        {nome}
+                      </span>
+                      <span className="font-mono tabular-nums text-slate-600 dark:text-neutral-400">
+                        {qtd} {qtd === 1 ? 'item' : 'itens'}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-neutral-800 overflow-hidden">
+                      <div
+                        className="h-full bg-indigo-600 dark:bg-indigo-500 rounded-full"
+                        style={{
+                          width: `${Math.max(12, (qtd / Math.max(1, devolucoesStats.total)) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-2 border-t border-slate-300/70 dark:border-neutral-800 pt-3">
+            <button
+              type="button"
+              onClick={() => onNavigate('devolucao')}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/60 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/70 hover:text-indigo-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-indigo-700 dark:hover:bg-neutral-700 dark:hover:text-white whitespace-nowrap"
+            >
+              <Undo2 className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+              <span>Abrir Devoluções</span>
+            </button>
+          </div>
         </div>
 
         <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-5 flex flex-col justify-between space-y-4">

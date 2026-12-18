@@ -16,7 +16,9 @@ export interface AppUser {
 export type AppSection =
   | 'dashboard'
   | 'entrada'
+  | 'devolucao'
   | 'saida'
+  | 'protocoloEnvio'
   | 'assistencias'
   | 'orcamentos'
   | 'pesquisa'
@@ -41,6 +43,26 @@ export interface EntradaMaterial {
   updatedAt: string;
 }
 
+export interface DevolucaoMaterial {
+  id: string;
+  ano: string;
+  mes: string;
+  protocoloDevolucao: string;
+  equipamento: string;
+  patrimonio: string;
+  descricao: string;
+  unidade: string;
+  setor: string;
+  motivoDevolucao: string;
+  acompanhaAlgo: boolean;
+  acompanhaDescricao: string;
+  status: 'Devolução da unidade';
+  createdBy?: string;
+  updatedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface SaidaMaterial {
   id: string;
   patrimonio: string;
@@ -52,6 +74,30 @@ export interface SaidaMaterial {
   responsavelConserto: string;
   protocoloSaida: string;
   dataSaida: string;
+  createdBy?: string;
+  updatedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProtocolItem {
+  id: string;
+  material: string;
+  configuracao: string;
+  servicoExecutado: string;
+  numeroPatrimonio: string;
+}
+
+export interface ProtocoloEnvioRecord {
+  id: string;
+  protocolCode: string;
+  items: ProtocolItem[];
+  observacoes: string;
+  sedeRemetente: string;
+  sedeDestino: string;
+  createdAtISO: string;
+  createdByName: string;
+  motoristaName: string;
   createdBy?: string;
   updatedBy?: string;
   createdAt: string;
@@ -99,7 +145,13 @@ export interface OrcamentoRecord {
   updatedAt: string;
 }
 
-export type HistoryModule = 'entrada' | 'saida' | 'assistencias' | 'orcamentos';
+export type HistoryModule =
+  | 'entrada'
+  | 'devolucao'
+  | 'saida'
+  | 'protocoloEnvio'
+  | 'assistencias'
+  | 'orcamentos';
 
 export type HistoryAction = 'criado' | 'editado' | 'excluido';
 
@@ -122,7 +174,9 @@ export interface HistoryEntry {
 
 export interface AppDatabase {
   entradas: EntradaMaterial[];
+  devolucoes: DevolucaoMaterial[];
   saidas: SaidaMaterial[];
+  protocolosEnvio: ProtocoloEnvioRecord[];
   assistencias: AssistenciaRecord[];
   orcamentos: OrcamentoRecord[];
   historico: HistoryEntry[];

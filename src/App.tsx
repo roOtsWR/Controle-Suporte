@@ -3,9 +3,11 @@ import { CheckCircle2, X } from 'lucide-react';
 import { AssistenciasView } from './components/AssistenciasView';
 import { AuthGate } from './components/AuthGate';
 import { DashboardView } from './components/DashboardView';
+import { DevolucaoView } from './components/DevolucaoView';
 import { EntradaView } from './components/EntradaView';
 import { GlobalSearchView } from './components/GlobalSearchView';
 import { OrcamentosView } from './components/OrcamentosView';
+import { ProtocoloEnvioView } from './components/ProtocoloEnvioView';
 import { SaidaView } from './components/SaidaView';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
@@ -25,9 +27,11 @@ import {
   AppSection,
   AppUser,
   AssistenciaRecord,
+  DevolucaoMaterial,
   EntradaMaterial,
   GlobalSearchMatch,
   OrcamentoRecord,
+  ProtocoloEnvioRecord,
   SaidaMaterial,
 } from './types/inventory';
 
@@ -44,7 +48,10 @@ export default function App() {
   const [themeMode, , setThemeMode] = useThemeMode();
 
   const [editingEntrada, setEditingEntrada] = useState<EntradaMaterial | null>(null);
+  const [editingDevolucao, setEditingDevolucao] = useState<DevolucaoMaterial | null>(null);
   const [editingSaida, setEditingSaida] = useState<SaidaMaterial | null>(null);
+  const [editingProtocoloEnvio, setEditingProtocoloEnvio] =
+    useState<ProtocoloEnvioRecord | null>(null);
   const [editingAssistencia, setEditingAssistencia] = useState<AssistenciaRecord | null>(null);
   const [editingOrcamento, setEditingOrcamento] = useState<OrcamentoRecord | null>(null);
 
@@ -221,7 +228,9 @@ export default function App() {
     setSessionUserId(null);
     setDb(EMPTY_DATABASE);
     setEditingEntrada(null);
+    setEditingDevolucao(null);
     setEditingSaida(null);
+    setEditingProtocoloEnvio(null);
     setEditingAssistencia(null);
     setEditingOrcamento(null);
     setActiveSection('dashboard');
@@ -383,6 +392,75 @@ export default function App() {
     showToast('Registro de entrada excluído.');
   };
 
+  const handleSaveDevolucao = async (
+    data: Omit<DevolucaoMaterial, 'id' | 'createdAt' | 'updatedAt'>,
+    editingId?: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const url = editingId ? `/api/devolucoes/${encodeURIComponent(editingId)}` : '/api/devolucoes';
+    const method = editingId ? 'PUT' : 'POST';
+    const payload = editingId
+      ? { ...data, expectedUpdatedAt: editingDevolucao?.updatedAt }
+      : data;
+
+    const res = await apiRequest<{ db?: AppDatabase }>(
+      url,
+      { method, body: JSON.stringify(payload) },
+      authToken
+    );
+    if (res.db) setDb(res.db);
+
+    if (!res.ok) {
+      return { ok: false, error: res.error || 'Não foi possível salvar a devolução.' };
+    }
+
+    if (editingId) {
+      setEditingDevolucao(null);
+      showToast('Devolução atualizada com sucesso.');
+    } else {
+      showToast('Devolução salva e sincronizada em tempo real.');
+    }
+    return { ok: true };
+  };
+
+  const handleSaveDevolucoesBatch = async (
+    items: Omit<DevolucaoMaterial, 'id' | 'createdAt' | 'updatedAt'>[]
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const res = await apiRequest<{ db?: AppDatabase }>(
+      '/api/devolucoes/batch',
+      { method: 'POST', body: JSON.stringify({ items }) },
+      authToken
+    );
+    if (res.db) setDb(res.db);
+
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: res.error || 'Não foi possível salvar os itens do protocolo de devolução.',
+      };
+    }
+
+    const proto = items[0]?.protocoloDevolucao || '';
+    showToast(
+      `${items.length} ${items.length === 1 ? 'item salvo' : 'itens salvos'} na devolução ${proto} e sincronizados em tempo real.`
+    );
+    return { ok: true };
+  };
+
+  const handleDeleteDevolucao = async (id: string) => {
+    const res = await apiRequest<{ db?: AppDatabase }>(
+      `/api/devolucoes/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+      authToken
+    );
+    if (res.db) setDb(res.db);
+    if (editingDevolucao?.id === id) setEditingDevolucao(null);
+    if (!res.ok) {
+      showToast(res.error || 'Erro ao excluir devolução.');
+      return;
+    }
+    showToast('Registro de devolução excluído.');
+  };
+
   const handleSaveSaida = async (
     data: Omit<SaidaMaterial, 'id' | 'createdAt' | 'updatedAt'>,
     editingId?: string
@@ -427,6 +505,53 @@ export default function App() {
       return;
     }
     showToast('Registro de saída excluído.');
+  };
+
+  const handleSaveProtocoloEnvio = async (
+    data: Omit<ProtocoloEnvioRecord, 'id' | 'createdAt' | 'updatedAt'>,
+    editingId?: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const url = editingId
+      ? `/api/protocolos-envio/${encodeURIComponent(editingId)}`
+      : '/api/protocolos-envio';
+    const method = editingId ? 'PUT' : 'POST';
+    const payload = editingId
+      ? { ...data, expectedUpdatedAt: editingProtocoloEnvio?.updatedAt }
+      : data;
+
+    const res = await apiRequest<{ db?: AppDatabase }>(
+      url,
+      { method, body: JSON.stringify(payload) },
+      authToken
+    );
+    if (res.db) setDb(res.db);
+
+    if (!res.ok) {
+      return { ok: false, error: res.error || 'Não foi possível salvar o protocolo de envio.' };
+    }
+
+    if (editingId) {
+      setEditingProtocoloEnvio(null);
+      showToast('Protocolo de envio atualizado.');
+    } else {
+      showToast('Protocolo de envio salvo e sincronizado em tempo real.');
+    }
+    return { ok: true };
+  };
+
+  const handleDeleteProtocoloEnvio = async (id: string) => {
+    const res = await apiRequest<{ db?: AppDatabase }>(
+      `/api/protocolos-envio/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+      authToken
+    );
+    if (res.db) setDb(res.db);
+    if (editingProtocoloEnvio?.id === id) setEditingProtocoloEnvio(null);
+    if (!res.ok) {
+      showToast(res.error || 'Erro ao excluir protocolo de envio.');
+      return;
+    }
+    showToast('Protocolo de envio excluído.');
   };
 
   const handleSaveAssistencia = async (
@@ -547,10 +672,18 @@ export default function App() {
       const found = db.entradas.find((e) => e.id === match.id) ?? null;
       setEditingEntrada(found);
       setActiveSection('entrada');
+    } else if (match.module === 'devolucao') {
+      const found = db.devolucoes.find((d) => d.id === match.id) ?? null;
+      setEditingDevolucao(found);
+      setActiveSection('devolucao');
     } else if (match.module === 'saida') {
       const found = db.saidas.find((s) => s.id === match.id) ?? null;
       setEditingSaida(found);
       setActiveSection('saida');
+    } else if (match.module === 'protocoloEnvio') {
+      const found = db.protocolosEnvio.find((p) => p.id === match.id) ?? null;
+      setEditingProtocoloEnvio(found);
+      setActiveSection('protocoloEnvio');
     } else if (match.module === 'assistencias') {
       const found = db.assistencias.find((a) => a.id === match.id) ?? null;
       setEditingAssistencia(found);
@@ -620,21 +753,38 @@ export default function App() {
       'Editado Por',
     ];
     const escapeCSV = (v: string) => `"${(v || '').replace(/"/g, '""')}"`;
-    const rows = db.entradas.map((e) => [
-      e.patrimonio,
-      e.protocoloEntrada,
-      e.ano,
-      e.mes,
-      e.equipamento,
-      e.descricao,
-      e.unidade,
-      e.setor,
-      e.defeitoRelatado,
-      e.acompanhaAlgo ? `Sim: ${e.acompanhaDescricao}` : 'Não',
-      STATUS_LABELS[getEntradaStatus(e, db)],
-      e.createdBy || '',
-      e.updatedBy || '',
-    ]);
+    const rows = [
+      ...db.entradas.map((e) => [
+        e.patrimonio,
+        e.protocoloEntrada,
+        e.ano,
+        e.mes,
+        e.equipamento,
+        e.descricao,
+        e.unidade,
+        e.setor,
+        e.defeitoRelatado,
+        e.acompanhaAlgo ? `Sim: ${e.acompanhaDescricao}` : 'Não',
+        STATUS_LABELS[getEntradaStatus(e, db)],
+        e.createdBy || '',
+        e.updatedBy || '',
+      ]),
+      ...db.devolucoes.map((d) => [
+        d.patrimonio,
+        d.protocoloDevolucao,
+        d.ano,
+        d.mes,
+        d.equipamento,
+        d.descricao,
+        d.unidade,
+        d.setor,
+        d.motivoDevolucao,
+        d.acompanhaAlgo ? `Sim: ${d.acompanhaDescricao}` : 'Não',
+        d.status || 'Devolução da unidade',
+        d.createdBy || '',
+        d.updatedBy || '',
+      ]),
+    ];
     const csvContent =
       '\uFEFF' + [headers, ...rows].map((row) => row.map(escapeCSV).join(';')).join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -694,7 +844,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-200 text-slate-900 dark:bg-neutral-950 dark:text-neutral-100 flex">
+    <div className="min-h-screen bg-slate-200 text-slate-900 dark:bg-neutral-950 dark:text-neutral-100 flex print:block print:bg-white print:text-black">
       <Sidebar
         activeSection={activeSection}
         onSelectSection={(section) => {
@@ -710,7 +860,7 @@ export default function App() {
         onExportCSV={handleExportCSV}
       />
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 print:block">
         <TopBar
           activeSection={activeSection}
           currentUser={currentUser}
@@ -727,7 +877,7 @@ export default function App() {
           onChangeThemeMode={setThemeMode}
         />
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 max-w-[1440px] w-full mx-auto">
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 max-w-[1440px] w-full mx-auto print:p-0 print:max-w-none">
           {activeSection === 'dashboard' && (
             <DashboardView
               db={db}
@@ -764,6 +914,18 @@ export default function App() {
             />
           )}
 
+          {activeSection === 'devolucao' && (
+            <DevolucaoView
+              db={db}
+              editingDevolucao={editingDevolucao}
+              onSaveDevolucao={handleSaveDevolucao}
+              onSaveDevolucoesBatch={handleSaveDevolucoesBatch}
+              onDeleteDevolucao={(id) => void handleDeleteDevolucao(id)}
+              onSelectForEdit={setEditingDevolucao}
+              onClearEditing={() => setEditingDevolucao(null)}
+            />
+          )}
+
           {activeSection === 'saida' && (
             <SaidaView
               db={db}
@@ -773,6 +935,19 @@ export default function App() {
               onDeleteSaida={(id) => void handleDeleteSaida(id)}
               onSelectForEdit={setEditingSaida}
               onClearEditing={() => setEditingSaida(null)}
+              onNotify={showToast}
+            />
+          )}
+
+          {activeSection === 'protocoloEnvio' && (
+            <ProtocoloEnvioView
+              db={db}
+              currentUser={currentUser}
+              editingProtocolo={editingProtocoloEnvio}
+              onSaveProtocolo={handleSaveProtocoloEnvio}
+              onDeleteProtocolo={(id) => void handleDeleteProtocoloEnvio(id)}
+              onSelectForEdit={setEditingProtocoloEnvio}
+              onClearEditing={() => setEditingProtocoloEnvio(null)}
               onNotify={showToast}
             />
           )}

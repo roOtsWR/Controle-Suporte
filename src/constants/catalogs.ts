@@ -201,3 +201,16 @@ export function getTodayISO(): string {
 export function normalizePatrimonio(value: string): string {
   return value.trim().toLowerCase();
 }
+
+export function formatDateTimePtBR(isoStr: string): string {
+  if (!isoStr) return '—';
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return isoStr;
+  return d.toLocaleString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}

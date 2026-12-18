@@ -414,7 +414,9 @@ export async function fetchFullDatabaseFromCloud(): Promise<AppDatabase> {
 
   return {
     entradas,
+    devolucoes: [],
     saidas,
+    protocolosEnvio: [],
     assistencias,
     orcamentos,
     historico,

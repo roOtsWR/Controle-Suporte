@@ -4,12 +4,14 @@ import {
   AppDatabase,
   AppUser,
   AssistenciaRecord,
+  DevolucaoMaterial,
   EntradaMaterial,
   EquipmentStatus,
   GlobalSearchMatch,
   HistoryEntry,
   FieldChange,
   OrcamentoRecord,
+  ProtocoloEnvioRecord,
   SaidaMaterial,
 } from '../types/inventory';
 
@@ -17,7 +19,9 @@ const STORAGE_KEY = 'gestao_patrimonial_ti_db_v1';
 
 export const EMPTY_DATABASE: AppDatabase = {
   entradas: [],
+  devolucoes: [],
   saidas: [],
+  protocolosEnvio: [],
   assistencias: [],
   orcamentos: [],
   historico: [],
@@ -38,7 +42,9 @@ export function loadDatabase(): AppDatabase {
     const parsed = JSON.parse(raw) as Partial<AppDatabase>;
     return {
       entradas: Array.isArray(parsed.entradas) ? parsed.entradas : [],
+      devolucoes: Array.isArray(parsed.devolucoes) ? parsed.devolucoes : [],
       saidas: Array.isArray(parsed.saidas) ? parsed.saidas : [],
+      protocolosEnvio: Array.isArray(parsed.protocolosEnvio) ? parsed.protocolosEnvio : [],
       assistencias: Array.isArray(parsed.assistencias) ? parsed.assistencias : [],
       orcamentos: Array.isArray(parsed.orcamentos) ? parsed.orcamentos : [],
       historico: Array.isArray(parsed.historico) ? parsed.historico : [],
@@ -167,6 +173,39 @@ export function searchAllDatabase(db: AppDatabase, rawQuery: string): GlobalSear
     }
   }
 
+  for (const dev of db.devolucoes) {
+    const fields: { label: string; value: string }[] = [
+      { label: 'Ano', value: dev.ano },
+      { label: 'Mês', value: dev.mes },
+      { label: 'Protocolo de Devolução', value: dev.protocoloDevolucao },
+      { label: 'Equipamento', value: dev.equipamento },
+      { label: 'Patrimônio', value: dev.patrimonio },
+      { label: 'Descrição / Configuração', value: dev.descricao },
+      { label: 'Unidade', value: dev.unidade },
+      { label: 'Setor', value: dev.setor },
+      { label: 'Motivo da Devolução', value: dev.motivoDevolucao },
+      { label: 'Acompanha Algo', value: dev.acompanhaAlgo ? 'Sim' : 'Não' },
+      { label: 'Descrição do que Acompanha', value: dev.acompanhaDescricao },
+      { label: 'Status', value: dev.status || 'Devolução da unidade' },
+      { label: 'Criado por', value: dev.createdBy || '' },
+      { label: 'Editado por', value: dev.updatedBy || '' },
+    ];
+    const matchedFields = collectMatches(fields);
+    if (matchedFields.length > 0) {
+      results.push({
+        id: dev.id,
+        module: 'devolucao',
+        moduleLabel: 'Devolução',
+        title: `${dev.equipamento} · Patrimônio ${dev.patrimonio}`,
+        subtitle: `Protocolo ${dev.protocoloDevolucao} · ${dev.unidade} (${dev.setor})`,
+        patrimonio: dev.patrimonio,
+        status: 'devolucao',
+        matchedFields,
+        updatedAt: dev.updatedAt,
+      });
+    }
+  }
+
   for (const saida of db.saidas) {
     const fields: { label: string; value: string }[] = [
       { label: 'Patrimônio', value: saida.patrimonio },
@@ -268,6 +307,41 @@ export function searchAllDatabase(db: AppDatabase, rawQuery: string): GlobalSear
               : 'Em Análise',
         matchedFields,
         updatedAt: orc.updatedAt,
+      });
+    }
+  }
+
+  for (const proto of db.protocolosEnvio) {
+    const itensResumo = (proto.items || [])
+      .filter((it) => it.material || it.configuracao || it.servicoExecutado || it.numeroPatrimonio)
+      .map((it) =>
+        [it.material, it.numeroPatrimonio, it.configuracao, it.servicoExecutado]
+          .filter(Boolean)
+          .join(' · ')
+      )
+      .join(' | ');
+
+    const fields: { label: string; value: string }[] = [
+      { label: 'Protocolo Nº', value: proto.protocolCode },
+      { label: 'Unidade Remetente', value: proto.sedeRemetente },
+      { label: 'Unidade Destino', value: proto.sedeDestino },
+      { label: 'Itens Movimentados', value: itensResumo },
+      { label: 'Observações', value: proto.observacoes },
+      { label: 'Responsável Confecção', value: proto.createdByName },
+      { label: 'Motorista do Malote', value: proto.motoristaName },
+      { label: 'Criado por', value: proto.createdBy || '' },
+      { label: 'Editado por', value: proto.updatedBy || '' },
+    ];
+    const matchedFields = collectMatches(fields);
+    if (matchedFields.length > 0) {
+      results.push({
+        id: proto.id,
+        module: 'protocoloEnvio',
+        moduleLabel: 'Protocolo de envio',
+        title: `Protocolo Nº ${proto.protocolCode}`,
+        subtitle: `${proto.sedeRemetente || 'Remetente'} → ${proto.sedeDestino || 'Destino'} · ${(proto.items || []).filter((i) => i.material || i.numeroPatrimonio).length} item(ns)`,
+        matchedFields,
+        updatedAt: proto.updatedAt,
       });
     }
   }
@@ -493,7 +567,9 @@ export function createDemoDatabase(existingUsers?: AppUser[], actorName = 'Siste
 
   return {
     entradas,
+    devolucoes: [],
     saidas,
+    protocolosEnvio: [],
     assistencias,
     orcamentos,
     historico,
@@ -545,6 +621,33 @@ export function buildEntradaDiff(
     { label: 'Unidade', oldVal: prev.unidade, newVal: next.unidade },
     { label: 'Setor', oldVal: prev.setor, newVal: next.setor },
     { label: 'Defeito Relatado', oldVal: prev.defeitoRelatado, newVal: next.defeitoRelatado },
+    {
+      label: 'Acompanha Algo',
+      oldVal: prev.acompanhaAlgo ? 'Sim' : 'Não',
+      newVal: next.acompanhaAlgo ? 'Sim' : 'Não',
+    },
+    {
+      label: 'Descrição do que Acompanha',
+      oldVal: prev.acompanhaDescricao,
+      newVal: next.acompanhaDescricao,
+    },
+  ]);
+}
+
+export function buildDevolucaoDiff(
+  prev: DevolucaoMaterial,
+  next: Omit<DevolucaoMaterial, 'id' | 'createdAt' | 'updatedAt'>
+): FieldChange[] {
+  return diffRecordFields([
+    { label: 'Ano', oldVal: prev.ano, newVal: next.ano },
+    { label: 'Mês', oldVal: prev.mes, newVal: next.mes },
+    { label: 'Protocolo de Devolução', oldVal: prev.protocoloDevolucao, newVal: next.protocoloDevolucao },
+    { label: 'Equipamento', oldVal: prev.equipamento, newVal: next.equipamento },
+    { label: 'Patrimônio', oldVal: prev.patrimonio, newVal: next.patrimonio },
+    { label: 'Descrição / Configuração', oldVal: prev.descricao, newVal: next.descricao },
+    { label: 'Unidade', oldVal: prev.unidade, newVal: next.unidade },
+    { label: 'Setor', oldVal: prev.setor, newVal: next.setor },
+    { label: 'Motivo da Devolução', oldVal: prev.motivoDevolucao, newVal: next.motivoDevolucao },
     {
       label: 'Acompanha Algo',
       oldVal: prev.acompanhaAlgo ? 'Sim' : 'Não',

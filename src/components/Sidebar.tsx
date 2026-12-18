@@ -5,10 +5,12 @@ import {
   Calculator,
   Download,
   FileSpreadsheet,
+  FileText,
   LayoutDashboard,
   LogOut,
   Search,
   Shield,
+  Undo2,
   Upload,
   Users,
   Wrench,
@@ -65,10 +67,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
       count: pendentesCount > 0 ? pendentesCount : undefined,
     },
     {
+      id: 'devolucao',
+      label: 'Devolução',
+      icon: <Undo2 className="h-4 w-4 shrink-0" />,
+      count: db.devolucoes.length > 0 ? db.devolucoes.length : undefined,
+    },
+    {
       id: 'saida',
       label: 'Saída de Material',
       icon: <ArrowUpFromLine className="h-4 w-4 shrink-0" />,
       count: db.saidas.length > 0 ? db.saidas.length : undefined,
+    },
+    {
+      id: 'protocoloEnvio',
+      label: 'Protocolo de envio',
+      icon: <FileText className="h-4 w-4 shrink-0" />,
+      count: db.protocolosEnvio.length > 0 ? db.protocolosEnvio.length : undefined,
     },
     {
       id: 'assistencias',
@@ -233,12 +247,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      <aside className="hidden lg:block lg:w-64 lg:shrink-0 border-r border-neutral-800 bg-neutral-950">
+      <aside className="no-print hidden lg:block lg:w-64 lg:shrink-0 border-r border-neutral-800 bg-neutral-950">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
       </aside>
 
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div className="no-print fixed inset-0 z-50 flex lg:hidden">
           <div
             className="fixed inset-0 bg-black/70 backdrop-blur-xs"
             onClick={onCloseMobile}

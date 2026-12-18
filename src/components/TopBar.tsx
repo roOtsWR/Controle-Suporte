@@ -19,7 +19,9 @@ interface TopBarProps {
 const SECTION_TITLES: Record<AppSection, string> = {
   dashboard: 'Dashboard Operacional',
   entrada: 'Entrada de Material',
+  devolucao: 'Devolução',
   saida: 'Saída de Material',
+  protocoloEnvio: 'Protocolo de envio',
   assistencias: 'Assistências Técnicas',
   orcamentos: 'Orçamentos e Cotações',
   pesquisa: 'Pesquisa Geral em Todos os Campos',

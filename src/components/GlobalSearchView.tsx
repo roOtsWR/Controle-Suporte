@@ -14,7 +14,9 @@ interface GlobalSearchViewProps {
 const MODULE_FILTERS: { id: 'all' | AppSection; label: string }[] = [
   { id: 'all', label: 'Todos os Módulos' },
   { id: 'entrada', label: 'Entrada de Material' },
+  { id: 'devolucao', label: 'Devolução' },
   { id: 'saida', label: 'Saída de Material' },
+  { id: 'protocoloEnvio', label: 'Protocolo de envio' },
   { id: 'assistencias', label: 'Assistências' },
   { id: 'orcamentos', label: 'Orçamentos' },
 ];
@@ -36,7 +38,9 @@ export const GlobalSearchView: React.FC<GlobalSearchViewProps> = ({
 
   const totalRecords =
     db.entradas.length +
+    db.devolucoes.length +
     db.saidas.length +
+    db.protocolosEnvio.length +
     db.assistencias.length +
     db.orcamentos.length;
 
@@ -113,8 +117,8 @@ export const GlobalSearchView: React.FC<GlobalSearchViewProps> = ({
             Digite um termo acima para pesquisar em {totalRecords} registros salvos
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-neutral-400">
-            A busca analisa todos os campos preenchidos e editados em Entrada, Saída, Assistências e
-            Orçamentos.
+            A busca analisa todos os campos preenchidos e editados em Entrada, Devolução, Saída,
+            Protocolo de envio, Assistências e Orçamentos.
           </p>
         </div>
       ) : filteredMatches.length === 0 ? (
@@ -149,8 +153,9 @@ export const GlobalSearchView: React.FC<GlobalSearchViewProps> = ({
                   {match.status &&
                   (match.status === 'pendente' ||
                     match.status === 'assistencia' ||
-                    match.status === 'concluido') ? (
-                    <StatusBadge status={match.status as EquipmentStatus} compact />
+                    match.status === 'concluido' ||
+                    match.status === 'devolucao') ? (
+                    <StatusBadge status={match.status as EquipmentStatus | 'devolucao'} compact />
                   ) : match.status ? (
                     <span className="font-medium text-slate-700 dark:text-neutral-300">{match.status}</span>
                   ) : null}
