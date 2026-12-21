@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Eye, Pencil, Plus, RotateCcw, Search, Tag, Trash2 } from 'lucide-react';
+import { Check, Eye, FileText, Pencil, Plus, RotateCcw, Search, Tag, Trash2 } from 'lucide-react';
 import {
   formatDateBR,
   formatRecordIdentifier,
@@ -39,6 +39,7 @@ interface SaidaViewProps {
   ) => Promise<void>;
   onDeleteEtiquetaLog?: (id: string) => void;
   onNotify?: (msg: string) => void;
+  onSendToProtocolo: (saida: SaidaMaterial) => void;
 }
 
 const getInitialSaidaForm = () => ({
@@ -66,6 +67,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
   onLogEtiquetasPrinted,
   onDeleteEtiquetaLog,
   onNotify,
+  onSendToProtocolo,
 }) => {
   const [form, setForm] = useState(getInitialSaidaForm);
   const [matchedEntradaInfo, setMatchedEntradaInfo] = useState<{
@@ -73,6 +75,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
     defeitoRelatado: string;
   } | null>(null);
   const [activeEtiquetaContext, setActiveEtiquetaContext] = useState<EtiquetaPrefillData | null>(null);
+  const [lastSavedSaida, setLastSavedSaida] = useState<SaidaMaterial | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [previewItem, setPreviewItem] = useState<SaidaMaterial | null>(null);
@@ -307,6 +310,14 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
       cfg: savedPayload.descricao,
       loc: [savedPayload.unidade, savedPayload.setor].filter(Boolean).join(' - '),
       data: savedPayload.dataSaida,
+    });
+
+    const nowIso = new Date().toISOString();
+    setLastSavedSaida({
+      id: editingSaida?.id || 'saved-preview',
+      ...savedPayload,
+      createdAt: editingSaida?.createdAt || nowIso,
+      updatedAt: nowIso,
     });
 
     if (!editingSaida) {
@@ -646,6 +657,42 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
         </form>
       </section>
 
+      {lastSavedSaida && (
+        <div className="flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50 px-5 py-3.5 text-xs text-blue-900 dark:border-blue-800/70 dark:bg-blue-950/40 dark:text-blue-200 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-semibold">
+              Saída salva ({lastSavedSaida.equipamento} ·{' '}
+              {formatRecordIdentifier(lastSavedSaida.patrimonio, lastSavedSaida.numeroSerie)})
+            </p>
+            <p className="text-[11px] text-blue-800/80 dark:text-blue-300/80 mt-0.5">
+              Deseja incluir este equipamento direto na guia de transporte para a unidade{' '}
+              <strong>{lastSavedSaida.unidade}</strong>?
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const target = lastSavedSaida;
+                setLastSavedSaida(null);
+                onSendToProtocolo(target);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-800 transition-colors whitespace-nowrap"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              <span>Enviar p/ Protocolo de Envio</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setLastSavedSaida(null)}
+              className="rounded-lg border border-blue-300 px-2.5 py-1.5 text-xs font-medium text-blue-800 hover:bg-blue-100 dark:border-blue-700 dark:text-blue-200 dark:hover:bg-blue-900/50"
+            >
+              Fechar
+            </button>
+          </div>
+        </div>
+      )}
+
       <div ref={etiquetaRef}>
         <EtiquetaPimacoPanel
           prefillData={etiquetaPrefillData}
@@ -782,6 +829,15 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                           </button>
                           <button
                             type="button"
+                            onClick={() => onSendToProtocolo(saida)}
+                            title="Incluir este equipamento no Protocolo de Envio"
+                            className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-medium text-blue-700 hover:bg-blue-100 dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60"
+                          >
+                            <FileText className="h-3 w-3" />
+                            <span>Protocolo</span>
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => {
                               onSelectForEdit(saida);
                               window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -894,18 +950,32 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
         }
         extraActions={
           previewItem ? (
-            <button
-              type="button"
-              onClick={() => {
-                const target = previewItem;
-                setPreviewItem(null);
-                handleOpenEtiquetaFromRow(target);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300"
-            >
-              <Tag className="h-3.5 w-3.5" />
-              <span>Etiqueta</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = previewItem;
+                  setPreviewItem(null);
+                  handleOpenEtiquetaFromRow(target);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300"
+              >
+                <Tag className="h-3.5 w-3.5" />
+                <span>Etiqueta</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = previewItem;
+                  setPreviewItem(null);
+                  onSendToProtocolo(target);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-md border border-blue-300 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-800 hover:bg-blue-100 dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-300"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                <span>Enviar p/ Protocolo</span>
+              </button>
+            </>
           ) : undefined
         }
         onEdit={

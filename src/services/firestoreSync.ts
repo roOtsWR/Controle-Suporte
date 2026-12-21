@@ -38,6 +38,7 @@ import {
   FieldChange,
   HistoryEntry,
   HistoryModule,
+  OrcamentoItem,
   OrcamentoRecord,
   ProtocolItem,
   ProtocoloEnvioRecord,
@@ -87,6 +88,15 @@ const sanitizeProtocolItems = (items: ProtocolItem[]): ProtocolItem[] =>
     configuracao: clip(it.configuracao, 1000),
     servicoExecutado: clip(it.servicoExecutado, 1000),
     numeroPatrimonio: clip(it.numeroPatrimonio, 100),
+  }));
+
+const sanitizeOrcamentoItems = (items?: OrcamentoItem[]): OrcamentoItem[] =>
+  (items || []).slice(0, 100).map((it) => ({
+    id: sanitizeId(it.id || generateId()),
+    descricao: clip(it.descricao, 1000),
+    quantidade: clip(it.quantidade, 32) || '1',
+    valorUnitario: clip(it.valorUnitario, 60),
+    subtotal: clip(it.subtotal, 60),
   }));
 
 export function toFirestoreEntrada(item: EntradaMaterial, ownerUid: string) {
@@ -213,11 +223,25 @@ export function toFirestoreOrcamento(item: OrcamentoRecord, ownerUid: string) {
   return {
     id: sanitizeId(item.id),
     data: clip(item.data, 32) || '-',
+    tipoOrdem:
+      item.tipoOrdem === 'Ordem de Compra'
+        ? ('Ordem de Compra' as const)
+        : ('Ordem de Serviço' as const),
     ordemServico: clip(item.ordemServico, 100) || '-',
     fornecedor: clip(item.fornecedor, 150) || '-',
-    cotacaoNumero: clip(item.cotacaoNumero, 100) || '-',
+    cotacaoNumero: clip(item.cotacaoNumero, 100),
     patrimonio: clip(item.patrimonio, 100),
     numeroSerie: clip(item.numeroSerie, 100),
+    solicitante: clip(item.solicitante, 150),
+    responsavel: clip(item.responsavel, 150),
+    setor: clip(item.setor, 150),
+    unidade: clip(item.unidade, 150),
+    cnpj: clip(item.cnpj, 60),
+    quantidade: clip(item.quantidade, 32),
+    valorUnitario: clip(item.valorUnitario, 60),
+    frete: clip(item.frete, 60),
+    descricao: clip(item.descricao, 2000),
+    itens: sanitizeOrcamentoItems(item.itens),
     valor: clip(item.valor, 60) || '0,00',
     enviadoEmail: Boolean(item.enviadoEmail),
     autorizadoRegional: Boolean(item.autorizadoRegional),
@@ -1422,57 +1446,100 @@ export async function saveOrcamentoCloud(
   actorUid: string,
   editing?: OrcamentoRecord | null
 ): Promise<{ ok: boolean; error?: string; syncedAssistencia?: boolean }> {
-  const dataStr = (data.data || '').trim();
+  const dataStr = (data.data || '').trim() || new Date().toISOString().slice(0, 10);
+  const tipoOrdem =
+    data.tipoOrdem === 'Ordem de Compra'
+      ? ('Ordem de Compra' as const)
+      : ('Ordem de Serviço' as const);
   const os = (data.ordemServico || '').trim();
   const fornecedor = (data.fornecedor || '').trim();
   const cotacao = (data.cotacaoNumero || '').trim();
   const valor = (data.valor || '').trim();
+  const descricao = (data.descricao || '').trim();
 
-  if (!dataStr || !os || !fornecedor || !cotacao || !valor) {
+  const itens = sanitizeOrcamentoItems(data.itens);
+  const hasAnyItemDesc = itens.some((it) => it.descricao.trim() !== '');
+
+  if (!fornecedor || !valor || (!os && !cotacao && !descricao && !hasAnyItemDesc)) {
     return {
       ok: false,
-      error: 'Preencha todos os 5 campos obrigatórios (Data, Ordem de Serviço, Fornecedor, Cotação N° e Valor).',
+      error:
+        'Preencha pelo menos Fornecedor, Valor Total e informe um item/descrição, Ordem (OS/OC) ou Cotação N°.',
     };
   }
 
-  const dup = db.orcamentos.find(
-    (o) =>
-      o.id !== editing?.id &&
-      o.cotacaoNumero.trim().toLowerCase() === cotacao.toLowerCase() &&
-      o.fornecedor.trim().toLowerCase() === fornecedor.toLowerCase()
-  );
-  if (dup) {
-    return {
-      ok: false,
-      error: `Já existe um orçamento salvo para o fornecedor "${fornecedor}" com a cotação "${cotacao}".`,
-    };
+  const effectiveOs = os || 'S/N';
+  const summaryDescricao =
+    descricao ||
+    itens
+      .map((it) => it.descricao.trim())
+      .filter(Boolean)
+      .join(' · ');
+
+  if (cotacao && cotacao !== '-') {
+    const dup = db.orcamentos.find(
+      (o) =>
+        o.id !== editing?.id &&
+        o.cotacaoNumero.trim().toLowerCase() === cotacao.toLowerCase() &&
+        o.fornecedor.trim().toLowerCase() === fornecedor.toLowerCase()
+    );
+    if (dup) {
+      return {
+        ok: false,
+        error: `Já existe um orçamento salvo para o fornecedor "${fornecedor}" com a cotação "${cotacao}".`,
+      };
+    }
   }
 
   const now = new Date().toISOString();
   const batch = writeBatch(firestore);
   const cleanPayload = {
     data: dataStr,
-    ordemServico: os,
+    tipoOrdem,
+    ordemServico: effectiveOs,
     fornecedor,
     cotacaoNumero: cotacao,
     patrimonio: (data.patrimonio || '').trim(),
     numeroSerie: (data.numeroSerie || '').trim(),
+    solicitante: (data.solicitante || '').trim() || actorName,
+    responsavel: (data.responsavel || '').trim(),
+    setor: (data.setor || '').trim(),
+    unidade: (data.unidade || '').trim(),
+    cnpj: (data.cnpj || '').trim(),
+    quantidade: (data.quantidade || '').trim(),
+    valorUnitario: (data.valorUnitario || '').trim(),
+    frete: (data.frete || '').trim(),
+    descricao: summaryDescricao,
+    itens,
     valor,
     enviadoEmail: Boolean(data.enviadoEmail),
     autorizadoRegional: Boolean(data.autorizadoRegional),
     autorizadoFornecedor: Boolean(data.autorizadoFornecedor),
   };
 
+  const titleSuffix = cotacao || effectiveOs;
+
   if (editing) {
     const id = sanitizeId(editing.id);
     const diffs = buildOrcamentoDiff(editing, cleanPayload);
     batch.update(doc(firestore, 'orcamentos', id), {
       data: clip(cleanPayload.data, 32),
+      tipoOrdem: cleanPayload.tipoOrdem,
       ordemServico: clip(cleanPayload.ordemServico, 100),
       fornecedor: clip(cleanPayload.fornecedor, 150),
       cotacaoNumero: clip(cleanPayload.cotacaoNumero, 100),
       patrimonio: clip(cleanPayload.patrimonio, 100),
       numeroSerie: clip(cleanPayload.numeroSerie, 100),
+      solicitante: clip(cleanPayload.solicitante, 150),
+      responsavel: clip(cleanPayload.responsavel, 150),
+      setor: clip(cleanPayload.setor, 150),
+      unidade: clip(cleanPayload.unidade, 150),
+      cnpj: clip(cleanPayload.cnpj, 60),
+      quantidade: clip(cleanPayload.quantidade, 32),
+      valorUnitario: clip(cleanPayload.valorUnitario, 60),
+      frete: clip(cleanPayload.frete, 60),
+      descricao: clip(cleanPayload.descricao, 2000),
+      itens: cleanPayload.itens,
       valor: clip(cleanPayload.valor, 60),
       enviadoEmail: cleanPayload.enviadoEmail,
       autorizadoRegional: cleanPayload.autorizadoRegional,
@@ -1484,7 +1551,7 @@ export async function saveOrcamentoCloud(
       'orcamentos',
       id,
       'editado',
-      `${fornecedor} · ${cotacao}`,
+      `${fornecedor} · ${titleSuffix}`,
       actorName,
       actorUid,
       diffs.length > 0 ? diffs : [{ field: 'Registro', from: 'Salvo', to: 'Regravado' }],
@@ -1506,12 +1573,12 @@ export async function saveOrcamentoCloud(
       'orcamentos',
       id,
       'criado',
-      `${fornecedor} · ${cotacao}`,
+      `${fornecedor} · ${titleSuffix}`,
       actorName,
       actorUid,
       [
-        { field: 'Ordem de Serviço', from: '', to: os },
-        { field: 'Valor', from: '', to: valor },
+        { field: cleanPayload.tipoOrdem, from: '', to: effectiveOs },
+        { field: 'Valor Total', from: '', to: valor },
       ],
       now
     );
@@ -1871,11 +1938,22 @@ export async function uploadFullDatabaseToCloud(
         id,
         data: {
           data: full.data,
+          tipoOrdem: full.tipoOrdem,
           ordemServico: full.ordemServico,
           fornecedor: full.fornecedor,
           cotacaoNumero: full.cotacaoNumero,
           patrimonio: full.patrimonio,
           numeroSerie: full.numeroSerie,
+          solicitante: full.solicitante,
+          responsavel: full.responsavel,
+          setor: full.setor,
+          unidade: full.unidade,
+          cnpj: full.cnpj,
+          quantidade: full.quantidade,
+          valorUnitario: full.valorUnitario,
+          frete: full.frete,
+          descricao: full.descricao,
+          itens: full.itens,
           valor: full.valor,
           enviadoEmail: full.enviadoEmail,
           autorizadoRegional: full.autorizadoRegional,

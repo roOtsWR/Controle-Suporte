@@ -138,34 +138,6 @@ function buildTourSteps(isMaster: boolean): TourStep[] {
       tip: 'Atalho rápido: o botão vermelho "Nova Entrada" no topo abre esta tela de qualquer lugar.',
     },
     {
-      id: 'devolucao',
-      shortLabel: 'Devolução',
-      section: 'devolucao',
-      title: 'Devolução da Unidade',
-      purpose:
-        'Registrar equipamentos devolvidos em definitivo ao TI (por troca, encerramento de setor ou item ocioso), sem previsão de retorno como conserto.',
-      howItWorks:
-        'Diferente da Entrada (que abre chamado de manutenção), aqui o equipamento fica catalogado como devolução da unidade, também com suporte a vários itens por protocolo.',
-      fields: [
-        {
-          name: 'Ano, Mês e Nº do Protocolo',
-          desc: 'Identificam o documento de devolução entregue pela unidade.',
-        },
-        {
-          name: 'Patrimônio ou Número de Série',
-          desc: 'Informe ao menos um identificador para rastrear o equipamento devolvido.',
-        },
-        {
-          name: 'Motivo da Devolução',
-          desc: 'Registre por que o item voltou (ex.: substituição, equipamento ocioso, setor desativado).',
-        },
-        {
-          name: 'Acompanha algo?',
-          desc: 'Documenta acessórios entregues junto (cabos, fontes, controles, maletas).',
-        },
-      ],
-    },
-    {
       id: 'assistencias',
       shortLabel: 'Assistências',
       section: 'assistencias',
@@ -196,7 +168,7 @@ function buildTourSteps(isMaster: boolean): TourStep[] {
           desc: 'Defina se o reparo está Pendente, Conserto realizado ou Sem conserto, e se está Na autorizada ou Recebido.',
         },
       ],
-      tip: 'Quando o equipamento voltar da autorizada, clique no botão "Saída" direto na linha da tabela.',
+      tip: 'Use os botões "Orçamento" ou "Saída" direto na linha da tabela para preencher o próximo módulo com um clique.',
     },
     {
       id: 'orcamentos',
@@ -204,27 +176,32 @@ function buildTourSteps(isMaster: boolean): TourStep[] {
       section: 'orcamentos',
       title: 'Orçamentos',
       purpose:
-        'Controlar cotações de reparo enviadas pelos fornecedores e acompanhar as etapas de aprovação financeira.',
+        'Criar e imprimir Ordens de Serviço ou Ordens de Compra, controlar cotações com vários itens e acompanhar cada etapa de aprovação — com ou sem equipamento cadastrado.',
       howItWorks:
-        'Cadastre o orçamento recebido e use os checklists diretamente na tabela para marcar o andamento sem precisar reabrir o formulário.',
+        'Escolha entre ORDEM DE SERVIÇO ou ORDEM DE COMPRA, preencha os dados manualmente ou vincule por Patrimônio/Nº de Série, adicione os itens e clique em "Imprimir" ou "Salvar Orçamento". Na tabela abaixo, acompanhe o Status Atual e avance as etapas com um clique.',
       fields: [
         {
-          name: 'Data, OS, Fornecedor, Cotação N° e Valor',
-          desc: 'Dados comerciais da proposta recebida para conserto.',
+          name: 'Tipo de Ordem (OS ou OC)',
+          desc: 'Define se o documento é ORDEM DE SERVIÇO ou ORDEM DE COMPRA, destacado no topo da folha ao imprimir.',
         },
         {
-          name: 'Patrimônio e Número de Série (Opcionais)',
-          desc: 'Se informados e já houver assistência aberta para o mesmo aparelho, a OS e o Valor são gravados automaticamente em Assistências.',
+          name: 'Solicitante, Responsável, Unidade, CNPJ e Setor',
+          desc: 'O Solicitante já inicia com o usuário logado. Selecionar a Unidade preenche o CNPJ automaticamente (e vice-versa).',
         },
         {
-          name: 'Enviado e-mail',
-          desc: 'Marca que a cotação já foi encaminhada para análise por e-mail.',
+          name: 'Patrimônio / Nº de Série (Opcionais)',
+          desc: 'Opcional para compras avulsas. Se informado e já existir no sistema, puxa Unidade/Setor e sincroniza OS e Valor em Assistências.',
         },
         {
-          name: 'Autorizado regional / Autorizado fornecedor',
-          desc: 'Checkboxes clicáveis na tabela para confirmar a aprovação da regional e o aval para o fornecedor executar.',
+          name: 'Itens do Orçamento, Frete e Valor Total',
+          desc: 'Clique em "Adicionar Item" para incluir vários modelos, peças ou serviços diferentes. Os subtotais e o Frete são somados automaticamente.',
+        },
+        {
+          name: 'Etapas, Status Atual e Filtros',
+          desc: 'Marque 1. E-mail (enviado), 2. Regional (gerente aprovou) e 3. Fornecedor (liberado). A coluna Status Atual e os filtros do topo mostram em que fase cada orçamento está — clicar nas caixas atualiza o mesmo registro na hora.',
         },
       ],
+      tip: 'Você pode usar a tela apenas para preencher e clicar em "Imprimir" sem cadastrar equipamento antes, ou salvar para acompanhar a aprovação até o fornecedor.',
     },
     {
       id: 'saida',
@@ -253,6 +230,7 @@ function buildTourSteps(isMaster: boolean): TourStep[] {
           desc: 'Se a configuração impressa diferir do cadastro, o sistema alerta para atualizar no inventário e grava toda impressão no histórico.',
         },
       ],
+      tip: 'Logo após salvar a Saída (ou pelo botão "Protocolo" na tabela), você pode enviar o equipamento direto para a guia do Protocolo de Envio.',
     },
     {
       id: 'protocoloEnvio',
@@ -283,6 +261,34 @@ function buildTourSteps(isMaster: boolean): TourStep[] {
       ],
     },
     {
+      id: 'devolucao',
+      shortLabel: 'Devolução',
+      section: 'devolucao',
+      title: 'Devolução da Unidade',
+      purpose:
+        'Registrar equipamentos devolvidos em definitivo ao TI (por troca, encerramento de setor ou item ocioso), sem previsão de retorno como conserto.',
+      howItWorks:
+        'Diferente da Entrada (que abre chamado de manutenção), aqui o equipamento fica catalogado como devolução da unidade, também com suporte a vários itens por protocolo.',
+      fields: [
+        {
+          name: 'Ano, Mês e Nº do Protocolo',
+          desc: 'Identificam o documento de devolução entregue pela unidade.',
+        },
+        {
+          name: 'Patrimônio ou Número de Série',
+          desc: 'Informe ao menos um identificador para rastrear o equipamento devolvido.',
+        },
+        {
+          name: 'Motivo da Devolução',
+          desc: 'Registre por que o item voltou (ex.: substituição, equipamento ocioso, setor desativado).',
+        },
+        {
+          name: 'Acompanha algo?',
+          desc: 'Documenta acessórios entregues junto (cabos, fontes, controles, maletas).',
+        },
+      ],
+    },
+    {
       id: 'pesquisa',
       shortLabel: 'Pesquisa',
       section: 'pesquisa',
@@ -293,8 +299,8 @@ function buildTourSteps(isMaster: boolean): TourStep[] {
         'A barra de pesquisa no topo funciona de qualquer tela: basta digitar um termo para buscar em Entradas, Devoluções, Saídas, Assistências, Orçamentos e Protocolos.',
       fields: [
         {
-          name: 'Barra de Pesquisa Global (Topo)',
-          desc: 'Busca por patrimônio, número de série, nome do computador, protocolo, OS, unidade ou defeito. Clique no resultado para abrir o registro.',
+          name: 'Barra de Pesquisa Global e Visualização Rápida',
+          desc: 'Busca por patrimônio, número de série, nome do computador, protocolo, OS, unidade ou defeito. Clique em "Visualizar" para conferir os detalhes completos ou em "Abrir / Editar" para ir direto ao registro.',
         },
         {
           name: 'Histórico Detalhado',
@@ -313,7 +319,7 @@ function buildTourSteps(isMaster: boolean): TourStep[] {
             ]
           : []),
       ],
-      tip: 'Você pode reabrir este tour a qualquer momento clicando em "Como usar" no topo ou na barra lateral.',
+      tip: 'Você pode reabrir este tour a qualquer momento clicando em "Como usar" na barra superior.',
     },
   ];
 }

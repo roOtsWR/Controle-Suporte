@@ -3,8 +3,6 @@ import {
   ArrowRight,
   ArrowUpFromLine,
   Clock,
-  Download,
-  FileSpreadsheet,
   FileText,
   Package,
   Pencil,
@@ -29,6 +27,7 @@ import {
 import { getEntradaStatus } from '../services/storage';
 import { AppDatabase, AppSection, EntradaMaterial, EquipmentStatus } from '../types/inventory';
 import { StatusBadge } from './StatusBadge';
+import { TablePagination, usePagination } from './TablePagination';
 
 interface DashboardViewProps {
   db: AppDatabase;
@@ -36,9 +35,6 @@ interface DashboardViewProps {
   onEditEntrada: (entrada: EntradaMaterial) => void;
   onSendToAssistencia: (patrimonio: string) => void;
   onSendToSaida: (patrimonio: string) => void;
-  onExportJSON: () => void;
-  onExportCSV: () => void;
-  isMaster?: boolean;
 }
 
 type AttentionScope = 'all' | 'pendente' | 'assistencia';
@@ -50,9 +46,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onEditEntrada,
   onSendToAssistencia,
   onSendToSaida,
-  onExportJSON,
-  onExportCSV,
-  isMaster = false,
 }) => {
   const [statusFilter, setStatusFilter] = useState<'all' | EquipmentStatus>('all');
   const [attentionScope, setAttentionScope] = useState<AttentionScope>('all');
@@ -175,21 +168,33 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const orcamentosStats = useMemo(() => {
     let totalValor = 0;
     let valorAprovado = 0;
-    let pendentesAutorizacao = 0;
+    let aguardandoEnvio = 0;
+    let aguardandoRegional = 0;
+    let liberarFornecedor = 0;
+    let autorizados = 0;
+
     for (const orc of db.orcamentos) {
       const val = parseCurrencyValue(orc.valor);
       totalValor += val;
-      if (orc.autorizadoRegional && orc.autorizadoFornecedor) {
+      if (orc.autorizadoFornecedor) {
+        autorizados += 1;
         valorAprovado += val;
+      } else if (orc.autorizadoRegional) {
+        liberarFornecedor += 1;
+      } else if (orc.enviadoEmail) {
+        aguardandoRegional += 1;
       } else {
-        pendentesAutorizacao += 1;
+        aguardandoEnvio += 1;
       }
     }
     return {
       total: db.orcamentos.length,
       totalValor,
       valorAprovado,
-      pendentesAutorizacao,
+      aguardandoEnvio,
+      aguardandoRegional,
+      liberarFornecedor,
+      autorizados,
     };
   }, [db.orcamentos]);
 
@@ -318,6 +323,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     });
   }, [entriesWithStatus, statusFilter, unidadeFilter, quickFilter]);
 
+  const queuePagination = usePagination(
+    filteredQueue,
+    'dashboard_equipamentos',
+    `${statusFilter}::${unidadeFilter}::${quickFilter}`
+  );
+
   const pct = (value: number) =>
     counts.total > 0 ? Math.round((value / counts.total) * 100) : 0;
 
@@ -400,41 +411,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Top Executive Summary Header + Export */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-0.5">
-          <p className="text-xs font-medium text-slate-500 dark:text-neutral-400">
-            Colégio Antares · {unidades.length}{' '}
-            {unidades.length === 1 ? 'unidade ativa' : 'unidades ativas'}
-            {db.protocolosEnvio.length > 0 && (
-              <>
-                {' '}
-                · {db.protocolosEnvio.length}{' '}
-                {db.protocolosEnvio.length === 1 ? 'protocolo emitido' : 'protocolos emitidos'}
-              </>
-            )}
-          </p>
-        </div>
-        {isMaster && (
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onExportCSV}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-slate-400 hover:text-slate-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800 transition-colors whitespace-nowrap"
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5 text-red-700 dark:text-red-400" />
-              <span>Exportar CSV</span>
-            </button>
-            <button
-              type="button"
-              onClick={onExportJSON}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-slate-400 hover:text-slate-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800 transition-colors whitespace-nowrap"
-            >
-              <Download className="h-3.5 w-3.5 text-slate-600 dark:text-neutral-400" />
-              <span>Backup JSON</span>
-            </button>
-          </div>
-        )}
+      {/* Top Executive Summary Header */}
+      <div className="space-y-0.5">
+        <p className="text-xs font-medium text-slate-500 dark:text-neutral-400">
+          Colégio Antares · {unidades.length}{' '}
+          {unidades.length === 1 ? 'unidade ativa' : 'unidades ativas'}
+          {db.protocolosEnvio.length > 0 && (
+            <>
+              {' '}
+              · {db.protocolosEnvio.length}{' '}
+              {db.protocolosEnvio.length === 1 ? 'protocolo emitido' : 'protocolos emitidos'}
+            </>
+          )}
+        </p>
       </div>
 
       {/* Block 1: 5 Clean Executive KPIs */}
@@ -962,32 +951,65 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           {/* Orçamentos Compact Summary */}
-          <div className="p-5 flex items-center justify-between gap-4">
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-slate-500 dark:text-neutral-400">
-                Orçamentos
-              </p>
-              <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
-                {formatCurrencyBRL(orcamentosStats.totalValor)}
-              </p>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-neutral-400 tabular-nums">
-                {orcamentosStats.pendentesAutorizacao}{' '}
-                {orcamentosStats.pendentesAutorizacao === 1
-                  ? 'aguardando autorização'
-                  : 'aguardando autorizações'}
-                {orcamentosStats.valorAprovado > 0
-                  ? ` · ${formatCurrencyBRL(orcamentosStats.valorAprovado)} aprovado`
-                  : ''}
-              </p>
+          <div className="p-5 space-y-3">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-slate-500 dark:text-neutral-400">
+                  Orçamentos ({orcamentosStats.total})
+                </p>
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
+                  {formatCurrencyBRL(orcamentosStats.totalValor)}
+                </p>
+                {orcamentosStats.valorAprovado > 0 && (
+                  <p className="mt-0.5 text-[11px] text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">
+                    {formatCurrencyBRL(orcamentosStats.valorAprovado)} autorizado ao fornecedor
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('orcamentos')}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:border-red-300 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-700 dark:hover:text-red-400 transition-colors whitespace-nowrap shrink-0"
+              >
+                <span>Abrir</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('orcamentos')}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:border-red-300 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-700 dark:hover:text-red-400 transition-colors whitespace-nowrap shrink-0"
-            >
-              <span>Abrir</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
+
+            <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+              <div className="flex items-center justify-between rounded-md border border-slate-200 bg-slate-50 px-2 py-1 dark:border-neutral-800 dark:bg-neutral-950">
+                <span className="text-slate-600 dark:text-neutral-400 truncate">
+                  Aguard. envio
+                </span>
+                <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-neutral-100 ml-1.5">
+                  {orcamentosStats.aguardandoEnvio}
+                </span>
+              </div>
+              <div className="flex items-center justify-between rounded-md border border-amber-200 bg-amber-50/70 px-2 py-1 dark:border-amber-900/60 dark:bg-amber-950/30">
+                <span className="text-amber-800 dark:text-amber-300 truncate">
+                  Com Regional
+                </span>
+                <span className="font-mono font-semibold tabular-nums text-amber-900 dark:text-amber-200 ml-1.5">
+                  {orcamentosStats.aguardandoRegional}
+                </span>
+              </div>
+              <div className="flex items-center justify-between rounded-md border border-blue-200 bg-blue-50/70 px-2 py-1 dark:border-blue-900/60 dark:bg-blue-950/30">
+                <span className="text-blue-800 dark:text-blue-300 truncate">
+                  Liberar Fornec.
+                </span>
+                <span className="font-mono font-semibold tabular-nums text-blue-900 dark:text-blue-200 ml-1.5">
+                  {orcamentosStats.liberarFornecedor}
+                </span>
+              </div>
+              <div className="flex items-center justify-between rounded-md border border-emerald-200 bg-emerald-50/70 px-2 py-1 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+                <span className="text-emerald-800 dark:text-emerald-300 truncate">
+                  Autorizados
+                </span>
+                <span className="font-mono font-semibold tabular-nums text-emerald-900 dark:text-emerald-200 ml-1.5">
+                  {orcamentosStats.autorizados}
+                </span>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -1079,7 +1101,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200/80 dark:divide-neutral-800 text-sm">
-                    {filteredQueue.map(({ entrada, status }) => (
+                    {queuePagination.paginatedItems.map(({ entrada, status }) => (
                       <tr
                         key={entrada.id}
                         className="hover:bg-slate-50 dark:hover:bg-neutral-800/40 transition-colors"
@@ -1148,6 +1170,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </table>
               </div>
             )}
+
+            <TablePagination
+              totalItems={queuePagination.totalItems}
+              startIndex={queuePagination.startIndex}
+              endIndex={queuePagination.endIndex}
+              currentPage={queuePagination.currentPage}
+              totalPages={queuePagination.totalPages}
+              pageSize={queuePagination.pageSize}
+              onChangePage={queuePagination.setCurrentPage}
+              onChangePageSize={queuePagination.setPageSize}
+              label="equipamentos"
+            />
           </>
         )}
 

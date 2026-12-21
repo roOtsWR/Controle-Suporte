@@ -216,17 +216,30 @@ service cloud.firestore {
           'createdAt', 'updatedAt', 'ownerUid'
         ])
         && data.keys().hasOnly([
-          'id', 'data', 'ordemServico', 'fornecedor', 'cotacaoNumero', 'patrimonio', 'numeroSerie', 'valor',
+          'id', 'data', 'tipoOrdem', 'ordemServico', 'fornecedor', 'cotacaoNumero',
+          'patrimonio', 'numeroSerie', 'solicitante', 'responsavel', 'setor',
+          'unidade', 'cnpj', 'quantidade', 'valorUnitario', 'frete', 'descricao', 'itens', 'valor',
           'enviadoEmail', 'autorizadoRegional', 'autorizadoFornecedor',
           'createdBy', 'updatedBy', 'createdAt', 'updatedAt', 'ownerUid'
         ])
         && isValidId(data.id)
         && data.data is string && data.data.size() >= 1 && data.data.size() <= 32
+        && (!('tipoOrdem' in data) || data.tipoOrdem in ['Ordem de Serviço', 'Ordem de Compra'])
         && data.ordemServico is string && data.ordemServico.size() >= 1 && data.ordemServico.size() <= 100
         && data.fornecedor is string && data.fornecedor.size() >= 1 && data.fornecedor.size() <= 150
-        && data.cotacaoNumero is string && data.cotacaoNumero.size() >= 1 && data.cotacaoNumero.size() <= 100
+        && data.cotacaoNumero is string && data.cotacaoNumero.size() <= 100
         && isOptionalString(data, 'patrimonio', 100)
         && isOptionalString(data, 'numeroSerie', 100)
+        && isOptionalString(data, 'solicitante', 150)
+        && isOptionalString(data, 'responsavel', 150)
+        && isOptionalString(data, 'setor', 150)
+        && isOptionalString(data, 'unidade', 150)
+        && isOptionalString(data, 'cnpj', 60)
+        && isOptionalString(data, 'quantidade', 32)
+        && isOptionalString(data, 'valorUnitario', 60)
+        && isOptionalString(data, 'frete', 60)
+        && isOptionalString(data, 'descricao', 2000)
+        && (!('itens' in data) || (data.itens is list && data.itens.size() <= 100 && (data.itens.size() == 0 || data.itens[0] is map)))
         && data.valor is string && data.valor.size() >= 1 && data.valor.size() <= 60
         && data.enviadoEmail is bool
         && data.autorizadoRegional is bool
@@ -435,7 +448,9 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().ownerUid == existing().ownerUid
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'data', 'ordemServico', 'fornecedor', 'cotacaoNumero', 'patrimonio', 'numeroSerie', 'valor',
+          'data', 'tipoOrdem', 'ordemServico', 'fornecedor', 'cotacaoNumero',
+          'patrimonio', 'numeroSerie', 'solicitante', 'responsavel', 'setor',
+          'unidade', 'cnpj', 'quantidade', 'valorUnitario', 'frete', 'descricao', 'itens', 'valor',
           'enviadoEmail', 'autorizadoRegional', 'autorizadoFornecedor',
           'updatedBy', 'updatedAt'
         ]);

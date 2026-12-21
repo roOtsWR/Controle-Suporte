@@ -135,14 +135,35 @@ export interface AssistenciaRecord {
   updatedAt: string;
 }
 
+export type OrcamentoTipoOrdem = 'Ordem de Serviço' | 'Ordem de Compra';
+
+export interface OrcamentoItem {
+  id: string;
+  descricao: string;
+  quantidade: string;
+  valorUnitario: string;
+  subtotal?: string;
+}
+
 export interface OrcamentoRecord {
   id: string;
   data: string;
+  tipoOrdem?: OrcamentoTipoOrdem;
   ordemServico: string;
   fornecedor: string;
   cotacaoNumero: string;
   patrimonio?: string;
   numeroSerie?: string;
+  solicitante?: string;
+  responsavel?: string;
+  setor?: string;
+  unidade?: string;
+  cnpj?: string;
+  quantidade?: string;
+  valorUnitario?: string;
+  frete?: string;
+  descricao?: string;
+  itens?: OrcamentoItem[];
   valor: string;
   enviadoEmail: boolean;
   autorizadoRegional: boolean;

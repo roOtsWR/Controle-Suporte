@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { Eye, Pencil, X } from 'lucide-react';
-import { ProtocolItem } from '../types/inventory';
+import { OrcamentoItem, ProtocolItem } from '../types/inventory';
 
 export interface PreviewField {
   label: string;
@@ -18,6 +18,7 @@ interface RecordPreviewModalProps {
   badge?: React.ReactNode;
   fields: PreviewField[];
   protocolItems?: ProtocolItem[];
+  orcamentoItems?: OrcamentoItem[];
   footerMeta?: string;
   onEdit?: () => void;
   editLabel?: string;
@@ -33,6 +34,7 @@ export const RecordPreviewModal: React.FC<RecordPreviewModalProps> = ({
   badge,
   fields,
   protocolItems,
+  orcamentoItems,
   footerMeta,
   onEdit,
   editLabel = 'Abrir para Editar',
@@ -163,6 +165,48 @@ export const RecordPreviewModal: React.FC<RecordPreviewModalProps> = ({
                   </table>
                 </div>
               )}
+            </div>
+          )}
+
+          {orcamentoItems && orcamentoItems.length > 0 && (
+            <div className="space-y-2">
+              <h4 className="text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-neutral-300">
+                Itens do Orçamento ({orcamentoItems.length})
+              </h4>
+              <div className="overflow-x-auto rounded-lg border border-slate-300 dark:border-neutral-800">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-300 bg-slate-200/70 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-300">
+                      <th className="py-1.5 pl-3 pr-2 w-8">#</th>
+                      <th className="py-1.5 px-2">Descrição</th>
+                      <th className="py-1.5 px-2 text-center whitespace-nowrap">Qtd</th>
+                      <th className="py-1.5 px-2 text-right whitespace-nowrap">Valor Unit.</th>
+                      <th className="py-1.5 pl-2 pr-3 text-right whitespace-nowrap">Subtotal</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 bg-white/80 dark:divide-neutral-800 dark:bg-neutral-950/60">
+                    {orcamentoItems.map((it, idx) => (
+                      <tr key={it.id || idx}>
+                        <td className="py-1.5 pl-3 pr-2 font-mono text-[11px] text-slate-500 dark:text-neutral-400">
+                          {idx + 1}
+                        </td>
+                        <td className="py-1.5 px-2 font-medium text-slate-900 dark:text-neutral-100">
+                          {it.descricao || '—'}
+                        </td>
+                        <td className="py-1.5 px-2 text-center font-mono tabular-nums text-slate-700 dark:text-neutral-300 whitespace-nowrap">
+                          {it.quantidade || '1'}
+                        </td>
+                        <td className="py-1.5 px-2 text-right font-mono tabular-nums text-slate-700 dark:text-neutral-300 whitespace-nowrap">
+                          {it.valorUnitario || '—'}
+                        </td>
+                        <td className="py-1.5 pl-2 pr-3 text-right font-mono font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
+                          {it.subtotal || '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </div>

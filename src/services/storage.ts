@@ -163,6 +163,95 @@ export function findMatchingAssistencia(
   return matches[0];
 }
 
+export interface CrossModuleEquipmentContext {
+  patrimonio: string;
+  numeroSerie: string;
+  unidade: string;
+  setor: string;
+  equipamento: string;
+  descricao: string;
+  defeitoRelatado: string;
+  assistencia?: AssistenciaRecord;
+}
+
+export function lookupEquipmentContextAcrossModules(
+  identifier: string,
+  db: AppDatabase
+): CrossModuleEquipmentContext | undefined {
+  const target = normalizePatrimonio(identifier);
+  if (!target) return undefined;
+
+  const sortLatest = <T extends { updatedAt?: string; createdAt?: string }>(items: T[]): T[] =>
+    [...items].sort(
+      (a, b) =>
+        new Date(b.updatedAt || b.createdAt || 0).getTime() -
+        new Date(a.updatedAt || a.createdAt || 0).getTime()
+    );
+
+  const matchId = (item: { patrimonio?: string; numeroSerie?: string }) =>
+    normalizePatrimonio(item.patrimonio || '') === target ||
+    normalizePatrimonio(item.numeroSerie || '') === target;
+
+  const assistMatch = sortLatest(db.assistencias.filter(matchId)).sort((a, b) => {
+    const aOpen = a.situacaoServico === 'Na autorizada' ? 1 : 0;
+    const bOpen = b.situacaoServico === 'Na autorizada' ? 1 : 0;
+    return bOpen - aOpen;
+  })[0];
+
+  const entradaMatch = lookupEntradaByPatrimonio(identifier, db);
+  const saidaMatch = sortLatest(db.saidas.filter(matchId))[0];
+  const devolucaoMatch = sortLatest(db.devolucoes.filter(matchId))[0];
+
+  if (!assistMatch && !entradaMatch && !saidaMatch && !devolucaoMatch) {
+    return undefined;
+  }
+
+  return {
+    patrimonio:
+      assistMatch?.patrimonio ||
+      entradaMatch?.patrimonio ||
+      saidaMatch?.patrimonio ||
+      devolucaoMatch?.patrimonio ||
+      '',
+    numeroSerie:
+      assistMatch?.numeroSerie ||
+      entradaMatch?.numeroSerie ||
+      saidaMatch?.numeroSerie ||
+      devolucaoMatch?.numeroSerie ||
+      '',
+    unidade:
+      assistMatch?.unidade ||
+      entradaMatch?.unidade ||
+      saidaMatch?.unidade ||
+      devolucaoMatch?.unidade ||
+      '',
+    setor:
+      assistMatch?.setor ||
+      entradaMatch?.setor ||
+      saidaMatch?.setor ||
+      devolucaoMatch?.setor ||
+      '',
+    equipamento:
+      assistMatch?.equipamento ||
+      entradaMatch?.equipamento ||
+      saidaMatch?.equipamento ||
+      devolucaoMatch?.equipamento ||
+      '',
+    descricao:
+      assistMatch?.descricao ||
+      entradaMatch?.descricao ||
+      saidaMatch?.descricao ||
+      devolucaoMatch?.descricao ||
+      '',
+    defeitoRelatado:
+      assistMatch?.descricaoServico ||
+      entradaMatch?.defeitoRelatado ||
+      devolucaoMatch?.motivoDevolucao ||
+      '',
+    assistencia: assistMatch,
+  };
+}
+
 export function searchAllDatabase(db: AppDatabase, rawQuery: string): GlobalSearchMatch[] {
   const q = rawQuery.trim().toLowerCase();
   if (!q) return [];
@@ -326,12 +415,29 @@ export function searchAllDatabase(db: AppDatabase, rawQuery: string): GlobalSear
 
     const fields: { label: string; value: string }[] = [
       { label: 'Data', value: orc.data },
-      { label: 'Ordem de Serviço', value: orc.ordemServico },
+      { label: 'Tipo de Ordem', value: orc.tipoOrdem || 'Ordem de Serviço' },
+      { label: 'Ordem de Serviço / Compra', value: orc.ordemServico },
       { label: 'Fornecedor', value: orc.fornecedor },
       { label: 'Cotação N°', value: orc.cotacaoNumero },
       { label: 'Patrimônio', value: orc.patrimonio || '' },
       { label: 'Número de Série', value: orc.numeroSerie || '' },
-      { label: 'Valor', value: orc.valor },
+      { label: 'Solicitante', value: orc.solicitante || '' },
+      { label: 'Responsável', value: orc.responsavel || '' },
+      { label: 'Unidade', value: orc.unidade || '' },
+      { label: 'Setor', value: orc.setor || '' },
+      { label: 'CNPJ', value: orc.cnpj || '' },
+      { label: 'Quantidade', value: orc.quantidade || '' },
+      { label: 'Valor Unitário', value: orc.valorUnitario || '' },
+      { label: 'Frete', value: orc.frete || '' },
+      { label: 'Descrição', value: orc.descricao || '' },
+      {
+        label: 'Itens do Orçamento',
+        value: (orc.itens || [])
+          .map((it) => `${it.quantidade || '1'}x ${it.descricao} (${it.subtotal || it.valorUnitario || ''})`)
+          .filter(Boolean)
+          .join(' | '),
+      },
+      { label: 'Valor Total', value: orc.valor },
       { label: 'Etapas Concluídas', value: checklistTags },
       { label: 'Criado por', value: orc.createdBy || '' },
       { label: 'Editado por', value: orc.updatedBy || '' },
@@ -342,12 +448,13 @@ export function searchAllDatabase(db: AppDatabase, rawQuery: string): GlobalSear
         orc.patrimonio || orc.numeroSerie
           ? ` · ${formatRecordIdentifier(orc.patrimonio, orc.numeroSerie)}`
           : '';
+      const orderPrefix = orc.tipoOrdem === 'Ordem de Compra' ? 'OC' : 'OS';
       results.push({
         id: orc.id,
         module: 'orcamentos',
         moduleLabel: 'Orçamentos',
-        title: `${orc.fornecedor} · Cotação ${orc.cotacaoNumero}`,
-        subtitle: `OS ${orc.ordemServico}${idSuffix} · Valor ${orc.valor}`,
+        title: `${orc.fornecedor}${orc.cotacaoNumero && orc.cotacaoNumero !== '-' ? ` · Cotação ${orc.cotacaoNumero}` : ''}`,
+        subtitle: `${orderPrefix} ${orc.ordemServico}${idSuffix}${orc.unidade ? ` · ${orc.unidade}` : ''} · Valor ${orc.valor}`,
         patrimonio: orc.patrimonio || orc.numeroSerie || undefined,
         status: orc.autorizadoFornecedor
           ? 'Autorizado Fornecedor'
@@ -776,12 +883,35 @@ export function buildOrcamentoDiff(
 ): FieldChange[] {
   return diffRecordFields([
     { label: 'Data', oldVal: prev.data, newVal: next.data },
-    { label: 'Ordem de Serviço', oldVal: prev.ordemServico, newVal: next.ordemServico },
+    {
+      label: 'Tipo de Ordem',
+      oldVal: prev.tipoOrdem || 'Ordem de Serviço',
+      newVal: next.tipoOrdem || 'Ordem de Serviço',
+    },
+    { label: 'Ordem de Serviço / Compra', oldVal: prev.ordemServico, newVal: next.ordemServico },
     { label: 'Fornecedor', oldVal: prev.fornecedor, newVal: next.fornecedor },
     { label: 'Cotação N°', oldVal: prev.cotacaoNumero, newVal: next.cotacaoNumero },
     { label: 'Patrimônio', oldVal: prev.patrimonio || '', newVal: next.patrimonio || '' },
     { label: 'Número de Série', oldVal: prev.numeroSerie || '', newVal: next.numeroSerie || '' },
-    { label: 'Valor', oldVal: prev.valor, newVal: next.valor },
+    { label: 'Solicitante', oldVal: prev.solicitante || '', newVal: next.solicitante || '' },
+    { label: 'Responsável', oldVal: prev.responsavel || '', newVal: next.responsavel || '' },
+    { label: 'Unidade', oldVal: prev.unidade || '', newVal: next.unidade || '' },
+    { label: 'Setor', oldVal: prev.setor || '', newVal: next.setor || '' },
+    { label: 'CNPJ', oldVal: prev.cnpj || '', newVal: next.cnpj || '' },
+    { label: 'Quantidade', oldVal: prev.quantidade || '', newVal: next.quantidade || '' },
+    { label: 'Valor Unitário', oldVal: prev.valorUnitario || '', newVal: next.valorUnitario || '' },
+    { label: 'Frete', oldVal: prev.frete || '', newVal: next.frete || '' },
+    { label: 'Descrição', oldVal: prev.descricao || '', newVal: next.descricao || '' },
+    {
+      label: 'Itens',
+      oldVal: (prev.itens || [])
+        .map((it) => `${it.quantidade || '1'}x ${it.descricao || '—'}`)
+        .join(' | '),
+      newVal: (next.itens || [])
+        .map((it) => `${it.quantidade || '1'}x ${it.descricao || '—'}`)
+        .join(' | '),
+    },
+    { label: 'Valor Total', oldVal: prev.valor, newVal: next.valor },
     {
       label: 'Enviado e-mail',
       oldVal: prev.enviadoEmail ? 'Sim' : 'Não',

@@ -27,10 +27,20 @@ import { ProtocolDocument } from './ProtocolDocument';
 import { RecordPreviewModal } from './RecordPreviewModal';
 import { TablePagination, usePagination } from './TablePagination';
 
+export interface PrefillProtocoloItem {
+  material: string;
+  configuracao: string;
+  servicoExecutado: string;
+  numeroPatrimonio: string;
+  sedeDestino?: string;
+}
+
 interface ProtocoloEnvioViewProps {
   db: AppDatabase;
   currentUser: AppUser;
   editingProtocolo: ProtocoloEnvioRecord | null;
+  prefillItem?: PrefillProtocoloItem | null;
+  onClearPrefillItem?: () => void;
   onSaveProtocolo: (
     data: Omit<ProtocoloEnvioRecord, 'id' | 'createdAt' | 'updatedAt'>,
     editingId?: string
@@ -112,6 +122,8 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
   db,
   currentUser,
   editingProtocolo,
+  prefillItem,
+  onClearPrefillItem,
   onSaveProtocolo,
   onDeleteProtocolo,
   onSelectForEdit,
@@ -177,6 +189,27 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
       setProtocolCode(nextSequenceCode);
     }
   }, [nextSequenceCode, editingProtocolo]);
+
+  useEffect(() => {
+    if (!prefillItem || editingProtocolo) return;
+    const newItem: ProtocolItem = {
+      id: generateId(),
+      material: prefillItem.material,
+      configuracao: prefillItem.configuracao,
+      servicoExecutado: prefillItem.servicoExecutado,
+      numeroPatrimonio: prefillItem.numeroPatrimonio,
+    };
+    setItems((prev) => {
+      const nonEmpty = prev.filter(hasItemContent);
+      return [...nonEmpty, newItem];
+    });
+    if (prefillItem.sedeDestino?.trim()) {
+      setSedeDestino((prev) => (prev.trim() ? prev : prefillItem.sedeDestino!.trim()));
+    }
+    onNotify('Equipamento incluído na tabela do Protocolo de Envio.');
+    onClearPrefillItem?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefillItem, editingProtocolo]);
 
   const handleUpdateItem = (
     index: number,

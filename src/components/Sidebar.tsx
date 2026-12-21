@@ -6,7 +6,6 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
-  HelpCircle,
   LayoutDashboard,
   LogOut,
   Search,
@@ -31,7 +30,8 @@ interface SidebarProps {
   onExportJSON: () => void;
   onImportJSON: (file: File) => void;
   onExportCSV: () => void;
-  onOpenTour: () => void;
+  onExportOrcamentosCSV: () => void;
+  onExportAssistenciasCSV: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -45,7 +45,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onExportJSON,
   onImportJSON,
   onExportCSV,
-  onOpenTour,
+  onExportOrcamentosCSV,
+  onExportAssistenciasCSV,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -70,10 +71,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
       count: pendentesCount > 0 ? pendentesCount : undefined,
     },
     {
-      id: 'devolucao',
-      label: 'Devolução',
-      icon: <Undo2 className="h-4 w-4 shrink-0" />,
-      count: db.devolucoes.length > 0 ? db.devolucoes.length : undefined,
+      id: 'assistencias',
+      label: 'Assistências',
+      icon: <Wrench className="h-4 w-4 shrink-0" />,
+      count: assistenciaCount > 0 ? assistenciaCount : undefined,
+    },
+    {
+      id: 'orcamentos',
+      label: 'Orçamentos',
+      icon: <Calculator className="h-4 w-4 shrink-0" />,
+      count: db.orcamentos.length > 0 ? db.orcamentos.length : undefined,
     },
     {
       id: 'saida',
@@ -88,16 +95,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
       count: db.protocolosEnvio.length > 0 ? db.protocolosEnvio.length : undefined,
     },
     {
-      id: 'assistencias',
-      label: 'Assistências',
-      icon: <Wrench className="h-4 w-4 shrink-0" />,
-      count: assistenciaCount > 0 ? assistenciaCount : undefined,
-    },
-    {
-      id: 'orcamentos',
-      label: 'Orçamentos',
-      icon: <Calculator className="h-4 w-4 shrink-0" />,
-      count: db.orcamentos.length > 0 ? db.orcamentos.length : undefined,
+      id: 'devolucao',
+      label: 'Devolução',
+      icon: <Undo2 className="h-4 w-4 shrink-0" />,
+      count: db.devolucoes.length > 0 ? db.devolucoes.length : undefined,
     },
     {
       id: 'pesquisa',
@@ -170,19 +171,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           );
         })}
 
-        <div className="pt-2 mt-2 border-t border-neutral-800/80">
-          <button
-            type="button"
-            onClick={() => {
-              onCloseMobile();
-              onOpenTour();
-            }}
-            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-neutral-300 hover:bg-neutral-800 hover:text-white transition-colors whitespace-nowrap"
-          >
-            <HelpCircle className="h-4 w-4 text-red-400 shrink-0" />
-            <span className="truncate">Tour · Como usar</span>
-          </button>
-        </div>
       </nav>
 
       <div className="border-t border-neutral-800 bg-black/50 p-4 space-y-2.5">
@@ -199,8 +187,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 className="flex items-center gap-2 rounded-md border border-neutral-800 bg-neutral-900 px-3 py-2 text-xs font-medium text-white hover:border-red-700 hover:bg-neutral-800 transition-colors whitespace-nowrap"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5 text-red-500 shrink-0" />
-                <span>Baixar Planilha (CSV)</span>
+                <span>Entradas / Devoluções (CSV)</span>
               </button>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={onExportOrcamentosCSV}
+                  className="flex items-center justify-center gap-1 rounded-md border border-neutral-800 bg-neutral-900 px-2 py-2 text-[11px] font-medium text-white hover:border-red-700 hover:bg-neutral-800 transition-colors whitespace-nowrap"
+                >
+                  <FileSpreadsheet className="h-3 w-3 text-red-500 shrink-0" />
+                  <span>Orçamentos</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onExportAssistenciasCSV}
+                  className="flex items-center justify-center gap-1 rounded-md border border-neutral-800 bg-neutral-900 px-2 py-2 text-[11px] font-medium text-white hover:border-red-700 hover:bg-neutral-800 transition-colors whitespace-nowrap"
+                >
+                  <FileSpreadsheet className="h-3 w-3 text-red-500 shrink-0" />
+                  <span>Assistências</span>
+                </button>
+              </div>
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"

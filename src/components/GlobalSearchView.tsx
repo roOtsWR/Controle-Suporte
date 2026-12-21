@@ -1,6 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, History, Search, X } from 'lucide-react';
-import { formatDateTimeBR, searchAllDatabase } from '../services/storage';
+import { ArrowRight, Eye, History, Search, X } from 'lucide-react';
+import {
+  formatCurrencyBRL,
+  formatDateBR,
+  formatRecordIdentifier,
+} from '../constants/catalogs';
+import { formatDateTimeBR, getEntradaStatus, searchAllDatabase } from '../services/storage';
 import {
   AppDatabase,
   EquipmentStatus,
@@ -8,7 +13,10 @@ import {
   HistoryAction,
   HistoryEntry,
   HistoryModule,
+  OrcamentoItem,
+  OrcamentoRecord,
 } from '../types/inventory';
+import { PreviewField, RecordPreviewModal } from './RecordPreviewModal';
 import { StatusBadge } from './StatusBadge';
 
 interface GlobalSearchViewProps {
@@ -58,6 +66,368 @@ const MODULE_LABEL_MAP: Record<HistoryModule, string> = {
   orcamentos: 'Orçamentos',
 };
 
+function getOrcamentoPreviewStage(orc: OrcamentoRecord) {
+  if (orc.autorizadoFornecedor) {
+    return {
+      label: 'Autorizado',
+      className:
+        'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300',
+    };
+  }
+  if (orc.autorizadoRegional) {
+    return {
+      label: 'Liberar Fornecedor',
+      className:
+        'border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-800/70 dark:bg-indigo-950/60 dark:text-indigo-300',
+    };
+  }
+  if (orc.enviadoEmail) {
+    return {
+      label: 'Aguardando Regional',
+      className:
+        'border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-300',
+    };
+  }
+  return {
+    label: 'Aguardando Envio',
+    className:
+      'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300',
+  };
+}
+
+function getOrcamentoPreviewItems(orc: OrcamentoRecord): OrcamentoItem[] | undefined {
+  if (orc.itens && orc.itens.length > 0) return orc.itens;
+  if (orc.descricao || orc.valorUnitario || orc.valor) {
+    return [
+      {
+        id: orc.id,
+        descricao: orc.descricao || '—',
+        quantidade: orc.quantidade || '1',
+        valorUnitario: orc.valorUnitario || orc.valor || '—',
+        subtotal: orc.valor || '—',
+      },
+    ];
+  }
+  return undefined;
+}
+
+function buildSearchPreviewData(match: GlobalSearchMatch, db: AppDatabase) {
+  if (match.module === 'entrada') {
+    const rec = db.entradas.find((item) => item.id === match.id);
+    if (rec) {
+      const status = getEntradaStatus(rec, db);
+      return {
+        moduleLabel: 'Entrada de Material',
+        title: `${rec.equipamento} · ${formatRecordIdentifier(rec.patrimonio, rec.numeroSerie)}`,
+        subtitle: `Protocolo ${rec.protocoloEntrada || '—'} · ${rec.unidade || '—'} (${rec.setor || '—'})`,
+        badge: <StatusBadge status={status} compact />,
+        fields: [
+          { label: 'Ano / Mês', value: `${rec.ano || '—'} / ${rec.mes || '—'}`, mono: true },
+          {
+            label: 'Data de Entrada',
+            value: rec.dataEntrada ? formatDateBR(rec.dataEntrada) : formatDateBR(rec.createdAt),
+            mono: true,
+          },
+          { label: 'Protocolo de Entrada', value: rec.protocoloEntrada || '—', mono: true },
+          { label: 'Patrimônio', value: rec.patrimonio || '—', mono: true },
+          { label: 'Número de Série', value: rec.numeroSerie || '—', mono: true },
+          { label: 'Nome do Computador', value: rec.nomeComputador || '—', mono: true },
+          { label: 'Equipamento', value: rec.equipamento || '—' },
+          {
+            label: 'Unidade / Setor',
+            value: `${rec.unidade || '—'} · ${rec.setor || '—'}`,
+          },
+          {
+            label: 'Acompanha Algo',
+            value: rec.acompanhaAlgo ? `Sim${rec.acompanhaDescricao ? ` — ${rec.acompanhaDescricao}` : ''}` : 'Não',
+            fullWidth: true,
+          },
+          {
+            label: 'Descrição / Configuração',
+            value: rec.descricao || 'Não informado',
+            fullWidth: true,
+          },
+          {
+            label: 'Defeito Relatado',
+            value: rec.defeitoRelatado || 'Não informado',
+            fullWidth: true,
+          },
+        ] as PreviewField[],
+        footerMeta:
+          rec.updatedBy || rec.createdBy
+            ? `Última atualização em ${formatDateBR(rec.updatedAt)} por ${rec.updatedBy || rec.createdBy}`
+            : undefined,
+      };
+    }
+  }
+
+  if (match.module === 'devolucao') {
+    const rec = db.devolucoes.find((item) => item.id === match.id);
+    if (rec) {
+      return {
+        moduleLabel: 'Devolução',
+        title: `${rec.equipamento} · ${formatRecordIdentifier(rec.patrimonio, rec.numeroSerie)}`,
+        subtitle: `Protocolo ${rec.protocoloDevolucao || '—'} · ${rec.unidade || '—'} (${rec.setor || '—'})`,
+        badge: <StatusBadge status="devolucao" compact />,
+        fields: [
+          { label: 'Ano / Mês', value: `${rec.ano || '—'} / ${rec.mes || '—'}`, mono: true },
+          { label: 'Protocolo de Devolução', value: rec.protocoloDevolucao || '—', mono: true },
+          { label: 'Patrimônio', value: rec.patrimonio || '—', mono: true },
+          { label: 'Número de Série', value: rec.numeroSerie || '—', mono: true },
+          { label: 'Equipamento', value: rec.equipamento || '—' },
+          {
+            label: 'Unidade / Setor',
+            value: `${rec.unidade || '—'} · ${rec.setor || '—'}`,
+          },
+          {
+            label: 'Acompanha Algo',
+            value: rec.acompanhaAlgo ? `Sim${rec.acompanhaDescricao ? ` — ${rec.acompanhaDescricao}` : ''}` : 'Não',
+            fullWidth: true,
+          },
+          {
+            label: 'Descrição / Configuração',
+            value: rec.descricao || 'Não informado',
+            fullWidth: true,
+          },
+          {
+            label: 'Motivo da Devolução',
+            value: rec.motivoDevolucao || 'Não informado',
+            fullWidth: true,
+          },
+        ] as PreviewField[],
+        footerMeta:
+          rec.updatedBy || rec.createdBy
+            ? `Última atualização em ${formatDateBR(rec.updatedAt)} por ${rec.updatedBy || rec.createdBy}`
+            : undefined,
+      };
+    }
+  }
+
+  if (match.module === 'saida') {
+    const rec = db.saidas.find((item) => item.id === match.id);
+    if (rec) {
+      return {
+        moduleLabel: 'Saída de Material',
+        title: `${rec.equipamento} · ${formatRecordIdentifier(rec.patrimonio, rec.numeroSerie)}`,
+        subtitle: `Protocolo ${rec.protocoloSaida || '—'} · ${rec.unidade || '—'} (${rec.setor || '—'})`,
+        badge: <StatusBadge status="concluido" compact />,
+        fields: [
+          { label: 'Protocolo de Saída', value: rec.protocoloSaida || '—', mono: true },
+          { label: 'Data da Saída', value: formatDateBR(rec.dataSaida), mono: true },
+          { label: 'Patrimônio', value: rec.patrimonio || '—', mono: true },
+          { label: 'Número de Série', value: rec.numeroSerie || '—', mono: true },
+          { label: 'Equipamento', value: rec.equipamento || '—' },
+          {
+            label: 'Unidade / Setor',
+            value: `${rec.unidade || '—'} · ${rec.setor || '—'}`,
+          },
+          {
+            label: 'Responsável pelo Conserto',
+            value: rec.responsavelConserto || '—',
+            fullWidth: true,
+          },
+          {
+            label: 'Descrição / Configuração',
+            value: rec.descricao || 'Não informado',
+            fullWidth: true,
+          },
+          {
+            label: 'Serviço Executado',
+            value: rec.servicoExecutado || 'Não informado',
+            fullWidth: true,
+          },
+        ] as PreviewField[],
+        footerMeta:
+          rec.updatedBy || rec.createdBy
+            ? `Última atualização em ${formatDateBR(rec.updatedAt)} por ${rec.updatedBy || rec.createdBy}`
+            : undefined,
+      };
+    }
+  }
+
+  if (match.module === 'assistencias') {
+    const rec = db.assistencias.find((item) => item.id === match.id);
+    if (rec) {
+      return {
+        moduleLabel: 'Assistência Técnica',
+        title: `OS ${rec.ordemServico || '—'} · ${formatRecordIdentifier(rec.patrimonio, rec.numeroSerie)}`,
+        subtitle: `${rec.assistenciaTecnica} · ${rec.equipamento || 'Equipamento não informado'}`,
+        badge: (
+          <span
+            className={`inline-block rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+              rec.situacaoServico === 'Recebido'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300'
+                : 'border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-300'
+            }`}
+          >
+            {rec.situacaoServico}
+          </span>
+        ),
+        fields: [
+          { label: 'Patrimônio', value: rec.patrimonio || '—', mono: true },
+          { label: 'Número de Série', value: rec.numeroSerie || '—', mono: true },
+          { label: 'Ordem de Serviço', value: rec.ordemServico || '—', mono: true },
+          { label: 'Assistência Técnica', value: rec.assistenciaTecnica || '—' },
+          { label: 'Equipamento', value: rec.equipamento || '—' },
+          {
+            label: 'Unidade / Setor',
+            value: `${rec.unidade || '—'} · ${rec.setor || '—'}`,
+          },
+          {
+            label: 'Valor do Serviço',
+            value: rec.valorServico ? formatCurrencyBRL(rec.valorServico) : '—',
+            mono: true,
+          },
+          { label: 'Data de Envio', value: formatDateBR(rec.dataEnvio), mono: true },
+          {
+            label: 'Data de Autorização',
+            value: formatDateBR(rec.dataAutorizacao),
+            mono: true,
+          },
+          {
+            label: 'Data de Recebimento',
+            value: formatDateBR(rec.dataRecebimento),
+            mono: true,
+          },
+          { label: 'Situação do Conserto', value: rec.situacaoConserto },
+          ...(rec.descricao
+            ? [
+                {
+                  label: 'Descrição do Equipamento',
+                  value: rec.descricao,
+                  fullWidth: true,
+                },
+              ]
+            : []),
+          {
+            label: 'Descrição do Serviço',
+            value: rec.descricaoServico || 'Não informado',
+            fullWidth: true,
+          },
+        ] as PreviewField[],
+        footerMeta:
+          rec.updatedBy || rec.createdBy
+            ? `Última atualização em ${formatDateBR(rec.updatedAt)} por ${rec.updatedBy || rec.createdBy}`
+            : undefined,
+      };
+    }
+  }
+
+  if (match.module === 'orcamentos') {
+    const rec = db.orcamentos.find((item) => item.id === match.id);
+    if (rec) {
+      const stage = getOrcamentoPreviewStage(rec);
+      return {
+        moduleLabel: 'Orçamento / Cotação',
+        title: `${rec.tipoOrdem || 'Ordem de Serviço'} · ${rec.ordemServico || 'S/N'}${rec.cotacaoNumero ? ` · Cot. ${rec.cotacaoNumero}` : ''}`,
+        subtitle: rec.fornecedor || 'Fornecedor não informado',
+        badge: (
+          <span
+            className={`inline-block rounded-md border px-2 py-0.5 text-[11px] font-medium ${stage.className}`}
+          >
+            {stage.label}
+          </span>
+        ),
+        fields: [
+          { label: 'Tipo de Ordem', value: rec.tipoOrdem || 'Ordem de Serviço' },
+          { label: 'Data', value: formatDateBR(rec.data), mono: true },
+          { label: 'Nº Ordem (OS / OC)', value: rec.ordemServico || 'S/N', mono: true },
+          { label: 'Cotação Nº', value: rec.cotacaoNumero || '—', mono: true },
+          { label: 'Solicitante', value: rec.solicitante || '—' },
+          { label: 'Responsável', value: rec.responsavel || '—' },
+          { label: 'Unidade', value: rec.unidade || '—' },
+          { label: 'CNPJ', value: rec.cnpj || '—', mono: true },
+          { label: 'Setor', value: rec.setor || '—' },
+          { label: 'Fornecedor', value: rec.fornecedor || '—' },
+          { label: 'Patrimônio', value: rec.patrimonio || '—', mono: true },
+          { label: 'Número de Série', value: rec.numeroSerie || '—', mono: true },
+          {
+            label: 'Frete',
+            value: rec.frete ? formatCurrencyBRL(rec.frete) : 'R$ 0,00',
+            mono: true,
+          },
+          {
+            label: 'Valor Total',
+            value: rec.valor ? formatCurrencyBRL(rec.valor) : '—',
+            mono: true,
+          },
+          { label: 'Enviado por E-mail', value: rec.enviadoEmail ? 'Sim' : 'Pendente' },
+          {
+            label: 'Autorização Regional',
+            value: rec.autorizadoRegional ? 'Autorizado' : 'Pendente',
+          },
+          {
+            label: 'Autorização Fornecedor',
+            value: rec.autorizadoFornecedor ? 'Autorizado' : 'Pendente',
+          },
+        ] as PreviewField[],
+        orcamentoItems: getOrcamentoPreviewItems(rec),
+        footerMeta:
+          rec.updatedBy || rec.createdBy
+            ? `Última atualização em ${formatDateBR(rec.updatedAt)} por ${rec.updatedBy || rec.createdBy}`
+            : undefined,
+      };
+    }
+  }
+
+  if (match.module === 'protocoloEnvio') {
+    const rec = db.protocolosEnvio.find((item) => item.id === match.id);
+    if (rec) {
+      const filledItems = (rec.items || []).filter(
+        (it) =>
+          it.material.trim() ||
+          it.configuracao.trim() ||
+          it.servicoExecutado.trim() ||
+          it.numeroPatrimonio.trim()
+      );
+      return {
+        moduleLabel: 'Protocolo de Envio',
+        title: `Protocolo Nº ${rec.protocolCode || 'S/N'}`,
+        subtitle: `${rec.sedeRemetente || 'Remetente'} → ${rec.sedeDestino || 'Destino'}`,
+        badge: (
+          <span className="inline-block rounded-md border border-slate-300 bg-slate-200/70 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200">
+            {filledItems.length} {filledItems.length === 1 ? 'item' : 'itens'}
+          </span>
+        ),
+        fields: [
+          { label: 'Protocolo Nº', value: rec.protocolCode || '—', mono: true },
+          {
+            label: 'Data / Hora de Emissão',
+            value: formatDateTimeBR(rec.createdAtISO || rec.createdAt),
+            mono: true,
+          },
+          { label: 'Unidade Remetente', value: rec.sedeRemetente || '—' },
+          { label: 'Unidade Destino', value: rec.sedeDestino || '—' },
+          { label: 'Responsável pela Confecção', value: rec.createdByName || '—' },
+          { label: 'Motorista do Malote', value: rec.motoristaName || '—' },
+          {
+            label: 'Observações',
+            value: rec.observacoes || 'Nenhuma observação informada',
+            fullWidth: true,
+          },
+        ] as PreviewField[],
+        protocolItems: filledItems,
+        footerMeta:
+          rec.updatedBy || rec.createdBy
+            ? `Última atualização em ${formatDateBR(rec.updatedAt)} por ${rec.updatedBy || rec.createdBy}`
+            : undefined,
+      };
+    }
+  }
+
+  return {
+    moduleLabel: match.moduleLabel,
+    title: match.title,
+    subtitle: match.subtitle,
+    fields: match.matchedFields.map((mf) => ({
+      label: mf.label,
+      value: mf.value,
+      fullWidth: mf.value.length > 60,
+    })),
+    footerMeta: `Atualizado em ${formatDateTimeBR(match.updatedAt)}`,
+  };
+}
+
 export const GlobalSearchView: React.FC<GlobalSearchViewProps> = ({
   db,
   query,
@@ -67,6 +437,7 @@ export const GlobalSearchView: React.FC<GlobalSearchViewProps> = ({
   const [activeTab, setActiveTab] = useState<SearchTab>('registros');
   const [moduleFilter, setModuleFilter] = useState<'all' | HistoryModule>('all');
   const [actionFilter, setActionFilter] = useState<'all' | HistoryAction>('all');
+  const [previewMatch, setPreviewMatch] = useState<GlobalSearchMatch | null>(null);
 
   const allMatches = useMemo(() => searchAllDatabase(db, query), [db, query]);
 
@@ -128,6 +499,11 @@ export const GlobalSearchView: React.FC<GlobalSearchViewProps> = ({
     db.protocolosEnvio.length +
     db.assistencias.length +
     db.orcamentos.length;
+
+  const previewData = useMemo(
+    () => (previewMatch ? buildSearchPreviewData(previewMatch, db) : null),
+    [previewMatch, db]
+  );
 
   return (
     <div className="space-y-6">
@@ -345,14 +721,25 @@ export const GlobalSearchView: React.FC<GlobalSearchViewProps> = ({
                     ))}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onOpenMatch(match)}
-                  className="inline-flex items-center gap-1.5 self-start sm:self-center rounded-lg border border-slate-300 bg-slate-200/70 px-3.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 transition-colors whitespace-nowrap shrink-0"
-                >
-                  <span>Abrir / Editar</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
+                <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMatch(match)}
+                    title="Visualizar detalhes completos antes de editar"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-800 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300 transition-colors whitespace-nowrap"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    <span>Visualizar</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenMatch(match)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-3.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 transition-colors whitespace-nowrap"
+                  >
+                    <span>Abrir / Editar</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -458,6 +845,27 @@ export const GlobalSearchView: React.FC<GlobalSearchViewProps> = ({
           ))}
         </div>
       )}
+
+      <RecordPreviewModal
+        open={Boolean(previewMatch && previewData)}
+        onClose={() => setPreviewMatch(null)}
+        moduleLabel={previewData?.moduleLabel || ''}
+        title={previewData?.title || ''}
+        subtitle={previewData?.subtitle}
+        badge={previewData?.badge}
+        fields={previewData?.fields || []}
+        protocolItems={previewData?.protocolItems}
+        orcamentoItems={previewData?.orcamentoItems}
+        footerMeta={previewData?.footerMeta}
+        editLabel="Abrir / Editar"
+        onEdit={
+          previewMatch
+            ? () => {
+                onOpenMatch(previewMatch);
+              }
+            : undefined
+        }
+      />
     </div>
   );
 };

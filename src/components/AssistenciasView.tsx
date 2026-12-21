@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpFromLine,
+  Building2,
+  Calculator,
   Car,
   Check,
   ChevronDown,
@@ -51,6 +53,7 @@ interface AssistenciasViewProps {
   onSelectForEdit: (item: AssistenciaRecord | null) => void;
   onClearEditing: () => void;
   onSendToSaida: (patrimonio: string) => void;
+  onSendToOrcamento: (assistencia: AssistenciaRecord) => void;
 }
 
 const getInitialAssistenciaForm = () => ({
@@ -74,35 +77,59 @@ const getInitialAssistenciaForm = () => ({
 const ASSISTENCIA_HELP_ITEMS = [
   {
     matchKey: 'impremicro',
+    selectValue: 'Impremicro',
     empresa: 'IMPREMICRO',
     telefone: '+55 85 9948-1012',
     coleta: 'Faz a coleta',
     fazColeta: true,
     equipamentos: 'Monitores, impressoras laser HP, estabilizadores e nobreaks 1400va e 700va',
+    cardTone:
+      'border-emerald-300/75 bg-emerald-50/55 dark:border-emerald-800/45 dark:bg-emerald-950/20',
+    headerDivider: 'border-emerald-200/70 dark:border-emerald-800/35',
+    titleTone: 'text-emerald-950 dark:text-emerald-200',
+    iconTone: 'text-emerald-700 dark:text-emerald-400',
   },
   {
     matchKey: 'lw informática',
+    selectValue: 'LW Informática',
     empresa: 'LW INFORMÁTICA',
     telefone: '+55 85 9839-0036',
     coleta: 'Solicitar o carro com o Marketing',
     fazColeta: false,
     equipamentos: 'Projetores Epson, impressoras Epson Ecotank e Impressora Laser',
+    cardTone:
+      'border-sky-300/75 bg-sky-50/55 dark:border-sky-800/45 dark:bg-sky-950/20',
+    headerDivider: 'border-sky-200/70 dark:border-sky-800/35',
+    titleTone: 'text-sky-950 dark:text-sky-200',
+    iconTone: 'text-sky-700 dark:text-sky-400',
   },
   {
     matchKey: 'ds store',
+    selectValue: 'DS Store',
     empresa: 'DS STORE',
     telefone: '+55 85 9851-3198',
     coleta: 'Solicitar o carro com o Marketing',
     fazColeta: false,
     equipamentos: 'Projetores Epson, Benq, LG, Notebooks, Chromebooks e TVs',
+    cardTone:
+      'border-indigo-300/70 bg-indigo-50/50 dark:border-indigo-800/45 dark:bg-indigo-950/20',
+    headerDivider: 'border-indigo-200/65 dark:border-indigo-800/35',
+    titleTone: 'text-indigo-950 dark:text-indigo-200',
+    iconTone: 'text-indigo-700 dark:text-indigo-400',
   },
   {
     matchKey: 'fattax',
+    selectValue: 'Fattax',
     empresa: 'FATTAX',
     telefone: '+55 85 3256-6989',
     coleta: 'Solicitar o carro com o Marketing',
     fazColeta: false,
     equipamentos: 'Nobreaks senoidal 3kva, 4kva e 2.2 Kva',
+    cardTone:
+      'border-amber-300/75 bg-amber-50/55 dark:border-amber-800/45 dark:bg-amber-950/20',
+    headerDivider: 'border-amber-200/70 dark:border-amber-800/35',
+    titleTone: 'text-amber-950 dark:text-amber-200',
+    iconTone: 'text-amber-700 dark:text-amber-400',
   },
 ];
 
@@ -115,6 +142,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
   onSelectForEdit,
   onClearEditing,
   onSendToSaida,
+  onSendToOrcamento,
 }) => {
   const [form, setForm] = useState(getInitialAssistenciaForm);
   const [inlineEditId, setInlineEditId] = useState<string | null>(null);
@@ -127,7 +155,25 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
   const [previewItem, setPreviewItem] = useState<AssistenciaRecord | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [saving, setSaving] = useState(false);
-  const [showHelp, setShowHelp] = useState(true);
+  const [showHelp, setShowHelp] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('gestao_assistencia_show_help') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleToggleHelp = () => {
+    setShowHelp((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('gestao_assistencia_show_help', String(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const applyPatrimonioLookup = (patValue: string) => {
     const found = lookupEntradaByPatrimonio(patValue, db);
@@ -400,11 +446,11 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
 
           <button
             type="button"
-            onClick={() => setShowHelp((prev) => !prev)}
+            onClick={handleToggleHelp}
             aria-expanded={showHelp}
             className={`inline-flex items-center gap-1.5 self-start sm:self-center rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
               showHelp
-                ? 'border-red-700 bg-red-700 text-white'
+                ? 'border-red-300 bg-red-50/80 text-red-800 hover:bg-red-100/80 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-200 dark:hover:bg-red-950/60'
                 : 'border-slate-300 bg-slate-200/70 text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700'
             }`}
           >
@@ -419,7 +465,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
         </div>
 
         {showHelp && (
-          <div className="border-b border-slate-300 bg-slate-200/55 dark:border-neutral-800 dark:bg-neutral-950/60 px-6 py-4 space-y-3">
+          <div className="border-b border-slate-300 bg-slate-200/45 dark:border-neutral-800 dark:bg-neutral-950/70 px-6 py-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <HelpCircle className="h-4 w-4 text-red-700 dark:text-red-400 shrink-0" />
@@ -427,13 +473,16 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                   Ajuda — Coleta, Carro com o Marketing e Equipamentos por Empresa
                 </h3>
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300">
-                  <Truck className="h-3 w-3" />
+              <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 dark:text-neutral-400">
+                <span className="inline-flex items-center gap-1 font-medium text-emerald-800 dark:text-emerald-300">
+                  <Truck className="h-3.5 w-3.5" />
                   <span>Faz a coleta</span>
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 font-medium text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300">
-                  <Car className="h-3 w-3" />
+                <span aria-hidden="true" className="text-slate-400 dark:text-neutral-600">
+                  ·
+                </span>
+                <span className="inline-flex items-center gap-1 font-medium text-amber-800 dark:text-amber-300">
+                  <Car className="h-3.5 w-3.5" />
                   <span>Solicitar o carro com o Marketing</span>
                 </span>
               </div>
@@ -446,28 +495,44 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                 return (
                   <div
                     key={item.empresa}
-                    className={`rounded-lg border p-3.5 transition-colors ${
+                    className={`rounded-lg border p-3.5 transition-colors ${item.cardTone} ${
                       isSelected
-                        ? 'border-red-600 bg-red-50/70 dark:border-red-700 dark:bg-red-950/25'
-                        : 'border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900'
+                        ? 'ring-2 ring-red-500/35 border-red-400 dark:border-red-700/80 dark:ring-red-500/25'
+                        : ''
                     }`}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-bold text-slate-900 dark:text-neutral-100">
+                    <div
+                      className={`flex flex-wrap items-center justify-between gap-2 border-b pb-2.5 mb-2.5 ${item.headerDivider}`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            assistenciaTecnica: item.selectValue,
+                          }))
+                        }
+                        title={`Selecionar ${item.selectValue} no formulário`}
+                        className="inline-flex items-center gap-2 text-left group"
+                      >
+                        <Building2 className={`h-4 w-4 shrink-0 ${item.iconTone}`} />
+                        <span
+                          className={`font-display text-sm font-bold tracking-tight group-hover:underline ${item.titleTone}`}
+                        >
                           {item.empresa}
                         </span>
-                        <span className="inline-flex items-center gap-1 font-mono text-xs text-slate-600 dark:text-neutral-400">
-                          <Phone className="h-3 w-3 shrink-0" />
-                          <span>{item.telefone}</span>
-                        </span>
-                      </div>
+                        {isSelected && (
+                          <span className="text-[11px] font-medium text-red-700 dark:text-red-300">
+                            · Selecionada
+                          </span>
+                        )}
+                      </button>
 
                       <span
                         className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${
                           item.fazColeta
-                            ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300'
-                            : 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300'
+                            ? 'border-emerald-300/80 bg-emerald-100/60 text-emerald-900 dark:border-emerald-800/55 dark:bg-emerald-950/45 dark:text-emerald-300'
+                            : 'border-amber-300/80 bg-amber-100/60 text-amber-900 dark:border-amber-800/55 dark:bg-amber-950/45 dark:text-amber-300'
                         }`}
                       >
                         {item.fazColeta ? (
@@ -479,14 +544,21 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                       </span>
                     </div>
 
-                    <div className="mt-2 flex items-start gap-1.5 text-xs text-slate-600 dark:text-neutral-300">
-                      <Wrench className="h-3.5 w-3.5 mt-0.5 text-slate-400 dark:text-neutral-500 shrink-0" />
-                      <span>
-                        <strong className="font-medium text-slate-800 dark:text-neutral-200">
-                          Conserto:
-                        </strong>{' '}
-                        {item.equipamentos}
-                      </span>
+                    <div className="space-y-1.5 text-xs">
+                      <div className="flex items-center gap-1.5 font-mono tabular-nums text-slate-700 dark:text-neutral-300">
+                        <Phone className={`h-3.5 w-3.5 shrink-0 ${item.iconTone}`} />
+                        <span className="font-medium">{item.telefone}</span>
+                      </div>
+
+                      <div className="flex items-start gap-1.5 text-slate-700 dark:text-neutral-300">
+                        <Wrench className="h-3.5 w-3.5 mt-0.5 text-slate-500 dark:text-neutral-400 shrink-0" />
+                        <span>
+                          <strong className="font-medium text-slate-900 dark:text-neutral-100">
+                            Conserto:
+                          </strong>{' '}
+                          {item.equipamentos}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 );
@@ -1072,6 +1144,15 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                             </button>
                             <button
                               type="button"
+                              onClick={() => onSendToOrcamento(item)}
+                              title="Gerar Orçamento a partir desta Assistência"
+                              className="inline-flex items-center gap-1 rounded-md border border-blue-300 bg-blue-100/70 px-2 py-1 text-[11px] font-medium text-blue-800 hover:bg-blue-100 dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60"
+                            >
+                              <Calculator className="h-3 w-3" />
+                              <span>Orçamento</span>
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => onSendToSaida(item.patrimonio || item.numeroSerie || '')}
                               title="Enviar para Saída de Material"
                               className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-100/70 px-2 py-1 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
@@ -1520,18 +1601,32 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
         }
         extraActions={
           previewItem ? (
-            <button
-              type="button"
-              onClick={() => {
-                const idQuery = previewItem.patrimonio || previewItem.numeroSerie || '';
-                setPreviewItem(null);
-                onSendToSaida(idQuery);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300"
-            >
-              <ArrowUpFromLine className="h-3.5 w-3.5" />
-              <span>Enviar p/ Saída</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = previewItem;
+                  setPreviewItem(null);
+                  onSendToOrcamento(target);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-md border border-blue-300 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-800 hover:bg-blue-100 dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-300"
+              >
+                <Calculator className="h-3.5 w-3.5" />
+                <span>Gerar Orçamento</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const idQuery = previewItem.patrimonio || previewItem.numeroSerie || '';
+                  setPreviewItem(null);
+                  onSendToSaida(idQuery);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300"
+              >
+                <ArrowUpFromLine className="h-3.5 w-3.5" />
+                <span>Enviar p/ Saída</span>
+              </button>
+            </>
           ) : undefined
         }
         onEdit={

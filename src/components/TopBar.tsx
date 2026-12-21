@@ -1,17 +1,15 @@
 import React from 'react';
-import { HelpCircle, LogOut, Menu, Moon, Plus, Search, Shield, Sun, User as UserIcon, X } from 'lucide-react';
+import { HelpCircle, Menu, Moon, Plus, Search, Sun, X } from 'lucide-react';
 import { ThemeMode } from '../services/theme';
-import { AppSection, AppUser } from '../types/inventory';
+import { AppSection } from '../types/inventory';
 
 interface TopBarProps {
   activeSection: AppSection;
-  currentUser: AppUser;
   globalQuery: string;
   onChangeGlobalQuery: (value: string) => void;
   onOpenSearch: () => void;
   onOpenMobileMenu: () => void;
   onNewEntrada: () => void;
-  onLogout: () => void;
   themeMode: ThemeMode;
   onChangeThemeMode: (mode: ThemeMode) => void;
   onOpenTour: () => void;
@@ -21,13 +19,11 @@ const HEADER_TITLE = 'Gestão Patrimonial · TI';
 
 export const TopBar: React.FC<TopBarProps> = ({
   activeSection,
-  currentUser,
   globalQuery,
   onChangeGlobalQuery,
   onOpenSearch,
   onOpenMobileMenu,
   onNewEntrada,
-  onLogout,
   themeMode,
   onChangeThemeMode,
   onOpenTour,
@@ -91,7 +87,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-2.5 py-1.5 text-xs font-medium text-slate-800 hover:border-red-300 hover:bg-red-50 hover:text-red-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-700 dark:hover:bg-neutral-700 transition-colors whitespace-nowrap shrink-0"
         >
           <HelpCircle className="h-3.5 w-3.5 text-red-700 dark:text-red-400 shrink-0" />
-          <span className="hidden xl:inline">Como usar</span>
+          <span className="hidden sm:inline">Como usar</span>
         </button>
 
         <div
@@ -129,22 +125,6 @@ export const TopBar: React.FC<TopBarProps> = ({
           </button>
         </div>
 
-        <div className="hidden sm:flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-200/70 px-2.5 py-1.5 text-xs text-slate-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300 whitespace-nowrap">
-          {currentUser.role === 'master' ? (
-            <Shield className="h-3.5 w-3.5 text-red-700 dark:text-red-400 shrink-0" />
-          ) : (
-            <UserIcon className="h-3.5 w-3.5 text-slate-600 dark:text-neutral-400 shrink-0" />
-          )}
-          <span className="font-medium text-slate-900 dark:text-neutral-100 max-w-[120px] truncate">
-            {currentUser.username}
-          </span>
-          {currentUser.role === 'master' && (
-            <span className="rounded bg-red-700 px-1.5 py-0.5 text-[10px] font-medium text-white">
-              Master
-            </span>
-          )}
-        </div>
-
         <button
           type="button"
           onClick={onOpenSearch}
@@ -161,17 +141,6 @@ export const TopBar: React.FC<TopBarProps> = ({
         >
           <Plus className="h-4 w-4 shrink-0" />
           <span>Nova Entrada</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onLogout}
-          title="Sair / Trocar usuário"
-          aria-label="Sair"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-2.5 py-2 text-xs font-medium text-slate-800 hover:border-red-300 hover:bg-red-50 hover:text-red-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-700 dark:hover:bg-red-950/60 dark:hover:text-red-300 transition-colors whitespace-nowrap shrink-0"
-        >
-          <LogOut className="h-4 w-4 shrink-0" />
-          <span className="hidden lg:inline">Sair</span>
         </button>
       </div>
     </header>

@@ -138,6 +138,50 @@ export const UNIDADES_ENTRADA_LIST: string[] = [
   'NUCLEO',
 ];
 
+export interface CnpjUnidadeOption {
+  unidade: string;
+  cnpj: string;
+  label: string;
+}
+
+export const CNPJ_UNIDADES_LIST: CnpjUnidadeOption[] = [
+  { unidade: 'PA', cnpj: '07.250.616/0002-40', label: 'PA - 07.250.616/0002-40' },
+  { unidade: 'PI', cnpj: '07.250.616/0001-60', label: 'PI - 07.250.616/0001-60' },
+  { unidade: '6B', cnpj: '07.250.616/0003-21', label: '6B - 07.250.616/0003-21' },
+  { unidade: 'FA', cnpj: '07.250.616/0004-02', label: 'FA - 07.250.616/0004-02' },
+  { unidade: 'SD', cnpj: '07.250.616/0005-93', label: 'SD - 07.250.616/0005-93' },
+  { unidade: 'BF', cnpj: '07.250.616/0008-36', label: 'BF - 07.250.616/0008-36' },
+  { unidade: 'IM', cnpj: '07.250.616/0010-50', label: 'IM - 07.250.616/0010-50' },
+  { unidade: 'WS', cnpj: '07.250.616/0012-12', label: 'WS - 07.250.616/0012-12' },
+  { unidade: 'EB', cnpj: '07.250.616/0013-01', label: 'EB - 07.250.616/0013-01' },
+  { unidade: 'JD', cnpj: '07.250.616/0006-74', label: 'JD - 07.250.616/0006-74' },
+];
+
+export function getCnpjForUnidade(rawUnidade: string): string {
+  const norm = rawUnidade.trim().toUpperCase();
+  if (!norm) return '';
+  if (norm === 'JD' || norm === 'PA JD') {
+    return 'JD - 07.250.616/0006-74';
+  }
+  if (norm === 'FA' || norm === 'FA INF') {
+    return 'FA - 07.250.616/0004-02';
+  }
+  const exact = CNPJ_UNIDADES_LIST.find((item) => item.unidade === norm);
+  if (exact) return exact.label;
+  const firstToken = norm.split(/\s+/)[0] || '';
+  const tokenMatch = CNPJ_UNIDADES_LIST.find((item) => item.unidade === firstToken);
+  return tokenMatch ? tokenMatch.label : '';
+}
+
+export function getUnidadeFromCnpj(rawCnpj: string): string {
+  const norm = rawCnpj.trim().toUpperCase();
+  if (!norm) return '';
+  const found = CNPJ_UNIDADES_LIST.find(
+    (item) => item.label.toUpperCase() === norm || item.cnpj.toUpperCase() === norm
+  );
+  return found ? found.unidade : '';
+}
+
 export const MESES_LIST = [
   { value: '01', label: '01 - Janeiro' },
   { value: '02', label: '02 - Fevereiro' },
@@ -177,6 +221,21 @@ export function parseCurrencyValue(rawValue: string): number {
     .replace(',', '.');
   const parsed = Number.parseFloat(cleaned);
   return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+export function parseQuantityValue(rawValue: string): number {
+  if (!rawValue) return 0;
+  const cleaned = rawValue.trim().replace(/\s/g, '').replace(',', '.');
+  const parsed = Number.parseFloat(cleaned);
+  return Number.isNaN(parsed) || parsed < 0 ? 0 : parsed;
+}
+
+export function formatBRLInput(value: number): string {
+  if (!Number.isFinite(value) || value < 0) return '0,00';
+  return new Intl.NumberFormat('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
 }
 
 export function formatDateBR(dateStr: string): string {

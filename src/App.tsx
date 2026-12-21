@@ -9,7 +9,7 @@ import { EntradaView } from './components/EntradaView';
 import { GlobalSearchView } from './components/GlobalSearchView';
 import { getTourStorageKey, OnboardingTour } from './components/OnboardingTour';
 import { OrcamentosView } from './components/OrcamentosView';
-import { ProtocoloEnvioView } from './components/ProtocoloEnvioView';
+import { PrefillProtocoloItem, ProtocoloEnvioView } from './components/ProtocoloEnvioView';
 import { SaidaView } from './components/SaidaView';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
@@ -106,6 +106,10 @@ export default function App() {
 
   const [prefillSaidaPatrimonio, setPrefillSaidaPatrimonio] = useState<string>('');
   const [prefillAssistenciaPatrimonio, setPrefillAssistenciaPatrimonio] = useState<string>('');
+  const [prefillOrcamentoAssistencia, setPrefillOrcamentoAssistencia] =
+    useState<AssistenciaRecord | null>(null);
+  const [prefillProtocoloItem, setPrefillProtocoloItem] =
+    useState<PrefillProtocoloItem | null>(null);
 
   const [tourOpen, setTourOpen] = useState(false);
   const [tourStepIndex, setTourStepIndex] = useState(0);
@@ -131,6 +135,27 @@ export default function App() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (activeSection !== 'orcamentos' && prefillOrcamentoAssistencia) {
+      setPrefillOrcamentoAssistencia(null);
+    }
+    if (activeSection !== 'assistencias' && prefillAssistenciaPatrimonio) {
+      setPrefillAssistenciaPatrimonio('');
+    }
+    if (activeSection !== 'saida' && prefillSaidaPatrimonio) {
+      setPrefillSaidaPatrimonio('');
+    }
+    if (activeSection !== 'protocoloEnvio' && prefillProtocoloItem) {
+      setPrefillProtocoloItem(null);
+    }
+  }, [
+    activeSection,
+    prefillOrcamentoAssistencia,
+    prefillAssistenciaPatrimonio,
+    prefillSaidaPatrimonio,
+    prefillProtocoloItem,
+  ]);
 
   // Auth readiness & profile sync
   useEffect(() => {
@@ -789,7 +814,137 @@ export default function App() {
     a.download = `relatorio-antares-suporte-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('Planilha CSV baixada com sucesso.');
+    showToast('Planilha CSV de Entradas e Devoluções baixada com sucesso.');
+  };
+
+  const handleExportOrcamentosCSV = () => {
+    if (!currentUser || !isMaster) return;
+    const headers = [
+      'Data',
+      'Tipo de Ordem',
+      'Numero Ordem',
+      'Cotacao',
+      'Unidade',
+      'CNPJ',
+      'Setor',
+      'Fornecedor',
+      'Solicitante',
+      'Responsavel',
+      'Patrimonio',
+      'Numero de Serie',
+      'Itens',
+      'Frete',
+      'Valor Total',
+      'Status Atual',
+      'Enviado Email',
+      'Autorizado Regional',
+      'Autorizado Fornecedor',
+      'Criado Por',
+      'Editado Por',
+    ];
+    const escapeCSV = (v: string) => `"${(v || '').replace(/"/g, '""')}"`;
+    const rows = db.orcamentos.map((o) => {
+      const statusAtual = o.autorizadoFornecedor
+        ? 'Autorizado'
+        : o.autorizadoRegional
+          ? 'Liberar Fornecedor'
+          : o.enviadoEmail
+            ? 'Aguardando Regional'
+            : 'Aguardando Envio';
+      const itensResumo =
+        o.itens && o.itens.length > 0
+          ? o.itens
+              .map(
+                (it, idx) =>
+                  `${idx + 1}. ${it.quantidade || '1'}x ${it.descricao || '—'}${it.subtotal ? ` (${it.subtotal})` : ''}`
+              )
+              .join(' | ')
+          : o.descricao || '';
+      return [
+        o.data,
+        o.tipoOrdem || 'Ordem de Serviço',
+        o.ordemServico,
+        o.cotacaoNumero,
+        o.unidade || '',
+        o.cnpj || '',
+        o.setor || '',
+        o.fornecedor,
+        o.solicitante || '',
+        o.responsavel || '',
+        o.patrimonio || '',
+        o.numeroSerie || '',
+        itensResumo,
+        o.frete || '',
+        o.valor,
+        statusAtual,
+        o.enviadoEmail ? 'Sim' : 'Não',
+        o.autorizadoRegional ? 'Sim' : 'Não',
+        o.autorizadoFornecedor ? 'Sim' : 'Não',
+        o.createdBy || '',
+        o.updatedBy || '',
+      ];
+    });
+    const csvContent =
+      '\uFEFF' + [headers, ...rows].map((row) => row.map(escapeCSV).join(';')).join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `orcamentos-antares-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Planilha CSV de Orçamentos baixada com sucesso.');
+  };
+
+  const handleExportAssistenciasCSV = () => {
+    if (!currentUser || !isMaster) return;
+    const headers = [
+      'Patrimonio',
+      'Numero de Serie',
+      'Equipamento',
+      'Unidade',
+      'Setor',
+      'Data Envio',
+      'Assistencia Tecnica',
+      'Ordem de Servico',
+      'Valor Servico',
+      'Descricao Servico',
+      'Data Autorizacao',
+      'Data Recebimento',
+      'Situacao Conserto',
+      'Situacao Servico',
+      'Criado Por',
+      'Editado Por',
+    ];
+    const escapeCSV = (v: string) => `"${(v || '').replace(/"/g, '""')}"`;
+    const rows = db.assistencias.map((a) => [
+      a.patrimonio,
+      a.numeroSerie || '',
+      a.equipamento,
+      a.unidade,
+      a.setor,
+      a.dataEnvio,
+      a.assistenciaTecnica,
+      a.ordemServico,
+      a.valorServico,
+      a.descricaoServico,
+      a.dataAutorizacao,
+      a.dataRecebimento,
+      a.situacaoConserto,
+      a.situacaoServico,
+      a.createdBy || '',
+      a.updatedBy || '',
+    ]);
+    const csvContent =
+      '\uFEFF' + [headers, ...rows].map((row) => row.map(escapeCSV).join(';')).join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `assistencias-antares-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Planilha CSV de Assistências baixada com sucesso.');
   };
 
   if (!authReady || (firebaseUser && !syncReady)) {
@@ -850,13 +1005,13 @@ export default function App() {
         onExportJSON={handleExportJSON}
         onImportJSON={handleImportJSON}
         onExportCSV={handleExportCSV}
-        onOpenTour={handleOpenTour}
+        onExportOrcamentosCSV={handleExportOrcamentosCSV}
+        onExportAssistenciasCSV={handleExportAssistenciasCSV}
       />
 
       <div className="flex-1 flex flex-col min-w-0 print:block">
         <TopBar
           activeSection={activeSection}
-          currentUser={currentUser}
           globalQuery={globalQuery}
           onChangeGlobalQuery={setGlobalQuery}
           onOpenSearch={() => setActiveSection('pesquisa')}
@@ -865,7 +1020,6 @@ export default function App() {
             setEditingEntrada(null);
             setActiveSection('entrada');
           }}
-          onLogout={() => void handleLogout()}
           themeMode={themeMode}
           onChangeThemeMode={setThemeMode}
           onOpenTour={handleOpenTour}
@@ -890,9 +1044,6 @@ export default function App() {
                 setPrefillSaidaPatrimonio(patrimonio);
                 setActiveSection('saida');
               }}
-              onExportJSON={handleExportJSON}
-              onExportCSV={handleExportCSV}
-              isMaster={isMaster}
             />
           )}
 
@@ -933,6 +1084,17 @@ export default function App() {
               onLogEtiquetasPrinted={handleLogEtiquetasPrinted}
               onDeleteEtiquetaLog={(id) => void handleDeleteEtiquetaLog(id)}
               onNotify={showToast}
+              onSendToProtocolo={(saida) => {
+                setEditingProtocoloEnvio(null);
+                setPrefillProtocoloItem({
+                  material: saida.equipamento,
+                  configuracao: saida.descricao,
+                  servicoExecutado: saida.servicoExecutado,
+                  numeroPatrimonio: saida.patrimonio || saida.numeroSerie || '',
+                  sedeDestino: saida.unidade,
+                });
+                setActiveSection('protocoloEnvio');
+              }}
             />
           )}
 
@@ -941,6 +1103,8 @@ export default function App() {
               db={db}
               currentUser={currentUser}
               editingProtocolo={editingProtocoloEnvio}
+              prefillItem={prefillProtocoloItem}
+              onClearPrefillItem={() => setPrefillProtocoloItem(null)}
               onSaveProtocolo={handleSaveProtocoloEnvio}
               onDeleteProtocolo={(id) => void handleDeleteProtocoloEnvio(id)}
               onSelectForEdit={setEditingProtocoloEnvio}
@@ -963,13 +1127,21 @@ export default function App() {
                 setPrefillSaidaPatrimonio(patrimonio);
                 setActiveSection('saida');
               }}
+              onSendToOrcamento={(assistencia) => {
+                setEditingOrcamento(null);
+                setPrefillOrcamentoAssistencia(assistencia);
+                setActiveSection('orcamentos');
+              }}
             />
           )}
 
           {activeSection === 'orcamentos' && (
             <OrcamentosView
               db={db}
+              currentUser={currentUser}
               editingOrcamento={editingOrcamento}
+              prefillAssistencia={prefillOrcamentoAssistencia}
+              onClearPrefillAssistencia={() => setPrefillOrcamentoAssistencia(null)}
               onSaveOrcamento={handleSaveOrcamento}
               onToggleChecklist={(id, field) => void handleToggleOrcamentoChecklist(id, field)}
               onDeleteOrcamento={(id) => void handleDeleteOrcamento(id)}
