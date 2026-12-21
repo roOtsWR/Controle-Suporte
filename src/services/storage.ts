@@ -139,6 +139,30 @@ export function lookupEntradaByPatrimonio(
   return openMatch ?? matches[0];
 }
 
+export function findMatchingAssistencia(
+  assistencias: ReadonlyArray<AssistenciaRecord>,
+  patrimonio?: string,
+  numeroSerie?: string
+): AssistenciaRecord | undefined {
+  const pat = (patrimonio || '').trim();
+  const serial = (numeroSerie || '').trim();
+  if (!pat && !serial) return undefined;
+
+  const matches = assistencias
+    .filter((a) => identifiersMatch(a, { patrimonio: pat, numeroSerie: serial }))
+    .sort((a, b) => {
+      const aOpen = a.situacaoServico === 'Na autorizada' ? 1 : 0;
+      const bOpen = b.situacaoServico === 'Na autorizada' ? 1 : 0;
+      if (aOpen !== bOpen) return bOpen - aOpen;
+      return (
+        new Date(b.updatedAt || b.createdAt).getTime() -
+        new Date(a.updatedAt || a.createdAt).getTime()
+      );
+    });
+
+  return matches[0];
+}
+
 export function searchAllDatabase(db: AppDatabase, rawQuery: string): GlobalSearchMatch[] {
   const q = rawQuery.trim().toLowerCase();
   if (!q) return [];

@@ -7,6 +7,7 @@ import { DashboardView } from './components/DashboardView';
 import { DevolucaoView } from './components/DevolucaoView';
 import { EntradaView } from './components/EntradaView';
 import { GlobalSearchView } from './components/GlobalSearchView';
+import { getTourStorageKey, OnboardingTour } from './components/OnboardingTour';
 import { OrcamentosView } from './components/OrcamentosView';
 import { ProtocoloEnvioView } from './components/ProtocoloEnvioView';
 import { SaidaView } from './components/SaidaView';
@@ -105,6 +106,10 @@ export default function App() {
 
   const [prefillSaidaPatrimonio, setPrefillSaidaPatrimonio] = useState<string>('');
   const [prefillAssistenciaPatrimonio, setPrefillAssistenciaPatrimonio] = useState<string>('');
+
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourStepIndex, setTourStepIndex] = useState(0);
+  const autoTourCheckedUserRef = useRef<string | null>(null);
 
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -265,6 +270,49 @@ export default function App() {
     }
   }, [activeSection, isMaster]);
 
+  // Auto-open guided tour on first access for the logged-in user
+  useEffect(() => {
+    if (!authReady || !syncReady || !currentUser) return;
+    if (autoTourCheckedUserRef.current === currentUser.id) return;
+    autoTourCheckedUserRef.current = currentUser.id;
+    try {
+      const seen = window.localStorage.getItem(getTourStorageKey(currentUser.id));
+      if (seen !== '1') {
+        setTourStepIndex(0);
+        setTourOpen(true);
+      }
+    } catch {
+      // Ignore storage access restrictions
+    }
+  }, [authReady, syncReady, currentUser?.id]);
+
+  const handleCloseTour = () => {
+    setTourOpen(false);
+    if (currentUser) {
+      try {
+        window.localStorage.setItem(getTourStorageKey(currentUser.id), '1');
+      } catch {
+        // Ignore storage access restrictions
+      }
+    }
+  };
+
+  const handleOpenTour = () => {
+    const sectionStepMap: Partial<Record<AppSection, number>> = {
+      dashboard: 0,
+      entrada: 2,
+      devolucao: 3,
+      assistencias: 4,
+      orcamentos: 5,
+      saida: 6,
+      protocoloEnvio: 7,
+      pesquisa: 8,
+    };
+    const initialIdx = sectionStepMap[activeSection] ?? 0;
+    setTourStepIndex(initialIdx);
+    setTourOpen(true);
+  };
+
   const handleGoogleSignIn = async (): Promise<{ ok: boolean; error?: string }> => {
     setAuthError('');
     try {
@@ -304,6 +352,8 @@ export default function App() {
   };
 
   const handleLogout = async () => {
+    autoTourCheckedUserRef.current = null;
+    setTourOpen(false);
     setEditingEntrada(null);
     setEditingDevolucao(null);
     setEditingSaida(null);
@@ -561,7 +611,7 @@ export default function App() {
   const handleSaveOrcamento = async (
     data: Omit<OrcamentoRecord, 'id' | 'createdAt' | 'updatedAt'>,
     editingId?: string
-  ): Promise<{ ok: boolean; error?: string }> => {
+  ): Promise<{ ok: boolean; error?: string; syncedAssistencia?: boolean }> => {
     if (!currentUser) return { ok: false, error: 'Sessão expirada.' };
     const editingTarget = editingId
       ? db.orcamentos.find((o) => o.id === editingId) ?? editingOrcamento
@@ -578,11 +628,19 @@ export default function App() {
 
     if (editingId) {
       setEditingOrcamento(null);
-      showToast('Orçamento atualizado.');
+      showToast(
+        res.syncedAssistencia
+          ? 'Orçamento atualizado e OS/Valor sincronizados na Assistência.'
+          : 'Orçamento atualizado.'
+      );
     } else {
-      showToast('Orçamento cadastrado e compartilhado em tempo real.');
+      showToast(
+        res.syncedAssistencia
+          ? 'Orçamento cadastrado e OS/Valor preenchidos automaticamente na Assistência.'
+          : 'Orçamento cadastrado e compartilhado em tempo real.'
+      );
     }
-    return { ok: true };
+    return res;
   };
 
   const handleToggleOrcamentoChecklist = async (
@@ -792,6 +850,7 @@ export default function App() {
         onExportJSON={handleExportJSON}
         onImportJSON={handleImportJSON}
         onExportCSV={handleExportCSV}
+        onOpenTour={handleOpenTour}
       />
 
       <div className="flex-1 flex flex-col min-w-0 print:block">
@@ -809,6 +868,7 @@ export default function App() {
           onLogout={() => void handleLogout()}
           themeMode={themeMode}
           onChangeThemeMode={setThemeMode}
+          onOpenTour={handleOpenTour}
         />
 
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 max-w-[1440px] w-full mx-auto print:p-0 print:max-w-none">
@@ -937,6 +997,15 @@ export default function App() {
           )}
         </main>
       </div>
+
+      <OnboardingTour
+        open={tourOpen}
+        stepIndex={tourStepIndex}
+        isMaster={isMaster}
+        onChangeStepIndex={setTourStepIndex}
+        onNavigateSection={setActiveSection}
+        onClose={handleCloseTour}
+      />
 
       {toast && (
         <div

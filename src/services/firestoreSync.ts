@@ -50,8 +50,10 @@ import {
   buildEntradaDiff,
   buildOrcamentoDiff,
   buildSaidaDiff,
+  findMatchingAssistencia,
   generateId,
   getEntradaStatus,
+  lookupEntradaByPatrimonio,
 } from './storage';
 
 export interface CollaboratorProfileDoc {
@@ -1419,7 +1421,7 @@ export async function saveOrcamentoCloud(
   actorName: string,
   actorUid: string,
   editing?: OrcamentoRecord | null
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; error?: string; syncedAssistencia?: boolean }> {
   const dataStr = (data.data || '').trim();
   const os = (data.ordemServico || '').trim();
   const fornecedor = (data.fornecedor || '').trim();
@@ -1516,9 +1518,77 @@ export async function saveOrcamentoCloud(
     batch.set(doc(firestore, 'historico', h.id), h.data);
   }
 
+  let syncedAssistencia = false;
+  if (cleanPayload.patrimonio || cleanPayload.numeroSerie) {
+    let targetAssistencia = findMatchingAssistencia(
+      db.assistencias,
+      cleanPayload.patrimonio,
+      cleanPayload.numeroSerie
+    );
+    if (!targetAssistencia) {
+      const linkedEntrada = lookupEntradaByPatrimonio(
+        cleanPayload.patrimonio || cleanPayload.numeroSerie,
+        db
+      );
+      if (linkedEntrada) {
+        targetAssistencia = findMatchingAssistencia(
+          db.assistencias,
+          linkedEntrada.patrimonio,
+          linkedEntrada.numeroSerie
+        );
+      }
+    }
+
+    if (targetAssistencia) {
+      const nextOs = clip(cleanPayload.ordemServico, 100);
+      const nextValor = clip(cleanPayload.valor, 60);
+      const assistChanges: FieldChange[] = [];
+      if (targetAssistencia.ordemServico !== nextOs) {
+        assistChanges.push({
+          field: 'Ordem de Serviço',
+          from: targetAssistencia.ordemServico || '—',
+          to: nextOs,
+        });
+      }
+      if (targetAssistencia.valorServico !== nextValor) {
+        assistChanges.push({
+          field: 'Valor do Serviço',
+          from: targetAssistencia.valorServico || '—',
+          to: nextValor,
+        });
+      }
+
+      if (assistChanges.length > 0) {
+        const assistId = sanitizeId(targetAssistencia.id);
+        batch.update(doc(firestore, 'assistencias', assistId), {
+          ordemServico: nextOs,
+          valorServico: nextValor,
+          updatedBy: clip(actorName, 120),
+          updatedAt: now,
+        });
+        const assistLabel = formatRecordIdentifier(
+          targetAssistencia.patrimonio,
+          targetAssistencia.numeroSerie
+        );
+        const hAssist = buildHistoryDoc(
+          'assistencias',
+          assistId,
+          'editado',
+          `${targetAssistencia.assistenciaTecnica} · ${assistLabel}`,
+          actorName,
+          actorUid,
+          assistChanges,
+          now
+        );
+        batch.set(doc(firestore, 'historico', hAssist.id), hAssist.data);
+        syncedAssistencia = true;
+      }
+    }
+  }
+
   try {
     await batch.commit();
-    return { ok: true };
+    return { ok: true, syncedAssistencia };
   } catch (error) {
     handleFirestoreError(
       error,

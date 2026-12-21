@@ -1,5 +1,5 @@
 import React from 'react';
-import { LogOut, Menu, Moon, Plus, Search, Shield, Sun, User as UserIcon, X } from 'lucide-react';
+import { HelpCircle, LogOut, Menu, Moon, Plus, Search, Shield, Sun, User as UserIcon, X } from 'lucide-react';
 import { ThemeMode } from '../services/theme';
 import { AppSection, AppUser } from '../types/inventory';
 
@@ -14,19 +14,10 @@ interface TopBarProps {
   onLogout: () => void;
   themeMode: ThemeMode;
   onChangeThemeMode: (mode: ThemeMode) => void;
+  onOpenTour: () => void;
 }
 
-const SECTION_TITLES: Record<AppSection, string> = {
-  dashboard: 'Dashboard Operacional',
-  entrada: 'Entrada de Material',
-  devolucao: 'Devolução',
-  saida: 'Saída de Material',
-  protocoloEnvio: 'Protocolo de envio',
-  assistencias: 'Assistências Técnicas',
-  orcamentos: 'Orçamentos e Cotações',
-  pesquisa: 'Pesquisa Geral em Todos os Campos',
-  usuarios: 'Gerenciar Usuários (Master)',
-};
+const HEADER_TITLE = 'Gestão Patrimonial · TI';
 
 export const TopBar: React.FC<TopBarProps> = ({
   activeSection,
@@ -39,6 +30,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onLogout,
   themeMode,
   onChangeThemeMode,
+  onOpenTour,
 }) => {
   return (
     <header className="no-print sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 px-4 sm:px-6 lg:px-8">
@@ -52,7 +44,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <Menu className="h-5 w-5" />
         </button>
         <h1 className="font-display text-base sm:text-lg font-semibold text-slate-900 dark:text-neutral-100 truncate">
-          {SECTION_TITLES[activeSection]}
+          {HEADER_TITLE}
         </h1>
       </div>
 
@@ -91,6 +83,17 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          onClick={onOpenTour}
+          title="Abrir tour guiado do sistema"
+          aria-label="Como usar o sistema"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-2.5 py-1.5 text-xs font-medium text-slate-800 hover:border-red-300 hover:bg-red-50 hover:text-red-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-700 dark:hover:bg-neutral-700 transition-colors whitespace-nowrap shrink-0"
+        >
+          <HelpCircle className="h-3.5 w-3.5 text-red-700 dark:text-red-400 shrink-0" />
+          <span className="hidden xl:inline">Como usar</span>
+        </button>
+
         <div
           role="group"
           aria-label="Alternar tema Dia e Noite"

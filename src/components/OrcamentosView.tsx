@@ -1,11 +1,24 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, CheckSquare, Eye, Pencil, Plus, RotateCcw, Search, Square, Trash2, X } from 'lucide-react';
+import {
+  Check,
+  CheckSquare,
+  Eye,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Search,
+  Square,
+  Trash2,
+  Wrench,
+  X,
+} from 'lucide-react';
 import {
   ASSISTENCIAS_TECNICAS_LIST,
   formatCurrencyBRL,
   formatDateBR,
   parseCurrencyValue,
 } from '../constants/catalogs';
+import { findMatchingAssistencia, lookupEntradaByPatrimonio } from '../services/storage';
 import { AppDatabase, OrcamentoRecord } from '../types/inventory';
 import { RecordPreviewModal } from './RecordPreviewModal';
 import { TablePagination, usePagination } from './TablePagination';
@@ -16,7 +29,7 @@ interface OrcamentosViewProps {
   onSaveOrcamento: (
     data: Omit<OrcamentoRecord, 'id' | 'createdAt' | 'updatedAt'>,
     editingId?: string
-  ) => Promise<{ ok: boolean; error?: string }>;
+  ) => Promise<{ ok: boolean; error?: string; syncedAssistencia?: boolean }>;
   onToggleChecklist: (
     id: string,
     field: 'enviadoEmail' | 'autorizadoRegional' | 'autorizadoFornecedor'
@@ -58,8 +71,141 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
   const [previewItem, setPreviewItem] = useState<OrcamentoRecord | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [saving, setSaving] = useState(false);
+  const [isPatAuto, setIsPatAuto] = useState(false);
+  const [isSerialAuto, setIsSerialAuto] = useState(false);
+  const [isFornecedorAuto, setIsFornecedorAuto] = useState(false);
+
+  const resolveAssistenciaMatch = (pat?: string, serial?: string) => {
+    const direct = findMatchingAssistencia(db.assistencias, pat, serial);
+    if (direct) return direct;
+    const key = (pat || '').trim() || (serial || '').trim();
+    if (!key) return undefined;
+    const linkedEntrada = lookupEntradaByPatrimonio(key, db);
+    if (!linkedEntrada) return undefined;
+    return findMatchingAssistencia(
+      db.assistencias,
+      linkedEntrada.patrimonio,
+      linkedEntrada.numeroSerie
+    );
+  };
+
+  const applyPatrimonioLookup = (patValue: string) => {
+    const assistMatch = resolveAssistenciaMatch(patValue, undefined);
+    const entradaMatch = lookupEntradaByPatrimonio(patValue, db);
+    const matchedSerial = assistMatch?.numeroSerie?.trim() || entradaMatch?.numeroSerie?.trim() || '';
+    const matchedFornecedor = assistMatch?.assistenciaTecnica?.trim() || '';
+
+    setIsPatAuto(false);
+    setForm((prev) => {
+      const next = { ...prev, patrimonio: patValue };
+      if (assistMatch || entradaMatch) {
+        if (matchedSerial && (!prev.numeroSerie.trim() || isSerialAuto)) {
+          next.numeroSerie = matchedSerial;
+          setIsSerialAuto(true);
+        }
+        if (matchedFornecedor && (!prev.fornecedor.trim() || isFornecedorAuto)) {
+          next.fornecedor = matchedFornecedor;
+          setIsFornecedorAuto(true);
+        }
+      } else {
+        if (isSerialAuto) {
+          next.numeroSerie = '';
+          setIsSerialAuto(false);
+        }
+        if (isFornecedorAuto) {
+          next.fornecedor = '';
+          setIsFornecedorAuto(false);
+        }
+      }
+      return next;
+    });
+  };
+
+  const applySerialLookup = (serialValue: string) => {
+    const assistMatch = resolveAssistenciaMatch(undefined, serialValue);
+    const entradaMatch = lookupEntradaByPatrimonio(serialValue, db);
+    const matchedPat = assistMatch?.patrimonio?.trim() || entradaMatch?.patrimonio?.trim() || '';
+    const matchedFornecedor = assistMatch?.assistenciaTecnica?.trim() || '';
+
+    setIsSerialAuto(false);
+    setForm((prev) => {
+      const next = { ...prev, numeroSerie: serialValue };
+      if (assistMatch || entradaMatch) {
+        if (matchedPat && (!prev.patrimonio.trim() || isPatAuto)) {
+          next.patrimonio = matchedPat;
+          setIsPatAuto(true);
+        }
+        if (matchedFornecedor && (!prev.fornecedor.trim() || isFornecedorAuto)) {
+          next.fornecedor = matchedFornecedor;
+          setIsFornecedorAuto(true);
+        }
+      } else {
+        if (isPatAuto) {
+          next.patrimonio = '';
+          setIsPatAuto(false);
+        }
+        if (isFornecedorAuto) {
+          next.fornecedor = '';
+          setIsFornecedorAuto(false);
+        }
+      }
+      return next;
+    });
+  };
+
+  const matchedAssistencia = useMemo(
+    () => resolveAssistenciaMatch(form.patrimonio, form.numeroSerie),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [db.assistencias, db.entradas, form.patrimonio, form.numeroSerie]
+  );
+
+  const inlineMatchedAssistencia = useMemo(
+    () =>
+      inlineEditId
+        ? resolveAssistenciaMatch(inlineForm.patrimonio, inlineForm.numeroSerie)
+        : undefined,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [db.assistencias, db.entradas, inlineEditId, inlineForm.patrimonio, inlineForm.numeroSerie]
+  );
+
+  const patrimoniosDisponiveis = useMemo(() => {
+    const unique = new Map<string, string>();
+    for (const a of db.assistencias) {
+      const key = a.patrimonio.trim();
+      if (key && !unique.has(key.toLowerCase())) {
+        unique.set(key.toLowerCase(), `${key} — ${a.equipamento} (${a.assistenciaTecnica})`);
+      }
+    }
+    for (const e of db.entradas) {
+      const key = e.patrimonio.trim();
+      if (key && !unique.has(key.toLowerCase())) {
+        unique.set(key.toLowerCase(), `${key} — ${e.equipamento} (${e.unidade})`);
+      }
+    }
+    return Array.from(unique.entries());
+  }, [db.assistencias, db.entradas]);
+
+  const seriaisDisponiveis = useMemo(() => {
+    const unique = new Map<string, string>();
+    for (const a of db.assistencias) {
+      const key = (a.numeroSerie || '').trim();
+      if (key && !unique.has(key.toLowerCase())) {
+        unique.set(key.toLowerCase(), `${key} — ${a.equipamento} (${a.assistenciaTecnica})`);
+      }
+    }
+    for (const e of db.entradas) {
+      const key = (e.numeroSerie || '').trim();
+      if (key && !unique.has(key.toLowerCase())) {
+        unique.set(key.toLowerCase(), `${key} — ${e.equipamento} (${e.unidade})`);
+      }
+    }
+    return Array.from(unique.entries());
+  }, [db.assistencias, db.entradas]);
 
   useEffect(() => {
+    setIsPatAuto(false);
+    setIsSerialAuto(false);
+    setIsFornecedorAuto(false);
     if (editingOrcamento) {
       setForm({
         data: editingOrcamento.data,
@@ -287,7 +433,10 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                 type="text"
                 list="fornecedores-list"
                 value={form.fornecedor}
-                onChange={(e) => setForm((prev) => ({ ...prev, fornecedor: e.target.value }))}
+                onChange={(e) => {
+                  setIsFornecedorAuto(false);
+                  setForm((prev) => ({ ...prev, fornecedor: e.target.value }));
+                }}
                 placeholder="Nome do fornecedor..."
                 className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
@@ -330,42 +479,76 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="orc-patrimonio"
-                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
-              >
-                Patrimônio (opcional)
-              </label>
-              <input
-                id="orc-patrimonio"
-                type="text"
-                maxLength={100}
-                value={form.patrimonio}
-                onChange={(e) => setForm((prev) => ({ ...prev, patrimonio: e.target.value }))}
-                placeholder="Ex: PAT-41022"
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
-              />
+          <div className="space-y-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="orc-patrimonio"
+                  className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
+                >
+                  Patrimônio (opcional · vincula Assistência)
+                </label>
+                <input
+                  id="orc-patrimonio"
+                  type="text"
+                  list="orc-patrimonios-list"
+                  maxLength={100}
+                  value={form.patrimonio}
+                  onChange={(e) => applyPatrimonioLookup(e.target.value)}
+                  placeholder="Ex: PAT-41022"
+                  className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                />
+                <datalist id="orc-patrimonios-list">
+                  {patrimoniosDisponiveis.map(([key, label]) => (
+                    <option key={key} value={label.split(' — ')[0]}>
+                      {label}
+                    </option>
+                  ))}
+                </datalist>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="orc-serie"
+                  className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
+                >
+                  Número de Série (opcional · vincula Assistência)
+                </label>
+                <input
+                  id="orc-serie"
+                  type="text"
+                  list="orc-seriais-list"
+                  maxLength={100}
+                  value={form.numeroSerie}
+                  onChange={(e) => applySerialLookup(e.target.value)}
+                  placeholder="Ex: SN-ABC12345"
+                  className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                />
+                <datalist id="orc-seriais-list">
+                  {seriaisDisponiveis.map(([key, label]) => (
+                    <option key={key} value={label.split(' — ')[0]}>
+                      {label}
+                    </option>
+                  ))}
+                </datalist>
+              </div>
             </div>
 
-            <div>
-              <label
-                htmlFor="orc-serie"
-                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
-              >
-                Número de Série (opcional)
-              </label>
-              <input
-                id="orc-serie"
-                type="text"
-                maxLength={100}
-                value={form.numeroSerie}
-                onChange={(e) => setForm((prev) => ({ ...prev, numeroSerie: e.target.value }))}
-                placeholder="Ex: SN-ABC12345"
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
-              />
-            </div>
+            {matchedAssistencia ? (
+              <div className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900 dark:border-blue-800/70 dark:bg-blue-950/40 dark:text-blue-200">
+                <Wrench className="h-3.5 w-3.5 shrink-0 text-blue-700 dark:text-blue-400" />
+                <span>
+                  Assistência localizada (<strong>{matchedAssistencia.assistenciaTecnica}</strong> ·{' '}
+                  {matchedAssistencia.equipamento}) — ao salvar,{' '}
+                  <strong>Ordem de Serviço</strong> e <strong>Valor do Serviço</strong> serão
+                  preenchidos automaticamente em Assistências.
+                </span>
+              </div>
+            ) : (form.patrimonio.trim() || form.numeroSerie.trim()) ? (
+              <p className="text-[11px] text-slate-500 dark:text-neutral-400">
+                Nenhuma assistência técnica encontrada para este patrimônio / nº de série no momento.
+              </p>
+            ) : null}
           </div>
 
           <div className="rounded-lg border border-slate-300 bg-slate-200/60 dark:border-neutral-800 dark:bg-neutral-950/60 p-4">
@@ -783,43 +966,57 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                 </div>
                               </div>
 
-                              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <div>
-                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
-                                    Patrimônio (opcional)
-                                  </label>
-                                  <input
-                                    type="text"
-                                    maxLength={100}
-                                    value={inlineForm.patrimonio}
-                                    onChange={(e) =>
-                                      setInlineForm((prev) => ({
-                                        ...prev,
-                                        patrimonio: e.target.value,
-                                      }))
-                                    }
-                                    placeholder="Ex: PAT-41022"
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
-                                  />
+                              <div className="space-y-2">
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                  <div>
+                                    <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                      Patrimônio (opcional · vincula Assistência)
+                                    </label>
+                                    <input
+                                      type="text"
+                                      list="orc-patrimonios-list"
+                                      maxLength={100}
+                                      value={inlineForm.patrimonio}
+                                      onChange={(e) =>
+                                        setInlineForm((prev) => ({
+                                          ...prev,
+                                          patrimonio: e.target.value,
+                                        }))
+                                      }
+                                      placeholder="Ex: PAT-41022"
+                                      className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                      Número de Série (opcional · vincula Assistência)
+                                    </label>
+                                    <input
+                                      type="text"
+                                      list="orc-seriais-list"
+                                      maxLength={100}
+                                      value={inlineForm.numeroSerie}
+                                      onChange={(e) =>
+                                        setInlineForm((prev) => ({
+                                          ...prev,
+                                          numeroSerie: e.target.value,
+                                        }))
+                                      }
+                                      placeholder="Ex: SN-ABC12345"
+                                      className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                                    />
+                                  </div>
                                 </div>
-                                <div>
-                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
-                                    Número de Série (opcional)
-                                  </label>
-                                  <input
-                                    type="text"
-                                    maxLength={100}
-                                    value={inlineForm.numeroSerie}
-                                    onChange={(e) =>
-                                      setInlineForm((prev) => ({
-                                        ...prev,
-                                        numeroSerie: e.target.value,
-                                      }))
-                                    }
-                                    placeholder="Ex: SN-ABC12345"
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
-                                  />
-                                </div>
+
+                                {inlineMatchedAssistencia && (
+                                  <div className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] text-blue-900 dark:border-blue-800/70 dark:bg-blue-950/40 dark:text-blue-200">
+                                    <Wrench className="h-3.5 w-3.5 shrink-0 text-blue-700 dark:text-blue-400" />
+                                    <span>
+                                      Assistência localizada ({inlineMatchedAssistencia.assistenciaTecnica})
+                                      — OS e Valor serão sincronizados em Assistências ao salvar.
+                                    </span>
+                                  </div>
+                                )}
                               </div>
 
                               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">

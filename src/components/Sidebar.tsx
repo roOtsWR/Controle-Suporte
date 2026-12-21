@@ -6,6 +6,7 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
+  HelpCircle,
   LayoutDashboard,
   LogOut,
   Search,
@@ -30,6 +31,7 @@ interface SidebarProps {
   onExportJSON: () => void;
   onImportJSON: (file: File) => void;
   onExportCSV: () => void;
+  onOpenTour: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -43,6 +45,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onExportJSON,
   onImportJSON,
   onExportCSV,
+  onOpenTour,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -166,6 +169,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
           );
         })}
+
+        <div className="pt-2 mt-2 border-t border-neutral-800/80">
+          <button
+            type="button"
+            onClick={() => {
+              onCloseMobile();
+              onOpenTour();
+            }}
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-neutral-300 hover:bg-neutral-800 hover:text-white transition-colors whitespace-nowrap"
+          >
+            <HelpCircle className="h-4 w-4 text-red-400 shrink-0" />
+            <span className="truncate">Tour · Como usar</span>
+          </button>
+        </div>
       </nav>
 
       <div className="border-t border-neutral-800 bg-black/50 p-4 space-y-2.5">
