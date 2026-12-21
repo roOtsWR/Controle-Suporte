@@ -202,6 +202,40 @@ export function normalizePatrimonio(value: string): string {
   return value.trim().toLowerCase();
 }
 
+export function getRecordIdentifierKey(patrimonio?: string, numeroSerie?: string): string {
+  const pat = normalizePatrimonio(patrimonio || '');
+  if (pat) return `pat:${pat}`;
+  const serial = normalizePatrimonio(numeroSerie || '');
+  if (serial) return `sn:${serial}`;
+  return '';
+}
+
+export function identifiersMatch(
+  a: { patrimonio?: string; numeroSerie?: string },
+  b: { patrimonio?: string; numeroSerie?: string }
+): boolean {
+  const patA = normalizePatrimonio(a.patrimonio || '');
+  const patB = normalizePatrimonio(b.patrimonio || '');
+  if (patA && patB) {
+    return patA === patB;
+  }
+  const snA = normalizePatrimonio(a.numeroSerie || '');
+  const snB = normalizePatrimonio(b.numeroSerie || '');
+  if (snA && snB) {
+    return snA === snB;
+  }
+  return false;
+}
+
+export function formatRecordIdentifier(patrimonio?: string, numeroSerie?: string): string {
+  const pat = (patrimonio || '').trim();
+  const sn = (numeroSerie || '').trim();
+  if (pat && sn) return `${pat} · S/N: ${sn}`;
+  if (pat) return pat;
+  if (sn) return `S/N: ${sn}`;
+  return '—';
+}
+
 export function formatDateTimePtBR(isoStr: string): string {
   if (!isoStr) return '—';
   const d = new Date(isoStr);

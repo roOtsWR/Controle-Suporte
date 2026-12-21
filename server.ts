@@ -28,7 +28,7 @@ const DEFAULT_MASTER_HASH =
 
 type EquipmentStatus = 'pendente' | 'assistencia' | 'concluido';
 type UserRole = 'master' | 'user';
-type SituacaoConserto = 'Conserto realizado' | 'Sem conserto';
+type SituacaoConserto = 'Conserto realizado' | 'Sem conserto' | 'Pendente';
 type SituacaoServico = 'Na autorizada' | 'Recebido';
 type HistoryModule =
   | 'entrada'
@@ -57,6 +57,7 @@ interface EntradaMaterial {
   protocoloEntrada: string;
   equipamento: string;
   patrimonio: string;
+  numeroSerie?: string;
   nomeComputador?: string;
   descricao: string;
   unidade: string;
@@ -77,6 +78,7 @@ interface DevolucaoMaterial {
   protocoloDevolucao: string;
   equipamento: string;
   patrimonio: string;
+  numeroSerie?: string;
   descricao: string;
   unidade: string;
   setor: string;
@@ -93,6 +95,7 @@ interface DevolucaoMaterial {
 interface SaidaMaterial {
   id: string;
   patrimonio: string;
+  numeroSerie?: string;
   unidade: string;
   setor: string;
   equipamento: string;
@@ -134,6 +137,7 @@ interface ProtocoloEnvioRecord {
 interface AssistenciaRecord {
   id: string;
   patrimonio: string;
+  numeroSerie?: string;
   equipamento: string;
   descricao: string;
   unidade: string;
@@ -159,6 +163,8 @@ interface OrcamentoRecord {
   ordemServico: string;
   fornecedor: string;
   cotacaoNumero: string;
+  patrimonio?: string;
+  numeroSerie?: string;
   valor: string;
   enviadoEmail: boolean;
   autorizadoRegional: boolean;
@@ -2500,7 +2506,11 @@ async function startServer() {
     const dataAutorizacao = String(body.dataAutorizacao || '').trim();
     const dataRecebimento = String(body.dataRecebimento || '').trim();
     const situacaoConserto: SituacaoConserto =
-      body.situacaoConserto === 'Sem conserto' ? 'Sem conserto' : 'Conserto realizado';
+      body.situacaoConserto === 'Sem conserto'
+        ? 'Sem conserto'
+        : body.situacaoConserto === 'Pendente'
+          ? 'Pendente'
+          : 'Conserto realizado';
     const situacaoServico: SituacaoServico =
       body.situacaoServico === 'Recebido' ? 'Recebido' : 'Na autorizada';
 
@@ -2619,7 +2629,9 @@ async function startServer() {
       dataRecebimento: String(body.dataRecebimento || '').trim(),
       situacaoConserto: (body.situacaoConserto === 'Sem conserto'
         ? 'Sem conserto'
-        : 'Conserto realizado') as SituacaoConserto,
+        : body.situacaoConserto === 'Pendente'
+          ? 'Pendente'
+          : 'Conserto realizado') as SituacaoConserto,
       situacaoServico: (body.situacaoServico === 'Recebido'
         ? 'Recebido'
         : 'Na autorizada') as SituacaoServico,

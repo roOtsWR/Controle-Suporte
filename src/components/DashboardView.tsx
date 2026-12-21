@@ -16,12 +16,13 @@ import {
   formatCurrencyBRL,
   formatDateBR,
   formatPendingDuration,
+  formatRecordIdentifier,
   getDateOnlyStartMs,
   getDaysElapsed,
   getEntradaDateISO,
   getEntradaStartMs,
+  identifiersMatch,
   MESES_LIST,
-  normalizePatrimonio,
   parseCurrencyValue,
   STATUS_LABELS,
 } from '../constants/catalogs';
@@ -106,10 +107,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         let assistDays = 0;
 
         if (item.status === 'assistencia') {
-          const patKey = normalizePatrimonio(item.entrada.patrimonio);
           const entradaCreatedMs = new Date(item.entrada.createdAt).getTime();
           const candidates = db.assistencias
-            .filter((a) => normalizePatrimonio(a.patrimonio) === patKey)
+            .filter((a) => identifiersMatch(a, item.entrada))
             .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
           assistRecord =
             candidates.find((a) => new Date(a.createdAt).getTime() >= entradaCreatedMs) ??
@@ -303,6 +303,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         entrada.protocoloEntrada,
         entrada.equipamento,
         entrada.patrimonio,
+        entrada.numeroSerie || '',
         entrada.nomeComputador || '',
         entrada.descricao,
         entrada.unidade,
@@ -553,7 +554,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <>
                     <div className="flex items-baseline gap-2 min-w-0">
                       <span className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-neutral-100 shrink-0">
-                        {longestSuporte.entrada.patrimonio}
+                        {formatRecordIdentifier(
+                          longestSuporte.entrada.patrimonio,
+                          longestSuporte.entrada.numeroSerie
+                        )}
                       </span>
                       <span className="text-slate-300 dark:text-neutral-600">·</span>
                       <span className="text-sm font-medium text-slate-800 dark:text-neutral-200 truncate">
@@ -598,7 +602,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="flex items-center justify-end gap-2 border-t border-slate-200/80 dark:border-neutral-800 pt-3">
                 <button
                   type="button"
-                  onClick={() => onSendToAssistencia(longestSuporte.entrada.patrimonio)}
+                  onClick={() =>
+                    onSendToAssistencia(
+                      longestSuporte.entrada.patrimonio ||
+                        longestSuporte.entrada.numeroSerie ||
+                        ''
+                    )
+                  }
                   className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-blue-300 hover:text-blue-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-blue-600 dark:hover:text-blue-300 transition-colors whitespace-nowrap"
                 >
                   <Wrench className="h-3 w-3" />
@@ -606,7 +616,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onSendToSaida(longestSuporte.entrada.patrimonio)}
+                  onClick={() =>
+                    onSendToSaida(
+                      longestSuporte.entrada.patrimonio ||
+                        longestSuporte.entrada.numeroSerie ||
+                        ''
+                    )
+                  }
                   className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-300 hover:text-emerald-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-emerald-600 dark:hover:text-emerald-300 transition-colors whitespace-nowrap"
                 >
                   <ArrowUpFromLine className="h-3 w-3" />
@@ -627,7 +643,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <>
                     <div className="flex items-baseline gap-2 min-w-0">
                       <span className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-neutral-100 shrink-0">
-                        {longestAssistencia.entrada.patrimonio}
+                        {formatRecordIdentifier(
+                          longestAssistencia.entrada.patrimonio,
+                          longestAssistencia.entrada.numeroSerie
+                        )}
                       </span>
                       <span className="text-slate-300 dark:text-neutral-600">·</span>
                       <span className="text-sm font-medium text-slate-800 dark:text-neutral-200 truncate">
@@ -690,7 +709,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onSendToSaida(longestAssistencia.entrada.patrimonio)}
+                  onClick={() =>
+                    onSendToSaida(
+                      longestAssistencia.entrada.patrimonio ||
+                        longestAssistencia.entrada.numeroSerie ||
+                        ''
+                    )
+                  }
                   className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-300 hover:text-emerald-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-emerald-600 dark:hover:text-emerald-300 transition-colors whitespace-nowrap"
                 >
                   <ArrowUpFromLine className="h-3 w-3" />
@@ -756,7 +781,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-neutral-100 shrink-0">
-                        {row.entrada.patrimonio}
+                        {formatRecordIdentifier(
+                          row.entrada.patrimonio,
+                          row.entrada.numeroSerie
+                        )}
                       </span>
                       <span className="text-slate-300 dark:text-neutral-600">·</span>
                       <span className="text-sm font-medium text-slate-800 dark:text-neutral-200 truncate">
@@ -798,7 +826,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       {row.status === 'pendente' && (
                         <button
                           type="button"
-                          onClick={() => onSendToAssistencia(row.entrada.patrimonio)}
+                          onClick={() =>
+                            onSendToAssistencia(
+                              row.entrada.patrimonio || row.entrada.numeroSerie || ''
+                            )
+                          }
                           title="Enviar para assistência"
                           className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-blue-300 hover:text-blue-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-blue-600 dark:hover:text-blue-300 transition-colors whitespace-nowrap"
                         >
@@ -808,7 +840,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       )}
                       <button
                         type="button"
-                        onClick={() => onSendToSaida(row.entrada.patrimonio)}
+                        onClick={() =>
+                          onSendToSaida(
+                            row.entrada.patrimonio || row.entrada.numeroSerie || ''
+                          )
+                        }
                         title="Concluir saída"
                         className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-300 hover:text-emerald-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-emerald-600 dark:hover:text-emerald-300 transition-colors whitespace-nowrap"
                       >
@@ -1050,7 +1086,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       >
                         <td className="py-3 pl-5 pr-3 whitespace-nowrap">
                           <div className="font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
-                            {entrada.patrimonio}
+                            {formatRecordIdentifier(entrada.patrimonio, entrada.numeroSerie)}
                           </div>
                           <div className="text-[11px] text-slate-500 dark:text-neutral-400 tabular-nums">
                             {entrada.protocoloEntrada} · {monthLabel(entrada.mes)}/{entrada.ano}
@@ -1094,7 +1130,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             {status !== 'concluido' && (
                               <button
                                 type="button"
-                                onClick={() => onSendToSaida(entrada.patrimonio)}
+                                onClick={() =>
+                                  onSendToSaida(entrada.patrimonio || entrada.numeroSerie || '')
+                                }
                                 title="Registrar saída"
                                 className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60 transition-colors"
                               >

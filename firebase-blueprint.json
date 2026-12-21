@@ -10,7 +10,8 @@
         "mes": { "type": "string", "minLength": 1, "maxLength": 30 },
         "protocoloEntrada": { "type": "string", "minLength": 1, "maxLength": 100 },
         "equipamento": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "patrimonio": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "patrimonio": { "type": "string", "maxLength": 100 },
+        "numeroSerie": { "type": "string", "maxLength": 100 },
         "nomeComputador": { "type": "string", "maxLength": 120 },
         "dataEntrada": { "type": "string", "maxLength": 32 },
         "descricao": { "type": "string", "maxLength": 1000 },
@@ -53,7 +54,8 @@
         "mes": { "type": "string", "minLength": 1, "maxLength": 30 },
         "protocoloDevolucao": { "type": "string", "minLength": 1, "maxLength": 100 },
         "equipamento": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "patrimonio": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "patrimonio": { "type": "string", "maxLength": 100 },
+        "numeroSerie": { "type": "string", "maxLength": 100 },
         "descricao": { "type": "string", "maxLength": 1000 },
         "unidade": { "type": "string", "minLength": 1, "maxLength": 150 },
         "setor": { "type": "string", "minLength": 1, "maxLength": 150 },
@@ -92,7 +94,8 @@
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "patrimonio": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "patrimonio": { "type": "string", "maxLength": 100 },
+        "numeroSerie": { "type": "string", "maxLength": 100 },
         "unidade": { "type": "string", "minLength": 1, "maxLength": 150 },
         "setor": { "type": "string", "minLength": 1, "maxLength": 150 },
         "equipamento": { "type": "string", "minLength": 1, "maxLength": 120 },
@@ -164,7 +167,8 @@
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "patrimonio": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "patrimonio": { "type": "string", "maxLength": 100 },
+        "numeroSerie": { "type": "string", "maxLength": 100 },
         "equipamento": { "type": "string", "minLength": 1, "maxLength": 120 },
         "descricao": { "type": "string", "maxLength": 1000 },
         "unidade": { "type": "string", "minLength": 1, "maxLength": 150 },
@@ -176,7 +180,7 @@
         "descricaoServico": { "type": "string", "maxLength": 2000 },
         "dataAutorizacao": { "type": "string", "maxLength": 32 },
         "dataRecebimento": { "type": "string", "maxLength": 32 },
-        "situacaoConserto": { "type": "string", "enum": ["Conserto realizado", "Sem conserto"] },
+        "situacaoConserto": { "type": "string", "enum": ["Conserto realizado", "Sem conserto", "Pendente"] },
         "situacaoServico": { "type": "string", "enum": ["Na autorizada", "Recebido"] },
         "createdBy": { "type": "string", "maxLength": 120 },
         "updatedBy": { "type": "string", "maxLength": 120 },
@@ -215,6 +219,8 @@
         "ordemServico": { "type": "string", "minLength": 1, "maxLength": 100 },
         "fornecedor": { "type": "string", "minLength": 1, "maxLength": 150 },
         "cotacaoNumero": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "patrimonio": { "type": "string", "maxLength": 100 },
+        "numeroSerie": { "type": "string", "maxLength": 100 },
         "valor": { "type": "string", "minLength": 1, "maxLength": 60 },
         "enviadoEmail": { "type": "boolean" },
         "autorizadoRegional": { "type": "boolean" },
@@ -285,6 +291,48 @@
         "blockedAt": { "type": "string", "minLength": 8, "maxLength": 64 }
       },
       "required": ["id", "blockedByUid", "blockedAt"]
+    },
+    "EtiquetaPrintLog": {
+      "title": "EtiquetaPrintLog",
+      "description": "Registro imutável de cada etiqueta Pimaco 6180 gerada/impressa com o nome do computador e motivo.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nome": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "pat": { "type": "string", "maxLength": 100 },
+        "cfg": { "type": "string", "maxLength": 500 },
+        "loc": { "type": "string", "maxLength": 200 },
+        "sede": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "data": { "type": "string", "maxLength": 32 },
+        "qtd": { "type": "integer", "description": "Quantidade de etiquetas impressas (1 a 300)." },
+        "motivo": {
+          "type": "string",
+          "enum": [
+            "Primeira impressão",
+            "Reimpressão — rasgada/danificada",
+            "Reimpressão — troca de local/nome",
+            "Outro"
+          ]
+        },
+        "acao": { "type": "string", "enum": ["pdf_baixado", "pdf_visualizado"] },
+        "printedBy": { "type": "string", "maxLength": 120 },
+        "printedAt": { "type": "string", "minLength": 8, "maxLength": 64 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "id",
+        "nome",
+        "pat",
+        "cfg",
+        "loc",
+        "sede",
+        "data",
+        "qtd",
+        "motivo",
+        "acao",
+        "printedAt",
+        "ownerUid"
+      ]
     }
   },
   "firestore": {
@@ -315,6 +363,10 @@
     "/historico/{historyId}": {
       "schema": { "$ref": "#/entities/HistoryEntry" },
       "description": "Histórico imutável de alterações por módulo e colaborador."
+    },
+    "/etiquetasImpressas/{logId}": {
+      "schema": { "$ref": "#/entities/EtiquetaPrintLog" },
+      "description": "Registro imutável de etiquetas Pimaco 6180 geradas/impressas por computador."
     },
     "/collaborators/{userId}": {
       "schema": { "$ref": "#/entities/CollaboratorProfile" },

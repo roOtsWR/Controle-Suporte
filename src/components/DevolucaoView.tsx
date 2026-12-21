@@ -3,8 +3,10 @@ import { Check, Eye, Layers, Pencil, Plus, RotateCcw, Search, Trash2 } from 'luc
 import {
   EQUIPAMENTOS_LIST,
   formatDateBR,
+  formatRecordIdentifier,
+  getRecordIdentifierKey,
+  identifiersMatch,
   MESES_LIST,
-  normalizePatrimonio,
   UNIDADES_ENTRADA_LIST,
 } from '../constants/catalogs';
 import { generateId } from '../services/storage';
@@ -39,6 +41,7 @@ const getInitialForm = () => {
     protocoloDevolucao: '',
     equipamento: '',
     patrimonio: '',
+    numeroSerie: '',
     descricao: '',
     unidade: '',
     setor: '',
@@ -86,6 +89,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
         protocoloDevolucao: editingDevolucao.protocoloDevolucao,
         equipamento: editingDevolucao.equipamento,
         patrimonio: editingDevolucao.patrimonio,
+        numeroSerie: editingDevolucao.numeroSerie || '',
         descricao: editingDevolucao.descricao,
         unidade: editingDevolucao.unidade,
         setor: editingDevolucao.setor,
@@ -112,8 +116,8 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
     if (!form.equipamento.trim()) {
       return { ok: false, error: 'Selecione o Equipamento no menu suspenso.' };
     }
-    if (!form.patrimonio.trim()) {
-      return { ok: false, error: 'Informe o número de Patrimônio do equipamento.' };
+    if (!form.patrimonio.trim() && !form.numeroSerie.trim()) {
+      return { ok: false, error: 'Informe o Patrimônio ou o Número de Série do equipamento.' };
     }
     if (!form.unidade.trim()) {
       return { ok: false, error: 'Selecione a Unidade no menu suspenso.' };
@@ -136,6 +140,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
         protocoloDevolucao: form.protocoloDevolucao.trim(),
         equipamento: form.equipamento,
         patrimonio: form.patrimonio.trim(),
+        numeroSerie: form.numeroSerie.trim(),
         descricao: form.descricao.trim(),
         unidade: form.unidade.trim(),
         setor: form.setor.trim(),
@@ -149,6 +154,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
 
   const hasAnyItemSpecificInput = Boolean(
     form.patrimonio.trim() ||
+      form.numeroSerie.trim() ||
       form.equipamento.trim() ||
       form.descricao.trim() ||
       form.motivoDevolucao.trim() ||
@@ -164,10 +170,11 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
       return;
     }
 
-    const patKey = normalizePatrimonio(validated.data.patrimonio);
-    if (pendingItems.some((item) => normalizePatrimonio(item.patrimonio) === patKey)) {
+    const idKey = getRecordIdentifierKey(validated.data.patrimonio, validated.data.numeroSerie);
+    const idLabel = formatRecordIdentifier(validated.data.patrimonio, validated.data.numeroSerie);
+    if (pendingItems.some((item) => getRecordIdentifierKey(item.patrimonio, item.numeroSerie) === idKey)) {
       setErrorMsg(
-        `O patrimônio "${validated.data.patrimonio}" já foi adicionado à lista deste protocolo.`
+        `O equipamento "${idLabel}" já foi adicionado à lista deste protocolo.`
       );
       return;
     }
@@ -176,11 +183,11 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
       (d) =>
         d.protocoloDevolucao.trim().toLowerCase() ===
           validated.data.protocoloDevolucao.toLowerCase() &&
-        normalizePatrimonio(d.patrimonio) === patKey
+        identifiersMatch(d, validated.data)
     );
     if (dupSaved) {
       setErrorMsg(
-        `O patrimônio "${dupSaved.patrimonio}" já está registrado no protocolo "${dupSaved.protocoloDevolucao}".`
+        `O equipamento "${formatRecordIdentifier(dupSaved.patrimonio, dupSaved.numeroSerie)}" já está registrado no protocolo "${dupSaved.protocoloDevolucao}".`
       );
       return;
     }
@@ -200,6 +207,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
       ...prev,
       equipamento: '',
       patrimonio: '',
+      numeroSerie: '',
       descricao: '',
       motivoDevolucao: '',
       acompanhaAlgo: false,
@@ -216,6 +224,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
       protocoloDevolucao: target.protocoloDevolucao,
       equipamento: target.equipamento,
       patrimonio: target.patrimonio,
+      numeroSerie: target.numeroSerie || '',
       descricao: target.descricao,
       unidade: target.unidade,
       setor: target.setor,
@@ -297,10 +306,11 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
         setErrorMsg(validated.error);
         return;
       }
-      const patKey = normalizePatrimonio(validated.data.patrimonio);
-      if (itemsToSave.some((item) => normalizePatrimonio(item.patrimonio) === patKey)) {
+      const idKey = getRecordIdentifierKey(validated.data.patrimonio, validated.data.numeroSerie);
+      const idLabel = formatRecordIdentifier(validated.data.patrimonio, validated.data.numeroSerie);
+      if (itemsToSave.some((item) => getRecordIdentifierKey(item.patrimonio, item.numeroSerie) === idKey)) {
         setErrorMsg(
-          `O patrimônio "${validated.data.patrimonio}" já está na lista deste protocolo.`
+          `O equipamento "${idLabel}" já está na lista deste protocolo.`
         );
         return;
       }
@@ -335,6 +345,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
           dev.protocoloDevolucao,
           dev.equipamento,
           dev.patrimonio,
+          dev.numeroSerie || '',
           dev.descricao,
           dev.unidade,
           dev.setor,
@@ -359,7 +370,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
           <div>
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-neutral-100">
               {editingDevolucao
-                ? `Editando Devolução · Patrimônio ${editingDevolucao.patrimonio}`
+                ? `Editando Devolução · ${formatRecordIdentifier(editingDevolucao.patrimonio, editingDevolucao.numeroSerie)}`
                 : 'Registrar Devolução'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5">
@@ -453,7 +464,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                 htmlFor="devolucao-patrimonio"
                 className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
-                Patrimônio *
+                Patrimônio {!form.numeroSerie.trim() && <span className="text-red-700">*</span>}
               </label>
               <input
                 id="devolucao-patrimonio"
@@ -466,7 +477,24 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label
+                htmlFor="devolucao-numero-serie"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
+              >
+                Número de Série {!form.patrimonio.trim() && <span className="text-red-700">*</span>}
+              </label>
+              <input
+                id="devolucao-numero-serie"
+                type="text"
+                maxLength={100}
+                value={form.numeroSerie}
+                onChange={(e) => setForm((prev) => ({ ...prev, numeroSerie: e.target.value }))}
+                placeholder="Ex: SN 4A438ZL4I"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm font-medium text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+              />
+            </div>
             <div>
               <label
                 htmlFor="devolucao-equipamento"
@@ -670,7 +698,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                         </span>
                         <span className="text-slate-400 dark:text-neutral-500">·</span>
                         <span className="font-mono font-semibold text-red-700 dark:text-red-400">
-                          {item.patrimonio}
+                          {formatRecordIdentifier(item.patrimonio, item.numeroSerie)}
                         </span>
                         <span className="text-slate-400 dark:text-neutral-500">·</span>
                         <span className="text-slate-600 dark:text-neutral-300">
@@ -825,7 +853,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                   <th className="py-2 pl-4 pr-1 w-9" aria-label="Visualizar" />
                   <th className="py-2 pl-2 pr-2.5 whitespace-nowrap">Ano / Mês</th>
                   <th className="py-2 px-2.5 whitespace-nowrap">Protocolo</th>
-                  <th className="py-2 px-2.5 whitespace-nowrap">Patrimônio</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Patrimônio / Nº Série</th>
                   <th className="py-2 px-2.5 whitespace-nowrap">Equipamento / Descrição</th>
                   <th className="py-2 px-2.5 whitespace-nowrap">Unidade / Setor</th>
                   <th className="py-2 px-2.5 whitespace-nowrap">Motivo & Acessórios</th>
@@ -861,7 +889,8 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                       className="py-1.5 px-2.5 font-mono tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap cursor-help"
                       title={[
                         `Protocolo: ${dev.protocoloDevolucao}`,
-                        `Patrimônio: ${dev.patrimonio}`,
+                        `Patrimônio: ${dev.patrimonio || '—'}`,
+                        dev.numeroSerie ? `Nº de Série: ${dev.numeroSerie}` : '',
                         `Equipamento: ${dev.equipamento}`,
                         dev.descricao ? `Descrição: ${dev.descricao}` : '',
                         `Unidade/Setor: ${dev.unidade} · ${dev.setor}`,
@@ -873,8 +902,15 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                     >
                       {dev.protocoloDevolucao}
                     </td>
-                    <td className="py-1.5 px-2.5 font-mono font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
-                      {dev.patrimonio}
+                    <td className="py-1.5 px-2.5 font-mono tabular-nums whitespace-nowrap">
+                      <div className="font-semibold text-slate-900 dark:text-neutral-100">
+                        {dev.patrimonio || '—'}
+                      </div>
+                      {dev.numeroSerie && (
+                        <div className="text-[11px] text-slate-600 dark:text-neutral-400 mt-0.5">
+                          S/N: {dev.numeroSerie}
+                        </div>
+                      )}
                     </td>
                     <td className="py-1.5 px-2.5 max-w-[220px]">
                       <div className="font-medium text-slate-900 dark:text-neutral-100 truncate" title={dev.equipamento}>
@@ -980,7 +1016,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
         title={previewItem?.protocoloDevolucao || ''}
         subtitle={
           previewItem
-            ? `${previewItem.equipamento} · Patrimônio ${previewItem.patrimonio}`
+            ? `${previewItem.equipamento} · ${formatRecordIdentifier(previewItem.patrimonio, previewItem.numeroSerie)}`
             : undefined
         }
         badge={<StatusBadge status="devolucao" compact />}
@@ -992,7 +1028,8 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                   value: `${previewItem.mes}/${previewItem.ano}`,
                   mono: true,
                 },
-                { label: 'Patrimônio', value: previewItem.patrimonio, mono: true },
+                { label: 'Patrimônio', value: previewItem.patrimonio || '—', mono: true },
+                { label: 'Número de Série', value: previewItem.numeroSerie || '—', mono: true },
                 { label: 'Equipamento', value: previewItem.equipamento },
                 {
                   label: 'Unidade / Setor',

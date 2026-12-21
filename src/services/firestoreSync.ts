@@ -12,7 +12,11 @@ import {
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
-import { normalizePatrimonio } from '../constants/catalogs';
+import {
+  formatRecordIdentifier,
+  getRecordIdentifierKey,
+  identifiersMatch,
+} from '../constants/catalogs';
 import {
   findEntradaComputerConflict,
   normalizeComputerKey,
@@ -28,6 +32,9 @@ import {
   AssistenciaRecord,
   DevolucaoMaterial,
   EntradaMaterial,
+  EtiquetaPrintAcao,
+  EtiquetaPrintLog,
+  EtiquetaPrintMotivo,
   FieldChange,
   HistoryEntry,
   HistoryModule,
@@ -36,6 +43,7 @@ import {
   ProtocoloEnvioRecord,
   SaidaMaterial,
 } from '../types/inventory';
+import { EtiquetaItem } from './pimaco6180';
 import {
   buildAssistenciaDiff,
   buildDevolucaoDiff,
@@ -86,7 +94,8 @@ export function toFirestoreEntrada(item: EntradaMaterial, ownerUid: string) {
     mes: clip(item.mes, 30) || String(new Date().getMonth() + 1).padStart(2, '0'),
     protocoloEntrada: clip(item.protocoloEntrada, 100) || '-',
     equipamento: clip(item.equipamento, 120) || 'Equipamento',
-    patrimonio: clip(item.patrimonio, 100) || '-',
+    patrimonio: clip(item.patrimonio, 100),
+    numeroSerie: clip(item.numeroSerie, 100),
     nomeComputador: clip(item.nomeComputador, 120),
     dataEntrada: clip(item.dataEntrada || item.createdAt.slice(0, 10), 32),
     descricao: clip(item.descricao, 1000),
@@ -110,7 +119,8 @@ export function toFirestoreDevolucao(item: DevolucaoMaterial, ownerUid: string) 
     mes: clip(item.mes, 30) || String(new Date().getMonth() + 1).padStart(2, '0'),
     protocoloDevolucao: clip(item.protocoloDevolucao, 100) || '-',
     equipamento: clip(item.equipamento, 120) || 'Equipamento',
-    patrimonio: clip(item.patrimonio, 100) || '-',
+    patrimonio: clip(item.patrimonio, 100),
+    numeroSerie: clip(item.numeroSerie, 100),
     descricao: clip(item.descricao, 1000),
     unidade: clip(item.unidade, 150) || '-',
     setor: clip(item.setor, 150) || '-',
@@ -129,7 +139,8 @@ export function toFirestoreDevolucao(item: DevolucaoMaterial, ownerUid: string) 
 export function toFirestoreSaida(item: SaidaMaterial, ownerUid: string) {
   return {
     id: sanitizeId(item.id),
-    patrimonio: clip(item.patrimonio, 100) || '-',
+    patrimonio: clip(item.patrimonio, 100),
+    numeroSerie: clip(item.numeroSerie, 100),
     unidade: clip(item.unidade, 150) || '-',
     setor: clip(item.setor, 150) || '-',
     equipamento: clip(item.equipamento, 120) || 'Equipamento',
@@ -168,7 +179,8 @@ export function toFirestoreProtocoloEnvio(item: ProtocoloEnvioRecord, ownerUid: 
 export function toFirestoreAssistencia(item: AssistenciaRecord, ownerUid: string) {
   return {
     id: sanitizeId(item.id),
-    patrimonio: clip(item.patrimonio, 100) || '-',
+    patrimonio: clip(item.patrimonio, 100),
+    numeroSerie: clip(item.numeroSerie, 100),
     equipamento: clip(item.equipamento, 120) || 'Equipamento',
     descricao: clip(item.descricao, 1000),
     unidade: clip(item.unidade, 150) || '-',
@@ -181,7 +193,11 @@ export function toFirestoreAssistencia(item: AssistenciaRecord, ownerUid: string
     dataAutorizacao: clip(item.dataAutorizacao, 32),
     dataRecebimento: clip(item.dataRecebimento, 32),
     situacaoConserto:
-      item.situacaoConserto === 'Sem conserto' ? 'Sem conserto' : 'Conserto realizado',
+      item.situacaoConserto === 'Sem conserto'
+        ? 'Sem conserto'
+        : item.situacaoConserto === 'Pendente'
+          ? 'Pendente'
+          : 'Conserto realizado',
     situacaoServico: item.situacaoServico === 'Recebido' ? 'Recebido' : 'Na autorizada',
     createdBy: clip(item.createdBy, 120),
     updatedBy: clip(item.updatedBy, 120),
@@ -198,6 +214,8 @@ export function toFirestoreOrcamento(item: OrcamentoRecord, ownerUid: string) {
     ordemServico: clip(item.ordemServico, 100) || '-',
     fornecedor: clip(item.fornecedor, 150) || '-',
     cotacaoNumero: clip(item.cotacaoNumero, 100) || '-',
+    patrimonio: clip(item.patrimonio, 100),
+    numeroSerie: clip(item.numeroSerie, 100),
     valor: clip(item.valor, 60) || '0,00',
     enviadoEmail: Boolean(item.enviadoEmail),
     autorizadoRegional: Boolean(item.autorizadoRegional),
@@ -250,6 +268,69 @@ function buildHistoryDoc(
     changes: changes.slice(0, 25),
   };
   return { id, data: toFirestoreHistorico(entry, ownerUid) };
+}
+
+export function toFirestoreEtiquetaPrintLog(item: EtiquetaPrintLog, ownerUid: string) {
+  const safeQtd = Math.max(1, Math.min(300, Math.floor(Number(item.qtd) || 1)));
+  return {
+    id: sanitizeId(item.id),
+    nome: clip(item.nome.trim(), 120) || 'Computador',
+    pat: clip(item.pat, 100),
+    cfg: clip(item.cfg, 500),
+    loc: clip(item.loc, 200),
+    sede: clip(item.sede.trim(), 16) || 'PA',
+    data: clip(item.data, 32),
+    qtd: safeQtd,
+    motivo: item.motivo,
+    acao: item.acao,
+    printedBy: clip(item.printedBy, 120),
+    printedAt: clip(item.printedAt, 64),
+    ownerUid,
+  };
+}
+
+export async function saveEtiquetasPrintLogCloud(
+  items: EtiquetaItem[],
+  acao: EtiquetaPrintAcao,
+  motivo: EtiquetaPrintMotivo,
+  actorName: string,
+  actorUid: string
+): Promise<void> {
+  if (!items || items.length === 0) return;
+  const now = new Date().toISOString();
+  const batch = writeBatch(firestore);
+  for (const it of items) {
+    const id = sanitizeId(`etq-${generateId()}`);
+    const entry: EtiquetaPrintLog = {
+      id,
+      nome: it.nome.trim(),
+      pat: it.pat.trim(),
+      cfg: it.cfg.trim(),
+      loc: it.loc.trim(),
+      sede: it.sede || 'PA',
+      data: it.data.trim(),
+      qtd: Math.max(1, Math.min(300, Math.floor(Number(it.qtd) || 1))),
+      motivo,
+      acao,
+      printedBy: actorName,
+      printedAt: now,
+    };
+    batch.set(doc(firestore, 'etiquetasImpressas', id), toFirestoreEtiquetaPrintLog(entry, actorUid));
+  }
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, 'etiquetasImpressas');
+  }
+}
+
+export async function deleteEtiquetaPrintLogCloud(id: string): Promise<void> {
+  const safeId = sanitizeId(id);
+  try {
+    await deleteDoc(doc(firestore, 'etiquetasImpressas', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `etiquetasImpressas/${safeId}`);
+  }
 }
 
 export async function checkIsUserBlocked(user: User): Promise<boolean> {
@@ -350,50 +431,51 @@ export async function saveEntradaCloud(
   editing?: EntradaMaterial | null
 ): Promise<{ ok: boolean; error?: string }> {
   const pat = (data.patrimonio || '').trim();
+  const serial = (data.numeroSerie || '').trim();
   const equip = (data.equipamento || '').trim();
   const unidade = (data.unidade || '').trim();
   const setor = (data.setor || '').trim();
   const proto = (data.protocoloEntrada || '').trim();
   const nomeComp = (data.nomeComputador || '').trim();
 
-  if (!proto || !equip || !pat || !unidade || !setor) {
+  if (!proto || !equip || (!pat && !serial) || !unidade || !setor) {
     return {
       ok: false,
-      error: 'Preencha todos os campos obrigatórios (Protocolo, Equipamento, Patrimônio, Unidade e Setor).',
+      error: 'Preencha Protocolo, Equipamento, Unidade, Setor e informe o Patrimônio ou o Número de Série.',
     };
   }
 
-  const patKey = normalizePatrimonio(pat);
+  const idLabel = formatRecordIdentifier(pat, serial);
   const protoKey = proto.toLowerCase();
 
   const dupProtoPat = db.entradas.find(
     (e) =>
       e.id !== editing?.id &&
       e.protocoloEntrada.trim().toLowerCase() === protoKey &&
-      normalizePatrimonio(e.patrimonio) === patKey
+      identifiersMatch(e, { patrimonio: pat, numeroSerie: serial })
   );
   if (dupProtoPat) {
     return {
       ok: false,
-      error: `Já existe uma entrada para o patrimônio ${pat} no protocolo ${proto}.`,
+      error: `Já existe uma entrada para ${idLabel} no protocolo ${proto}.`,
     };
   }
 
   if (!editing) {
     const openSamePat = db.entradas.find(
       (e) =>
-        normalizePatrimonio(e.patrimonio) === patKey &&
+        identifiersMatch(e, { patrimonio: pat, numeroSerie: serial }) &&
         getEntradaStatus(e, db) !== 'concluido'
     );
     if (openSamePat) {
       return {
         ok: false,
-        error: `O patrimônio ${pat} já possui uma entrada em aberto (Protocolo ${openSamePat.protocoloEntrada}). Conclua a saída antes de abrir nova entrada.`,
+        error: `O equipamento ${idLabel} já possui uma entrada em aberto (Protocolo ${openSamePat.protocoloEntrada}). Conclua a saída antes de abrir nova entrada.`,
       };
     }
   }
 
-  if (nomeComp && !data.confirmComputerReassignment) {
+  if (nomeComp && pat && !data.confirmComputerReassignment) {
     const conflict = findEntradaComputerConflict(nomeComp, pat, db.entradas, editing?.id);
     if (conflict) {
       return {
@@ -411,6 +493,7 @@ export async function saveEntradaCloud(
     protocoloEntrada: proto,
     equipamento: equip,
     patrimonio: pat,
+    numeroSerie: serial,
     nomeComputador: nomeComp,
     dataEntrada:
       (data.dataEntrada || '').trim() ||
@@ -432,6 +515,7 @@ export async function saveEntradaCloud(
       protocoloEntrada: clip(cleanPayload.protocoloEntrada, 100),
       equipamento: clip(cleanPayload.equipamento, 120),
       patrimonio: clip(cleanPayload.patrimonio, 100),
+      numeroSerie: clip(cleanPayload.numeroSerie, 100),
       nomeComputador: clip(cleanPayload.nomeComputador, 120),
       dataEntrada: clip(cleanPayload.dataEntrada, 32),
       descricao: clip(cleanPayload.descricao, 1000),
@@ -448,7 +532,7 @@ export async function saveEntradaCloud(
       'entrada',
       id,
       'editado',
-      `${equip} · ${pat}`,
+      `${equip} · ${idLabel}`,
       actorName,
       actorUid,
       diffs.length > 0 ? diffs : [{ field: 'Registro', from: 'Salvo', to: 'Regravado' }],
@@ -470,7 +554,7 @@ export async function saveEntradaCloud(
       'entrada',
       id,
       'criado',
-      `${equip} · ${pat}`,
+      `${equip} · ${idLabel}`,
       actorName,
       actorUid,
       [
@@ -510,25 +594,27 @@ export async function saveEntradasBatchCloud(
 
   for (const raw of items) {
     const pat = (raw.patrimonio || '').trim();
+    const serial = (raw.numeroSerie || '').trim();
     const equip = (raw.equipamento || '').trim();
     const unidade = (raw.unidade || '').trim();
     const setor = (raw.setor || '').trim();
     const proto = (raw.protocoloEntrada || '').trim();
     const nomeComp = (raw.nomeComputador || '').trim();
 
-    if (!proto || !equip || !pat || !unidade || !setor) {
+    if (!proto || !equip || (!pat && !serial) || !unidade || !setor) {
       return {
         ok: false,
-        error: 'Todos os itens devem ter Protocolo, Equipamento, Patrimônio, Unidade e Setor preenchidos.',
+        error: 'Todos os itens devem ter Protocolo, Equipamento, Unidade, Setor e Patrimônio ou Número de Série.',
       };
     }
 
-    const patKey = normalizePatrimonio(pat);
-    const protoPatKey = `${proto.toLowerCase()}::${patKey}`;
+    const idLabel = formatRecordIdentifier(pat, serial);
+    const idKey = getRecordIdentifierKey(pat, serial);
+    const protoPatKey = `${proto.toLowerCase()}::${idKey}`;
     if (seenProtoPat.has(protoPatKey)) {
       return {
         ok: false,
-        error: `O patrimônio ${pat} está repetido no mesmo lote de envio.`,
+        error: `O item ${idLabel} está repetido no mesmo lote de envio.`,
       };
     }
     seenProtoPat.add(protoPatKey);
@@ -536,39 +622,39 @@ export async function saveEntradasBatchCloud(
     const dupExisting = db.entradas.find(
       (e) =>
         e.protocoloEntrada.trim().toLowerCase() === proto.toLowerCase() &&
-        normalizePatrimonio(e.patrimonio) === patKey
+        identifiersMatch(e, { patrimonio: pat, numeroSerie: serial })
     );
     if (dupExisting) {
       return {
         ok: false,
-        error: `O patrimônio ${pat} já está registrado no protocolo ${proto}.`,
+        error: `O equipamento ${idLabel} já está registrado no protocolo ${proto}.`,
       };
     }
 
     const openSamePat = db.entradas.find(
       (e) =>
-        normalizePatrimonio(e.patrimonio) === patKey &&
+        identifiersMatch(e, { patrimonio: pat, numeroSerie: serial }) &&
         getEntradaStatus(e, db) !== 'concluido'
     );
     if (openSamePat) {
       return {
         ok: false,
-        error: `O patrimônio ${pat} já possui uma entrada em aberto (Protocolo ${openSamePat.protocoloEntrada}).`,
+        error: `O equipamento ${idLabel} já possui uma entrada em aberto (Protocolo ${openSamePat.protocoloEntrada}).`,
       };
     }
 
     if (nomeComp) {
       const compKey = normalizeComputerKey(nomeComp);
       const prevPatInBatch = seenComp.get(compKey);
-      if (prevPatInBatch && prevPatInBatch !== patKey) {
+      if (prevPatInBatch && prevPatInBatch !== idKey) {
         return {
           ok: false,
-          error: `O nome de computador "${nomeComp}" está repetido para patrimônios diferentes neste protocolo.`,
+          error: `O nome de computador "${nomeComp}" está repetido para equipamentos diferentes neste protocolo.`,
         };
       }
-      seenComp.set(compKey, patKey);
+      seenComp.set(compKey, idKey);
 
-      if (!raw.confirmComputerReassignment) {
+      if (pat && !raw.confirmComputerReassignment) {
         const conflict = findEntradaComputerConflict(nomeComp, pat, db.entradas);
         if (conflict) {
           return {
@@ -587,6 +673,7 @@ export async function saveEntradasBatchCloud(
       protocoloEntrada: proto,
       equipamento: equip,
       patrimonio: pat,
+      numeroSerie: serial,
       nomeComputador: nomeComp,
       dataEntrada: (raw.dataEntrada || '').trim() || now.slice(0, 10),
       descricao: (raw.descricao || '').trim(),
@@ -605,7 +692,7 @@ export async function saveEntradasBatchCloud(
       'entrada',
       id,
       'criado',
-      `${equip} · ${pat}`,
+      `${equip} · ${idLabel}`,
       actorName,
       actorUid,
       [
@@ -639,7 +726,7 @@ export async function deleteEntradaCloud(
     'entrada',
     id,
     'excluido',
-    `${record.equipamento} · ${record.patrimonio}`,
+    `${record.equipamento} · ${formatRecordIdentifier(record.patrimonio, record.numeroSerie)}`,
     actorName,
     actorUid,
     [{ field: 'Protocolo de Entrada', from: record.protocoloEntrada, to: 'Excluído' }],
@@ -666,29 +753,30 @@ export async function saveDevolucaoCloud(
   editing?: DevolucaoMaterial | null
 ): Promise<{ ok: boolean; error?: string }> {
   const pat = (data.patrimonio || '').trim();
+  const serial = (data.numeroSerie || '').trim();
   const equip = (data.equipamento || '').trim();
   const unidade = (data.unidade || '').trim();
   const setor = (data.setor || '').trim();
   const proto = (data.protocoloDevolucao || '').trim();
 
-  if (!proto || !equip || !pat || !unidade || !setor) {
+  if (!proto || !equip || (!pat && !serial) || !unidade || !setor) {
     return {
       ok: false,
-      error: 'Preencha todos os campos obrigatórios da devolução (Protocolo, Equipamento, Patrimônio, Unidade e Setor).',
+      error: 'Preencha Protocolo, Equipamento, Unidade, Setor e informe o Patrimônio ou o Número de Série.',
     };
   }
 
-  const patKey = normalizePatrimonio(pat);
+  const idLabel = formatRecordIdentifier(pat, serial);
   const dup = db.devolucoes.find(
     (d) =>
       d.id !== editing?.id &&
       d.protocoloDevolucao.trim().toLowerCase() === proto.toLowerCase() &&
-      normalizePatrimonio(d.patrimonio) === patKey
+      identifiersMatch(d, { patrimonio: pat, numeroSerie: serial })
   );
   if (dup) {
     return {
       ok: false,
-      error: `Já existe uma devolução para o patrimônio ${pat} no protocolo ${proto}.`,
+      error: `Já existe uma devolução para ${idLabel} no protocolo ${proto}.`,
     };
   }
 
@@ -700,6 +788,7 @@ export async function saveDevolucaoCloud(
     protocoloDevolucao: proto,
     equipamento: equip,
     patrimonio: pat,
+    numeroSerie: serial,
     descricao: (data.descricao || '').trim(),
     unidade,
     setor,
@@ -718,6 +807,7 @@ export async function saveDevolucaoCloud(
       protocoloDevolucao: clip(cleanPayload.protocoloDevolucao, 100),
       equipamento: clip(cleanPayload.equipamento, 120),
       patrimonio: clip(cleanPayload.patrimonio, 100),
+      numeroSerie: clip(cleanPayload.numeroSerie, 100),
       descricao: clip(cleanPayload.descricao, 1000),
       unidade: clip(cleanPayload.unidade, 150),
       setor: clip(cleanPayload.setor, 150),
@@ -732,7 +822,7 @@ export async function saveDevolucaoCloud(
       'devolucao',
       id,
       'editado',
-      `${equip} · ${pat}`,
+      `${equip} · ${idLabel}`,
       actorName,
       actorUid,
       diffs.length > 0 ? diffs : [{ field: 'Registro', from: 'Salvo', to: 'Regravado' }],
@@ -754,7 +844,7 @@ export async function saveDevolucaoCloud(
       'devolucao',
       id,
       'criado',
-      `${equip} · ${pat}`,
+      `${equip} · ${idLabel}`,
       actorName,
       actorUid,
       [
@@ -790,33 +880,35 @@ export async function saveDevolucoesBatchCloud(
 
   for (const raw of items) {
     const pat = (raw.patrimonio || '').trim();
+    const serial = (raw.numeroSerie || '').trim();
     const equip = (raw.equipamento || '').trim();
     const unidade = (raw.unidade || '').trim();
     const setor = (raw.setor || '').trim();
     const proto = (raw.protocoloDevolucao || '').trim();
 
-    if (!proto || !equip || !pat || !unidade || !setor) {
+    if (!proto || !equip || (!pat && !serial) || !unidade || !setor) {
       return {
         ok: false,
-        error: 'Todos os itens da devolução devem ter Protocolo, Equipamento, Patrimônio, Unidade e Setor.',
+        error: 'Todos os itens da devolução devem ter Protocolo, Equipamento, Unidade, Setor e Patrimônio ou Número de Série.',
       };
     }
 
-    const key = `${proto.toLowerCase()}::${normalizePatrimonio(pat)}`;
+    const idLabel = formatRecordIdentifier(pat, serial);
+    const key = `${proto.toLowerCase()}::${getRecordIdentifierKey(pat, serial)}`;
     if (seen.has(key)) {
-      return { ok: false, error: `Patrimônio ${pat} repetido no mesmo lote de devolução.` };
+      return { ok: false, error: `Equipamento ${idLabel} repetido no mesmo lote de devolução.` };
     }
     seen.add(key);
 
     const dupExisting = db.devolucoes.find(
       (d) =>
         d.protocoloDevolucao.trim().toLowerCase() === proto.toLowerCase() &&
-        normalizePatrimonio(d.patrimonio) === normalizePatrimonio(pat)
+        identifiersMatch(d, { patrimonio: pat, numeroSerie: serial })
     );
     if (dupExisting) {
       return {
         ok: false,
-        error: `O patrimônio ${pat} já está registrado na devolução ${proto}.`,
+        error: `O equipamento ${idLabel} já está registrado na devolução ${proto}.`,
       };
     }
 
@@ -828,6 +920,7 @@ export async function saveDevolucoesBatchCloud(
       protocoloDevolucao: proto,
       equipamento: equip,
       patrimonio: pat,
+      numeroSerie: serial,
       descricao: (raw.descricao || '').trim(),
       unidade,
       setor,
@@ -845,7 +938,7 @@ export async function saveDevolucoesBatchCloud(
       'devolucao',
       id,
       'criado',
-      `${equip} · ${pat}`,
+      `${equip} · ${idLabel}`,
       actorName,
       actorUid,
       [
@@ -878,7 +971,7 @@ export async function deleteDevolucaoCloud(
     'devolucao',
     id,
     'excluido',
-    `${record.equipamento} · ${record.patrimonio}`,
+    `${record.equipamento} · ${formatRecordIdentifier(record.patrimonio, record.numeroSerie)}`,
     actorName,
     actorUid,
     [{ field: 'Protocolo de Devolução', from: record.protocoloDevolucao, to: 'Excluído' }],
@@ -904,23 +997,26 @@ export async function saveSaidaCloud(
   editing?: SaidaMaterial | null
 ): Promise<{ ok: boolean; error?: string }> {
   const pat = (data.patrimonio || '').trim();
+  const serial = (data.numeroSerie || '').trim();
   const unidade = (data.unidade || '').trim();
   const setor = (data.setor || '').trim();
   const equip = (data.equipamento || '').trim();
   const servico = (data.servicoExecutado || '').trim();
   const responsavel = (data.responsavelConserto || '').trim();
 
-  if (!pat || !unidade || !setor || !equip || !servico || !responsavel) {
+  if ((!pat && !serial) || !unidade || !setor || !equip || !servico || !responsavel) {
     return {
       ok: false,
-      error: 'Preencha todos os campos obrigatórios da saída de material.',
+      error: 'Preencha todos os campos obrigatórios da saída de material (informe Patrimônio ou Número de Série).',
     };
   }
 
+  const idLabel = formatRecordIdentifier(pat, serial);
   const now = new Date().toISOString();
   const batch = writeBatch(firestore);
   const cleanPayload = {
     patrimonio: pat,
+    numeroSerie: serial,
     unidade,
     setor,
     equipamento: equip,
@@ -936,6 +1032,7 @@ export async function saveSaidaCloud(
     const diffs = buildSaidaDiff(editing, cleanPayload);
     batch.update(doc(firestore, 'saidas', id), {
       patrimonio: clip(cleanPayload.patrimonio, 100),
+      numeroSerie: clip(cleanPayload.numeroSerie, 100),
       unidade: clip(cleanPayload.unidade, 150),
       setor: clip(cleanPayload.setor, 150),
       equipamento: clip(cleanPayload.equipamento, 120),
@@ -951,7 +1048,7 @@ export async function saveSaidaCloud(
       'saida',
       id,
       'editado',
-      `${equip} · ${pat}`,
+      `${equip} · ${idLabel}`,
       actorName,
       actorUid,
       diffs.length > 0 ? diffs : [{ field: 'Registro', from: 'Salvo', to: 'Regravado' }],
@@ -973,7 +1070,7 @@ export async function saveSaidaCloud(
       'saida',
       id,
       'criado',
-      `${equip} · ${pat}`,
+      `${equip} · ${idLabel}`,
       actorName,
       actorUid,
       [
@@ -1006,7 +1103,7 @@ export async function deleteSaidaCloud(
     'saida',
     id,
     'excluido',
-    `${record.equipamento} · ${record.patrimonio}`,
+    `${record.equipamento} · ${formatRecordIdentifier(record.patrimonio, record.numeroSerie)}`,
     actorName,
     actorUid,
     [{ field: 'Protocolo de Saída', from: record.protocoloSaida || '—', to: 'Excluído' }],
@@ -1171,23 +1268,26 @@ export async function saveAssistenciaCloud(
   editing?: AssistenciaRecord | null
 ): Promise<{ ok: boolean; error?: string }> {
   const pat = (data.patrimonio || '').trim();
+  const serial = (data.numeroSerie || '').trim();
   const equip = (data.equipamento || '').trim();
   const unidade = (data.unidade || '').trim();
   const setor = (data.setor || '').trim();
   const dataEnvio = (data.dataEnvio || '').trim();
   const assistencia = (data.assistenciaTecnica || '').trim();
 
-  if (!pat || !equip || !unidade || !setor || !dataEnvio || !assistencia) {
+  if ((!pat && !serial) || !equip || !unidade || !setor || !dataEnvio || !assistencia) {
     return {
       ok: false,
-      error: 'Preencha todos os campos obrigatórios da assistência técnica.',
+      error: 'Preencha os campos obrigatórios da assistência técnica (informe Patrimônio ou Número de Série).',
     };
   }
 
+  const idLabel = formatRecordIdentifier(pat, serial);
   const now = new Date().toISOString();
   const batch = writeBatch(firestore);
   const cleanPayload = {
     patrimonio: pat,
+    numeroSerie: serial,
     equipamento: equip,
     descricao: (data.descricao || '').trim(),
     unidade,
@@ -1202,7 +1302,9 @@ export async function saveAssistenciaCloud(
     situacaoConserto:
       data.situacaoConserto === 'Sem conserto'
         ? ('Sem conserto' as const)
-        : ('Conserto realizado' as const),
+        : data.situacaoConserto === 'Pendente'
+          ? ('Pendente' as const)
+          : ('Conserto realizado' as const),
     situacaoServico:
       data.situacaoServico === 'Recebido' ? ('Recebido' as const) : ('Na autorizada' as const),
   };
@@ -1212,6 +1314,7 @@ export async function saveAssistenciaCloud(
     const diffs = buildAssistenciaDiff(editing, cleanPayload);
     batch.update(doc(firestore, 'assistencias', id), {
       patrimonio: clip(cleanPayload.patrimonio, 100),
+      numeroSerie: clip(cleanPayload.numeroSerie, 100),
       equipamento: clip(cleanPayload.equipamento, 120),
       descricao: clip(cleanPayload.descricao, 1000),
       unidade: clip(cleanPayload.unidade, 150),
@@ -1232,7 +1335,7 @@ export async function saveAssistenciaCloud(
       'assistencias',
       id,
       'editado',
-      `${assistencia} · ${pat}`,
+      `${assistencia} · ${idLabel}`,
       actorName,
       actorUid,
       diffs.length > 0 ? diffs : [{ field: 'Registro', from: 'Salvo', to: 'Regravado' }],
@@ -1254,7 +1357,7 @@ export async function saveAssistenciaCloud(
       'assistencias',
       id,
       'criado',
-      `${assistencia} · ${pat}`,
+      `${assistencia} · ${idLabel}`,
       actorName,
       actorUid,
       [
@@ -1291,7 +1394,7 @@ export async function deleteAssistenciaCloud(
     'assistencias',
     id,
     'excluido',
-    `${record.assistenciaTecnica} · ${record.patrimonio}`,
+    `${record.assistenciaTecnica} · ${formatRecordIdentifier(record.patrimonio, record.numeroSerie)}`,
     actorName,
     actorUid,
     [{ field: 'Ordem de Serviço', from: record.ordemServico || '—', to: 'Excluído' }],
@@ -1350,6 +1453,8 @@ export async function saveOrcamentoCloud(
     ordemServico: os,
     fornecedor,
     cotacaoNumero: cotacao,
+    patrimonio: (data.patrimonio || '').trim(),
+    numeroSerie: (data.numeroSerie || '').trim(),
     valor,
     enviadoEmail: Boolean(data.enviadoEmail),
     autorizadoRegional: Boolean(data.autorizadoRegional),
@@ -1364,6 +1469,8 @@ export async function saveOrcamentoCloud(
       ordemServico: clip(cleanPayload.ordemServico, 100),
       fornecedor: clip(cleanPayload.fornecedor, 150),
       cotacaoNumero: clip(cleanPayload.cotacaoNumero, 100),
+      patrimonio: clip(cleanPayload.patrimonio, 100),
+      numeroSerie: clip(cleanPayload.numeroSerie, 100),
       valor: clip(cleanPayload.valor, 60),
       enviadoEmail: cleanPayload.enviadoEmail,
       autorizadoRegional: cleanPayload.autorizadoRegional,
@@ -1513,6 +1620,7 @@ export async function uploadFullDatabaseToCloud(
     existingAssistencias,
     existingOrcamentos,
     existingHistorico,
+    existingEtiquetas,
   ] = await Promise.all([
     getExistingIds('entradas', 500),
     getExistingIds('devolucoes', 500),
@@ -1521,6 +1629,7 @@ export async function uploadFullDatabaseToCloud(
     getExistingIds('assistencias', 500),
     getExistingIds('orcamentos', 500),
     getExistingIds('historico', 500),
+    getExistingIds('etiquetasImpressas', 500),
   ]);
 
   type BatchOp = {
@@ -1546,6 +1655,7 @@ export async function uploadFullDatabaseToCloud(
           protocoloEntrada: full.protocoloEntrada,
           equipamento: full.equipamento,
           patrimonio: full.patrimonio,
+          numeroSerie: full.numeroSerie,
           nomeComputador: full.nomeComputador,
           dataEntrada: full.dataEntrada,
           descricao: full.descricao,
@@ -1577,6 +1687,7 @@ export async function uploadFullDatabaseToCloud(
           protocoloDevolucao: full.protocoloDevolucao,
           equipamento: full.equipamento,
           patrimonio: full.patrimonio,
+          numeroSerie: full.numeroSerie,
           descricao: full.descricao,
           unidade: full.unidade,
           setor: full.setor,
@@ -1603,6 +1714,7 @@ export async function uploadFullDatabaseToCloud(
         id,
         data: {
           patrimonio: full.patrimonio,
+          numeroSerie: full.numeroSerie,
           unidade: full.unidade,
           setor: full.setor,
           equipamento: full.equipamento,
@@ -1656,6 +1768,7 @@ export async function uploadFullDatabaseToCloud(
         id,
         data: {
           patrimonio: full.patrimonio,
+          numeroSerie: full.numeroSerie,
           equipamento: full.equipamento,
           descricao: full.descricao,
           unidade: full.unidade,
@@ -1691,6 +1804,8 @@ export async function uploadFullDatabaseToCloud(
           ordemServico: full.ordemServico,
           fornecedor: full.fornecedor,
           cotacaoNumero: full.cotacaoNumero,
+          patrimonio: full.patrimonio,
+          numeroSerie: full.numeroSerie,
           valor: full.valor,
           enviadoEmail: full.enviadoEmail,
           autorizadoRegional: full.autorizadoRegional,
@@ -1712,6 +1827,18 @@ export async function uploadFullDatabaseToCloud(
         col: 'historico',
         id,
         data: toFirestoreHistorico(h, ownerUid),
+      });
+    }
+  }
+
+  for (const et of dbData.etiquetasImpressas || []) {
+    const id = sanitizeId(et.id);
+    if (!existingEtiquetas.has(id)) {
+      operations.push({
+        type: 'set',
+        col: 'etiquetasImpressas',
+        id,
+        data: toFirestoreEtiquetaPrintLog(et, ownerUid),
       });
     }
   }
@@ -1751,6 +1878,7 @@ export interface CloudSubscriptionCallbacks {
     assistencias?: AssistenciaRecord[];
     orcamentos?: OrcamentoRecord[];
     historico?: HistoryEntry[];
+    etiquetasImpressas?: EtiquetaPrintLog[];
     collaborators?: CollaboratorProfileDoc[];
     blockedIds?: Set<string>;
   }) => void;
@@ -1769,6 +1897,7 @@ export function subscribeToCloudCollections(cb: CloudSubscriptionCallbacks): () 
     assistencias: false,
     orcamentos: false,
     historico: false,
+    etiquetasImpressas: false,
     collaborators: false,
   };
   let notifiedReady = false;
@@ -1789,6 +1918,7 @@ export function subscribeToCloudCollections(cb: CloudSubscriptionCallbacks): () 
     assistencias: 'Assistências atualizadas por outro colaborador.',
     orcamentos: 'Orçamentos atualizados por outro colaborador.',
     historico: '',
+    etiquetasImpressas: '',
     collaborators: '',
   };
 
@@ -1849,6 +1979,17 @@ export function subscribeToCloudCollections(cb: CloudSubscriptionCallbacks): () 
           (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
         ),
       })
+    ),
+    attachCol<EtiquetaPrintLog>(
+      'etiquetasImpressas',
+      'etiquetasImpressas',
+      500,
+      (etiquetasImpressas) =>
+        cb.onData({
+          etiquetasImpressas: etiquetasImpressas.sort(
+            (a, b) => new Date(b.printedAt).getTime() - new Date(a.printedAt).getTime()
+          ),
+        })
     ),
     attachCol<CollaboratorProfileDoc>(
       'collaborators',

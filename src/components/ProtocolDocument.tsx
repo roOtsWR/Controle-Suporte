@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { RefreshCw, Trash2 } from 'lucide-react';
 import { EQUIPAMENTOS_LIST, formatDateTimePtBR } from '../constants/catalogs';
 import type { ProtocolItem } from '../types/inventory';
 import { AntaresLogo } from './AntaresLogo';
@@ -9,7 +9,6 @@ interface ProtocolDocumentProps {
   onChangeProtocolCode: (value: string) => void;
   items: ProtocolItem[];
   onUpdateItem: (index: number, field: keyof Omit<ProtocolItem, 'id'>, value: string) => void;
-  onAddItem: () => void;
   onRemoveItem: (index: number) => void;
   observacoes: string;
   onChangeObservacoes: (value: string) => void;
@@ -26,7 +25,6 @@ interface ProtocolDocumentProps {
   unitsList: string[];
   readOnly?: boolean;
   copyLabel?: string;
-  isTestPrint?: boolean;
 }
 
 const MIN_VISIBLE_ROWS = 8;
@@ -83,7 +81,6 @@ export const ProtocolDocument: React.FC<ProtocolDocumentProps> = ({
   onChangeProtocolCode,
   items,
   onUpdateItem,
-  onAddItem,
   onRemoveItem,
   observacoes,
   onChangeObservacoes,
@@ -100,25 +97,30 @@ export const ProtocolDocument: React.FC<ProtocolDocumentProps> = ({
   unitsList,
   readOnly = false,
   copyLabel,
-  isTestPrint = false,
 }) => {
   const defaultMaterials = useMemo(
     () => [...EQUIPAMENTOS_LIST].sort((a, b) => a.localeCompare(b, 'pt-BR')),
     []
   );
 
-  const totalRows = Math.max(MIN_VISIBLE_ROWS, items.length);
+  const lastItem = items[items.length - 1];
+  const lastRowHasContent = Boolean(
+    lastItem &&
+      (lastItem.material ||
+        lastItem.configuracao ||
+        lastItem.servicoExecutado ||
+        lastItem.numeroPatrimonio)
+  );
+  const totalRows = readOnly
+    ? Math.max(MIN_VISIBLE_ROWS, items.length)
+    : Math.max(MIN_VISIBLE_ROWS, lastRowHasContent ? items.length + 1 : items.length);
   const formattedDateTime = formatDateTimePtBR(createdAtISO);
   const tiDestinoText = sedeDestino.trim()
     ? `TI - ${sedeDestino.trim()}`
     : 'TI da unidade Destino';
 
   return (
-    <div
-      className={`protocol-sheet font-protocol bg-white text-black w-[210mm] min-h-[297mm] mx-auto px-8 py-7 shadow-sm border border-slate-300 relative flex flex-col justify-between gap-4 ${
-        isTestPrint ? 'protocol-test-sheet' : ''
-      }`}
-    >
+    <div className="protocol-sheet font-protocol bg-white text-black w-[210mm] min-h-[297mm] mx-auto px-8 py-7 shadow-sm border border-slate-300 relative flex flex-col justify-between gap-4">
       <div>
         {/* Header: Logo + Title + Protocol Nº */}
         <div className="flex items-start justify-between gap-4 pb-3">
@@ -154,16 +156,6 @@ export const ProtocolDocument: React.FC<ProtocolDocumentProps> = ({
           <p className="font-bold text-[12px] text-black">
             Declaro a movimentação dos seguintes itens:
           </p>
-          {!readOnly && (
-            <button
-              type="button"
-              onClick={onAddItem}
-              className="no-print inline-flex items-center gap-1.5 text-xs font-medium text-red-700 hover:text-red-800 px-2 py-1 rounded hover:bg-red-50 transition-colors cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Adicionar item
-            </button>
-          )}
         </div>
 
         {/* Equipment Table + Observacoes */}
@@ -432,14 +424,9 @@ export const ProtocolDocument: React.FC<ProtocolDocumentProps> = ({
         </div>
       </div>
 
-      {(copyLabel || isTestPrint) && (
-        <div className="hidden print:flex items-center justify-between gap-2 text-[10px] text-slate-600 pt-2">
-          <span>
-            {isTestPrint
-              ? 'TESTE DE IMPRESSÃO — A4 (210 × 297 mm) · Margem 8 mm · Confira se a linha tracejada aparece nos 4 lados'
-              : ''}
-          </span>
-          <span>{copyLabel || ''}</span>
+      {copyLabel && (
+        <div className="hidden print:block text-right text-[10px] text-slate-600 pt-2">
+          {copyLabel}
         </div>
       )}
     </div>

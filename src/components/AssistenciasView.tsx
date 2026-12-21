@@ -22,6 +22,7 @@ import {
   formatCurrencyBRL,
   formatDateBR,
   formatPendingDuration,
+  formatRecordIdentifier,
   getDateOnlyStartMs,
   getDaysElapsed,
   getEntradaDateISO,
@@ -54,6 +55,7 @@ interface AssistenciasViewProps {
 
 const getInitialAssistenciaForm = () => ({
   patrimonio: '',
+  numeroSerie: '',
   equipamento: '',
   descricao: '',
   unidade: '',
@@ -133,6 +135,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
       setForm((prev) => ({
         ...prev,
         patrimonio: patValue,
+        numeroSerie: found.numeroSerie || prev.numeroSerie,
         equipamento: found.equipamento,
         descricao: found.descricao,
         unidade: found.unidade,
@@ -143,10 +146,28 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
     }
   };
 
+  const applySerialLookup = (serialValue: string) => {
+    const found = lookupEntradaByPatrimonio(serialValue, db);
+    if (found) {
+      setForm((prev) => ({
+        ...prev,
+        numeroSerie: serialValue,
+        patrimonio: found.patrimonio || prev.patrimonio,
+        equipamento: found.equipamento,
+        descricao: found.descricao,
+        unidade: found.unidade,
+        setor: found.setor,
+      }));
+    } else {
+      setForm((prev) => ({ ...prev, numeroSerie: serialValue }));
+    }
+  };
+
   useEffect(() => {
     if (editingAssistencia) {
       setForm({
         patrimonio: editingAssistencia.patrimonio,
+        numeroSerie: editingAssistencia.numeroSerie || '',
         equipamento: editingAssistencia.equipamento,
         descricao: editingAssistencia.descricao,
         unidade: editingAssistencia.unidade,
@@ -166,12 +187,18 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
       const next = getInitialAssistenciaForm();
       if (prefillPatrimonio) {
         const found = lookupEntradaByPatrimonio(prefillPatrimonio, db);
-        next.patrimonio = prefillPatrimonio;
         if (found) {
+          next.patrimonio = found.patrimonio || '';
+          next.numeroSerie = found.numeroSerie || '';
+          if (!next.patrimonio && !next.numeroSerie) {
+            next.patrimonio = prefillPatrimonio;
+          }
           next.equipamento = found.equipamento;
           next.descricao = found.descricao;
           next.unidade = found.unidade;
           next.setor = found.setor;
+        } else {
+          next.patrimonio = prefillPatrimonio;
         }
       }
       setForm(next);
@@ -190,11 +217,22 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
     return Array.from(unique.entries());
   }, [db.entradas]);
 
+  const seriaisDisponiveis = useMemo(() => {
+    const unique = new Map<string, string>();
+    for (const e of db.entradas) {
+      const key = (e.numeroSerie || '').trim();
+      if (key && !unique.has(key.toLowerCase())) {
+        unique.set(key.toLowerCase(), `${key} — ${e.equipamento} (${e.unidade})`);
+      }
+    }
+    return Array.from(unique.entries());
+  }, [db.entradas]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
-    if (!form.patrimonio.trim()) {
-      setErrorMsg('Informe o Patrimônio do equipamento.');
+    if (!form.patrimonio.trim() && !form.numeroSerie.trim()) {
+      setErrorMsg('Informe o Patrimônio ou o Número de Série do equipamento.');
       return;
     }
     if (!form.assistenciaTecnica.trim()) {
@@ -207,6 +245,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
     const res = await onSaveAssistencia(
       {
         patrimonio: form.patrimonio.trim(),
+        numeroSerie: form.numeroSerie.trim(),
         equipamento: form.equipamento.trim(),
         descricao: form.descricao.trim(),
         unidade: form.unidade.trim(),
@@ -247,6 +286,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
     setInlineEditId(item.id);
     setInlineForm({
       patrimonio: item.patrimonio,
+      numeroSerie: item.numeroSerie || '',
       equipamento: item.equipamento,
       descricao: item.descricao,
       unidade: item.unidade,
@@ -267,8 +307,8 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
 
   const handleSaveInlineEdit = async (id: string) => {
     if (inlineSaving) return;
-    if (!inlineForm.patrimonio.trim()) {
-      setInlineError('Informe o Patrimônio do equipamento.');
+    if (!inlineForm.patrimonio.trim() && !inlineForm.numeroSerie.trim()) {
+      setInlineError('Informe o Patrimônio ou o Número de Série do equipamento.');
       return;
     }
     if (!inlineForm.assistenciaTecnica.trim()) {
@@ -280,6 +320,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
     const res = await onSaveAssistencia(
       {
         patrimonio: inlineForm.patrimonio.trim(),
+        numeroSerie: inlineForm.numeroSerie.trim(),
         equipamento: inlineForm.equipamento.trim(),
         descricao: inlineForm.descricao.trim(),
         unidade: inlineForm.unidade.trim(),
@@ -312,6 +353,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
         if (!q) return true;
         const fields = [
           a.patrimonio,
+          a.numeroSerie || '',
           a.equipamento,
           a.descricao,
           a.unidade,
@@ -346,12 +388,13 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
           <div>
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-neutral-100">
               {editingAssistencia
-                ? `Editando Assistência · Patrimônio ${editingAssistencia.patrimonio}`
+                ? `Editando Assistência · ${formatRecordIdentifier(editingAssistencia.patrimonio, editingAssistencia.numeroSerie)}`
                 : 'Enviar / Registrar Equipamento em Assistência Técnica'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5">
-              Informe o patrimônio cadastrado na Entrada para preencher equipamento, descrição, unidade
-              e setor automaticamente. O status na Entrada mudará para <strong>Assistência</strong>.
+              Informe o patrimônio ou número de série cadastrado na Entrada para preencher
+              equipamento, descrição, unidade e setor automaticamente. O status na Entrada mudará
+              para <strong>Assistência</strong>.
             </p>
           </div>
 
@@ -459,17 +502,18 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <div>
               <label
                 htmlFor="assist-patrimonio"
                 className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
-                Patrimônio (Auto-preenchimento) *
+                Patrimônio (ou Nº Série)
               </label>
               <input
                 id="assist-patrimonio"
                 type="text"
+                maxLength={100}
                 list="assist-patrimonios-list"
                 value={form.patrimonio}
                 onChange={(e) => applyPatrimonioLookup(e.target.value)}
@@ -481,6 +525,35 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                   const rawPat = label.split(' — ')[0];
                   return (
                     <option key={key} value={rawPat}>
+                      {label}
+                    </option>
+                  );
+                })}
+              </datalist>
+            </div>
+
+            <div>
+              <label
+                htmlFor="assist-serie"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
+              >
+                Número de Série
+              </label>
+              <input
+                id="assist-serie"
+                type="text"
+                maxLength={100}
+                list="assist-seriais-list"
+                value={form.numeroSerie}
+                onChange={(e) => applySerialLookup(e.target.value)}
+                placeholder="Ex: SN-ABC12345"
+                className="w-full rounded-lg border border-blue-300 bg-blue-50/30 px-3 py-2 font-mono text-sm font-semibold text-slate-900 focus:border-blue-600 focus:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-blue-800/70 dark:bg-blue-950/20 dark:text-neutral-100 dark:focus:bg-neutral-950 dark:placeholder:text-neutral-500"
+              />
+              <datalist id="assist-seriais-list">
+                {seriaisDisponiveis.map(([key, label]) => {
+                  const rawSn = label.split(' — ')[0];
+                  return (
+                    <option key={key} value={rawSn}>
                       {label}
                     </option>
                   );
@@ -672,6 +745,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                 }
                 className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
               >
+                <option value="Pendente">Pendente</option>
                 <option value="Conserto realizado">Conserto realizado</option>
                 <option value="Sem conserto">Sem conserto</option>
               </select>
@@ -830,7 +904,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
               <thead>
                 <tr className="border-b border-slate-300 bg-slate-200/75 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-300">
                   <th className="py-2 pl-4 pr-1 w-9" aria-label="Visualizar" />
-                  <th className="py-2 pl-2 pr-2.5 whitespace-nowrap">Patrimônio</th>
+                  <th className="py-2 pl-2 pr-2.5 whitespace-nowrap">Patrimônio / Nº Série</th>
                   <th className="py-2 px-2.5 whitespace-nowrap">Equipamento / Unidade</th>
                   <th className="py-2 px-2.5 whitespace-nowrap">Assistência / OS</th>
                   <th className="py-2 px-2.5 whitespace-nowrap">Datas (Envio / Aut. / Rec.)</th>
@@ -842,7 +916,10 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
               <tbody className="divide-y divide-slate-300/75 dark:divide-neutral-800 text-xs leading-tight">
                 {pagination.paginatedItems.map((item) => {
                   const isInlineEditing = inlineEditId === item.id;
-                  const linkedEntrada = lookupEntradaByPatrimonio(item.patrimonio, db);
+                  const linkedEntrada = lookupEntradaByPatrimonio(
+                    item.patrimonio || item.numeroSerie || '',
+                    db
+                  );
                   const nowMs = Date.now();
                   const envioElapsedMs =
                     item.dataEnvio
@@ -877,7 +954,8 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                         <td
                           className="py-1.5 pl-2 pr-2.5 font-mono font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap cursor-help"
                           title={[
-                            `Patrimônio: ${item.patrimonio}`,
+                            item.patrimonio ? `Patrimônio: ${item.patrimonio}` : '',
+                            item.numeroSerie ? `Nº Série: ${item.numeroSerie}` : '',
                             `Equipamento: ${item.equipamento || '—'}`,
                             `Assistência: ${item.assistenciaTecnica}`,
                             `OS: ${item.ordemServico || '—'}`,
@@ -888,7 +966,12 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                             .filter(Boolean)
                             .join('\n')}
                         >
-                          {item.patrimonio}
+                          <div>{item.patrimonio || '—'}</div>
+                          {item.numeroSerie && (
+                            <div className="text-[11px] font-normal text-slate-500 dark:text-neutral-400">
+                              S/N: {item.numeroSerie}
+                            </div>
+                          )}
                         </td>
                         <td className="py-1.5 px-2.5 max-w-[220px]">
                           <div className="font-medium text-slate-900 dark:text-neutral-100 truncate" title={item.equipamento || '—'}>
@@ -948,7 +1031,13 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                             >
                               {item.situacaoServico}
                             </span>
-                            <span className="text-[11px] text-slate-500 dark:text-neutral-400">
+                            <span
+                              className={`text-[11px] ${
+                                item.situacaoConserto === 'Pendente'
+                                  ? 'font-medium text-amber-700 dark:text-amber-400'
+                                  : 'text-slate-500 dark:text-neutral-400'
+                              }`}
+                            >
                               {item.situacaoConserto}
                             </span>
                           </div>
@@ -983,7 +1072,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                             </button>
                             <button
                               type="button"
-                              onClick={() => onSendToSaida(item.patrimonio)}
+                              onClick={() => onSendToSaida(item.patrimonio || item.numeroSerie || '')}
                               title="Enviar para Saída de Material"
                               className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-100/70 px-2 py-1 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
                             >
@@ -1021,7 +1110,8 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                             <div className="space-y-4 rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-700 dark:bg-neutral-900 p-4">
                               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-300 dark:border-neutral-800 pb-3">
                                 <span className="text-xs font-semibold text-slate-900 dark:text-neutral-100">
-                                  Editando Assistência · Patrimônio {item.patrimonio}
+                                  Editando Assistência ·{' '}
+                                  {formatRecordIdentifier(item.patrimonio, item.numeroSerie)}
                                 </span>
                                 <span className="text-[11px] text-slate-500 dark:text-neutral-400">
                                   Preencha os dados que faltavam e clique em Salvar Alterações.
@@ -1034,13 +1124,14 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                                 </div>
                               )}
 
-                              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
                                 <div>
                                   <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
-                                    Patrimônio *
+                                    Patrimônio (ou Nº Série)
                                   </label>
                                   <input
                                     type="text"
+                                    maxLength={100}
                                     value={inlineForm.patrimonio}
                                     onChange={(e) =>
                                       setInlineForm((prev) => ({
@@ -1049,6 +1140,24 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                                       }))
                                     }
                                     className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                    Número de Série
+                                  </label>
+                                  <input
+                                    type="text"
+                                    maxLength={100}
+                                    value={inlineForm.numeroSerie}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({
+                                        ...prev,
+                                        numeroSerie: e.target.value,
+                                      }))
+                                    }
+                                    placeholder="Ex: SN-ABC12345"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
                                   />
                                 </div>
                                 <div>
@@ -1223,6 +1332,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                                     }
                                     className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                   >
+                                    <option value="Pendente">Pendente</option>
                                     <option value="Conserto realizado">Conserto realizado</option>
                                     <option value="Sem conserto">Sem conserto</option>
                                   </select>
@@ -1334,7 +1444,11 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
         open={Boolean(previewItem)}
         onClose={() => setPreviewItem(null)}
         moduleLabel="Assistência Técnica"
-        title={previewItem ? `OS ${previewItem.ordemServico || '—'} · ${previewItem.patrimonio}` : ''}
+        title={
+          previewItem
+            ? `OS ${previewItem.ordemServico || '—'} · ${formatRecordIdentifier(previewItem.patrimonio, previewItem.numeroSerie)}`
+            : ''
+        }
         subtitle={
           previewItem
             ? `${previewItem.assistenciaTecnica} · ${previewItem.equipamento || 'Equipamento não informado'}`
@@ -1356,7 +1470,8 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
         fields={
           previewItem
             ? [
-                { label: 'Patrimônio', value: previewItem.patrimonio, mono: true },
+                { label: 'Patrimônio', value: previewItem.patrimonio || '—', mono: true },
+                { label: 'Número de Série', value: previewItem.numeroSerie || '—', mono: true },
                 { label: 'Ordem de Serviço', value: previewItem.ordemServico || '—', mono: true },
                 { label: 'Assistência Técnica', value: previewItem.assistenciaTecnica },
                 { label: 'Equipamento', value: previewItem.equipamento || '—' },
@@ -1408,9 +1523,9 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
             <button
               type="button"
               onClick={() => {
-                const pat = previewItem.patrimonio;
+                const idQuery = previewItem.patrimonio || previewItem.numeroSerie || '';
                 setPreviewItem(null);
-                onSendToSaida(pat);
+                onSendToSaida(idQuery);
               }}
               className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300"
             >

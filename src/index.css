@@ -61,10 +61,6 @@
     break-inside: avoid;
     page-break-inside: avoid;
   }
-
-  .protocol-sheet.protocol-test-sheet {
-    border: 1px dashed #64748b !important;
-  }
 }
 
 .font-protocol {

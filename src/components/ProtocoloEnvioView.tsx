@@ -3,7 +3,6 @@ import {
   AlertCircle,
   Copy,
   Eye,
-  FileCheck2,
   FilePlus2,
   FileText,
   Pencil,
@@ -135,8 +134,6 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
   const [createdByName, setCreatedByName] = useState(currentUser.username);
   const [motoristaName, setMotoristaName] = useState('');
 
-  const [printCopies, setPrintCopies] = useState<1 | 2 | 3>(1);
-  const [isTestPrint, setIsTestPrint] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [tableFilter, setTableFilter] = useState('');
@@ -181,14 +178,6 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
     }
   }, [nextSequenceCode, editingProtocolo]);
 
-  useEffect(() => {
-    const handleAfterPrint = () => {
-      setPrintCopies(1);
-    };
-    window.addEventListener('afterprint', handleAfterPrint);
-    return () => window.removeEventListener('afterprint', handleAfterPrint);
-  }, []);
-
   const handleUpdateItem = (
     index: number,
     field: keyof Omit<ProtocolItem, 'id'>,
@@ -216,10 +205,6 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
       next[index] = updatedItem;
       return next;
     });
-  };
-
-  const handleAddItem = () => {
-    setItems((prev) => [...prev, createEmptyItem()]);
   };
 
   const handleRemoveItem = (index: number) => {
@@ -290,9 +275,7 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
     }
   };
 
-  const triggerPrint = (copies: 1 | 2 | 3, codeLabel?: string) => {
-    setIsTestPrint(false);
-    setPrintCopies(copies);
+  const triggerPrint = (codeLabel?: string) => {
     const previousTitle = document.title;
     const safeCode = (codeLabel || protocolCode || 'Protocolo').replace(/[^a-zA-Z0-9_-]/g, '-');
     document.title = `Protocolo-${safeCode}`;
@@ -302,24 +285,6 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
         document.title = previousTitle;
       }, 300);
     }, 80);
-  };
-
-  const triggerTestPrint = () => {
-    setPrintCopies(1);
-    setIsTestPrint(true);
-    const previousTitle = document.title;
-    document.title = 'Teste-Impressao-Protocolo-A4';
-
-    const cleanup = () => {
-      setIsTestPrint(false);
-      document.title = previousTitle;
-      window.removeEventListener('afterprint', cleanup);
-    };
-    window.addEventListener('afterprint', cleanup);
-
-    window.setTimeout(() => {
-      window.print();
-    }, 100);
   };
 
   const handleDuplicate = (rec: ProtocoloEnvioRecord) => {
@@ -398,51 +363,13 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
               <FilePlus2 className="h-3.5 w-3.5" />
               <span>Novo Protocolo</span>
             </button>
-
-            <button
-              type="button"
-              onClick={() => triggerPrint(1)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-3 py-2 text-xs font-medium text-slate-800 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 transition-colors whitespace-nowrap"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              <span>Imprimir 1 via</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => triggerPrint(2)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-3 py-2 text-xs font-medium text-slate-800 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 transition-colors whitespace-nowrap"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              <span>Imprimir 2 vias</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => triggerPrint(3)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-800 hover:bg-red-100 dark:border-red-800/70 dark:bg-red-950/60 dark:text-red-300 dark:hover:bg-red-950 transition-colors whitespace-nowrap"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              <span>Imprimir 3 vias</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={triggerTestPrint}
-              title="Imprime uma folha de teste A4 preenchida com borda tracejada para conferir o ajuste da impressora (não salva nenhum protocolo)"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 hover:bg-amber-100 dark:border-amber-700/70 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-950 transition-colors whitespace-nowrap"
-            >
-              <FileCheck2 className="h-3.5 w-3.5" />
-              <span>Testar Impressão</span>
-            </button>
           </div>
         </div>
       </section>
 
       {/* Interactive A4 Protocol Sheet */}
       <div className="overflow-x-auto pb-2 print:overflow-visible print:pb-0">
-        <div className={isTestPrint ? 'print:hidden' : ''}>
-          <ProtocolDocument
+        <ProtocolDocument
           protocolCode={protocolCode}
           onChangeProtocolCode={(val) => {
             setFormError('');
@@ -450,7 +377,6 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
           }}
           items={items}
           onUpdateItem={handleUpdateItem}
-          onAddItem={handleAddItem}
           onRemoveItem={handleRemoveItem}
           observacoes={observacoes}
           onChangeObservacoes={setObservacoes}
@@ -471,108 +397,7 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
           motoristaName={motoristaName}
           onChangeMotoristaName={setMotoristaName}
           unitsList={[...UNIDADES_ENTRADA_LIST]}
-          copyLabel={
-            printCopies >= 2 ? '1ª Via — Remetente (assinada pelo motorista)' : undefined
-          }
         />
-        </div>
-
-        {isTestPrint && (
-          <div className="hidden print:block">
-            <ProtocolDocument
-              protocolCode="TESTE/A4"
-              onChangeProtocolCode={() => {}}
-              items={[
-                {
-                  id: 'test-1',
-                  material: 'NOTEBOOK',
-                  configuracao: 'Intel Core i5, 16GB RAM, SSD 512GB — teste de quebra de linha na folha A4',
-                  servicoExecutado: 'Formatação, atualização e testes gerais',
-                  numeroPatrimonio: '000001',
-                },
-                {
-                  id: 'test-2',
-                  material: 'MONITOR',
-                  configuracao: 'LED 24 polegadas Full HD com fonte e cabo HDMI',
-                  servicoExecutado: 'Conferência de ajuste de margens',
-                  numeroPatrimonio: '000002',
-                },
-              ]}
-              onUpdateItem={() => {}}
-              onAddItem={() => {}}
-              onRemoveItem={() => {}}
-              observacoes="Folha de TESTE DE IMPRESSÃO para conferência de ajuste A4 (210 × 297 mm). Verifique se o logo no topo, a borda tracejada nos 4 lados e as 3 linhas de assinatura no rodapé saem completos sem cortar."
-              onChangeObservacoes={() => {}}
-              sedeRemetente="NUCLEO"
-              onChangeSedeRemetente={() => {}}
-              sedeDestino="PRAIA DE IRACEMA"
-              onChangeSedeDestino={() => {}}
-              createdAtISO={new Date().toISOString()}
-              createdByName={createdByName || currentUser.username}
-              onRequestLogin={() => {}}
-              motoristaName="Motorista Teste"
-              onChangeMotoristaName={() => {}}
-              unitsList={[...UNIDADES_ENTRADA_LIST]}
-              readOnly
-              isTestPrint
-              copyLabel="Folha de Teste (não registrada)"
-            />
-          </div>
-        )}
-
-        {printCopies >= 2 && (
-          <div className="hidden print:block break-before-page">
-            <ProtocolDocument
-              protocolCode={protocolCode}
-              onChangeProtocolCode={() => {}}
-              items={items}
-              onUpdateItem={() => {}}
-              onAddItem={() => {}}
-              onRemoveItem={() => {}}
-              observacoes={observacoes}
-              onChangeObservacoes={() => {}}
-              sedeRemetente={sedeRemetente}
-              onChangeSedeRemetente={() => {}}
-              sedeDestino={sedeDestino}
-              onChangeSedeDestino={() => {}}
-              createdAtISO={createdAtISO}
-              createdByName={createdByName}
-              onRequestLogin={() => {}}
-              motoristaName={motoristaName}
-              onChangeMotoristaName={() => {}}
-              unitsList={[...UNIDADES_ENTRADA_LIST]}
-              readOnly
-              copyLabel="2ª Via — Destinatário (assinada pelo destinatário)"
-            />
-          </div>
-        )}
-
-        {printCopies === 3 && (
-          <div className="hidden print:block break-before-page">
-            <ProtocolDocument
-              protocolCode={protocolCode}
-              onChangeProtocolCode={() => {}}
-              items={items}
-              onUpdateItem={() => {}}
-              onAddItem={() => {}}
-              onRemoveItem={() => {}}
-              observacoes={observacoes}
-              onChangeObservacoes={() => {}}
-              sedeRemetente={sedeRemetente}
-              onChangeSedeRemetente={() => {}}
-              sedeDestino={sedeDestino}
-              onChangeSedeDestino={() => {}}
-              createdAtISO={createdAtISO}
-              createdByName={createdByName}
-              onRequestLogin={() => {}}
-              motoristaName={motoristaName}
-              onChangeMotoristaName={() => {}}
-              unitsList={[...UNIDADES_ENTRADA_LIST]}
-              readOnly
-              copyLabel="3ª Via — Motorista (assinada pelo destinatário)"
-            />
-          </div>
-        )}
       </div>
 
       {/* Salvar Protocolo ao final da folha (no-print) */}
@@ -590,7 +415,7 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
               ? `Editando Protocolo Nº ${editingProtocolo.protocolCode}. Clique ao lado para gravar as alterações.`
               : `Ao salvar, o Protocolo Nº ${protocolCode} ficará registrado e avançará automaticamente para a próxima sequência.`}
           </div>
-          <div className="flex items-center justify-end gap-2 shrink-0">
+          <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
             {editingProtocolo && (
               <button
                 type="button"
@@ -603,6 +428,14 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
                 <span>Cancelar Edição</span>
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => triggerPrint()}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-200/80 px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:bg-neutral-700 transition-colors whitespace-nowrap"
+            >
+              <Printer className="h-4 w-4" />
+              <span>Imprimir</span>
+            </button>
             <button
               type="button"
               disabled={saving}
@@ -766,9 +599,9 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
                               type="button"
                               onClick={() => {
                                 onSelectForEdit(rec);
-                                triggerPrint(3, rec.protocolCode);
+                                triggerPrint(rec.protocolCode);
                               }}
-                              title="Imprimir 3 vias na impressora padrão"
+                              title="Imprimir protocolo"
                               className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-200/70 p-1 text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
                             >
                               <Printer className="h-3 w-3" />
@@ -885,12 +718,12 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
                 const target = previewItem;
                 setPreviewItem(null);
                 onSelectForEdit(target);
-                triggerPrint(3, target.protocolCode);
+                triggerPrint(target.protocolCode);
               }}
               className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-100 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:bg-neutral-700"
             >
               <Printer className="h-3.5 w-3.5" />
-              <span>Imprimir 3 vias</span>
+              <span>Imprimir</span>
             </button>
           ) : undefined
         }

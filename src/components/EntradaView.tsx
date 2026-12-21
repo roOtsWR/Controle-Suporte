@@ -4,10 +4,13 @@ import {
   EQUIPAMENTOS_LIST,
   formatDateBR,
   formatPendingDuration,
+  formatRecordIdentifier,
   getDaysElapsed,
   getEntradaDateISO,
   getEntradaStartMs,
+  getRecordIdentifierKey,
   getTodayISO,
+  identifiersMatch,
   MESES_LIST,
   normalizePatrimonio,
   STATUS_LABELS,
@@ -53,6 +56,7 @@ const getInitialForm = () => {
     protocoloEntrada: '',
     equipamento: '',
     patrimonio: '',
+    numeroSerie: '',
     nomeComputador: '',
     descricao: '',
     unidade: '',
@@ -142,6 +146,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
         protocoloEntrada: editingEntrada.protocoloEntrada,
         equipamento: editingEntrada.equipamento,
         patrimonio: editingEntrada.patrimonio,
+        numeroSerie: editingEntrada.numeroSerie || '',
         nomeComputador: editingEntrada.nomeComputador || '',
         descricao: editingEntrada.descricao,
         unidade: editingEntrada.unidade,
@@ -165,7 +170,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
     if (editingEntrada) {
       return getEntradaStatus(editingEntrada, db);
     }
-    if (form.patrimonio.trim()) {
+    if (form.patrimonio.trim() || form.numeroSerie.trim()) {
       const dummy: EntradaMaterial = {
         id: 'preview',
         ...form,
@@ -221,8 +226,8 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
     if (!form.equipamento.trim()) {
       return { ok: false, error: 'Selecione o Equipamento no menu suspenso.' };
     }
-    if (!form.patrimonio.trim()) {
-      return { ok: false, error: 'Informe o número de Patrimônio do equipamento.' };
+    if (!form.patrimonio.trim() && !form.numeroSerie.trim()) {
+      return { ok: false, error: 'Informe o Patrimônio ou o Número de Série do equipamento.' };
     }
     if (!form.unidade.trim()) {
       return { ok: false, error: 'Selecione a Unidade de origem no menu suspenso.' };
@@ -268,6 +273,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
         protocoloEntrada: form.protocoloEntrada.trim(),
         equipamento: form.equipamento,
         patrimonio: form.patrimonio.trim(),
+        numeroSerie: form.numeroSerie.trim(),
         nomeComputador: trimmedComputer,
         descricao: form.descricao.trim(),
         unidade: form.unidade.trim(),
@@ -284,6 +290,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
 
   const hasAnyItemSpecificInput = Boolean(
     form.patrimonio.trim() ||
+      form.numeroSerie.trim() ||
       form.nomeComputador.trim() ||
       form.equipamento.trim() ||
       form.descricao.trim() ||
@@ -292,16 +299,16 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
       form.acompanhaDescricao.trim()
   );
 
-  const checkOpenPatrimonioError = (patrimonio: string): string | null => {
-    const patKey = normalizePatrimonio(patrimonio);
+  const checkOpenPatrimonioError = (patrimonio: string, numeroSerie: string): string | null => {
     const openSamePat = db.entradas.find((e) => {
-      if (normalizePatrimonio(e.patrimonio) !== patKey) return false;
+      if (!identifiersMatch(e, { patrimonio, numeroSerie })) return false;
       const st = getEntradaStatus(e, db);
       return st === 'pendente' || st === 'assistencia';
     });
     if (openSamePat) {
       const stLabel = STATUS_LABELS[getEntradaStatus(openSamePat, db)];
-      return `O patrimônio "${openSamePat.patrimonio}" já possui um atendimento em aberto (${stLabel}, Protocolo ${openSamePat.protocoloEntrada}).`;
+      const idLabel = formatRecordIdentifier(openSamePat.patrimonio, openSamePat.numeroSerie);
+      return `O equipamento "${idLabel}" já possui um atendimento em aberto (${stLabel}, Protocolo ${openSamePat.protocoloEntrada}).`;
     }
     return null;
   };
@@ -314,15 +321,19 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
       return;
     }
 
-    const patKey = normalizePatrimonio(validated.data.patrimonio);
-    if (pendingItems.some((item) => normalizePatrimonio(item.patrimonio) === patKey)) {
+    const idKey = getRecordIdentifierKey(validated.data.patrimonio, validated.data.numeroSerie);
+    const idLabel = formatRecordIdentifier(validated.data.patrimonio, validated.data.numeroSerie);
+    if (pendingItems.some((item) => getRecordIdentifierKey(item.patrimonio, item.numeroSerie) === idKey)) {
       setErrorMsg(
-        `O patrimônio "${validated.data.patrimonio}" já foi adicionado à lista deste protocolo.`
+        `O equipamento "${idLabel}" já foi adicionado à lista deste protocolo.`
       );
       return;
     }
 
-    const openErr = checkOpenPatrimonioError(validated.data.patrimonio);
+    const openErr = checkOpenPatrimonioError(
+      validated.data.patrimonio,
+      validated.data.numeroSerie || ''
+    );
     if (openErr) {
       setErrorMsg(openErr);
       return;
@@ -346,6 +357,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
       ...prev,
       equipamento: '',
       patrimonio: '',
+      numeroSerie: '',
       nomeComputador: '',
       descricao: '',
       defeitoRelatado: '',
@@ -364,6 +376,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
       protocoloEntrada: target.protocoloEntrada,
       equipamento: target.equipamento,
       patrimonio: target.patrimonio,
+      numeroSerie: target.numeroSerie || '',
       nomeComputador: target.nomeComputador || '',
       descricao: target.descricao,
       unidade: target.unidade,
@@ -451,10 +464,11 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
         setErrorMsg(validated.error);
         return;
       }
-      const patKey = normalizePatrimonio(validated.data.patrimonio);
-      if (itemsToSave.some((item) => normalizePatrimonio(item.patrimonio) === patKey)) {
+      const idKey = getRecordIdentifierKey(validated.data.patrimonio, validated.data.numeroSerie);
+      const idLabel = formatRecordIdentifier(validated.data.patrimonio, validated.data.numeroSerie);
+      if (itemsToSave.some((item) => getRecordIdentifierKey(item.patrimonio, item.numeroSerie) === idKey)) {
         setErrorMsg(
-          `O patrimônio "${validated.data.patrimonio}" já está na lista deste protocolo.`
+          `O equipamento "${idLabel}" já está na lista deste protocolo.`
         );
         return;
       }
@@ -496,6 +510,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
           entrada.protocoloEntrada,
           entrada.equipamento,
           entrada.patrimonio,
+          entrada.numeroSerie || '',
           entrada.nomeComputador || '',
           entrada.descricao,
           entrada.unidade,
@@ -524,7 +539,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
           <div>
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-neutral-100">
               {editingEntrada
-                ? `Editando Entrada · Patrimônio ${editingEntrada.patrimonio}`
+                ? `Editando Entrada · ${formatRecordIdentifier(editingEntrada.patrimonio, editingEntrada.numeroSerie)}`
                 : 'Registrar Entrada'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5">
@@ -634,13 +649,13 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <label
                 htmlFor="entrada-patrimonio"
                 className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
-                Patrimônio *
+                Patrimônio {!form.numeroSerie.trim() && <span className="text-red-700">*</span>}
               </label>
               <input
                 id="entrada-patrimonio"
@@ -650,6 +665,29 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                 placeholder="Ex: 4750 ou PAT-10482"
                 className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm font-medium text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
+            </div>
+
+            <div>
+              <label
+                htmlFor="entrada-numero-serie"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
+              >
+                Número de Série {!form.patrimonio.trim() && <span className="text-red-700">*</span>}
+              </label>
+              <input
+                id="entrada-numero-serie"
+                type="text"
+                maxLength={100}
+                value={form.numeroSerie}
+                onChange={(e) => setForm((prev) => ({ ...prev, numeroSerie: e.target.value }))}
+                placeholder="Ex: SN 4A438ZL4I"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm font-medium text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+              />
+              {!form.patrimonio.trim() && !form.numeroSerie.trim() && (
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-neutral-400">
+                  Informe o Patrimônio ou o Número de Série.
+                </p>
+              )}
             </div>
 
             <div>
@@ -908,7 +946,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                         </span>
                         <span className="text-slate-400 dark:text-neutral-500">·</span>
                         <span className="font-mono font-semibold text-red-700 dark:text-red-400">
-                          {item.patrimonio}
+                          {formatRecordIdentifier(item.patrimonio, item.numeroSerie)}
                         </span>
                         {item.nomeComputador && (
                           <>
@@ -1098,7 +1136,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                   <th className="py-2 pl-4 pr-1 w-9" aria-label="Visualizar" />
                   <th className="py-2 pl-2 pr-2.5 whitespace-nowrap">Data / Período</th>
                   <th className="py-2 px-2.5 whitespace-nowrap">Protocolo</th>
-                  <th className="py-2 px-2.5 whitespace-nowrap">Patrimônio / Computador</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Patrimônio / Nº Série</th>
                   <th className="py-2 px-2.5 whitespace-nowrap">Equipamento / Descrição</th>
                   <th className="py-2 px-2.5 whitespace-nowrap">Unidade / Setor</th>
                   <th className="py-2 px-2.5 whitespace-nowrap">Defeito & Acessórios</th>
@@ -1141,7 +1179,8 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                       className="py-1.5 px-2.5 font-mono tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap cursor-help"
                       title={[
                         `Protocolo: ${entrada.protocoloEntrada}`,
-                        `Patrimônio: ${entrada.patrimonio}${entrada.nomeComputador ? ` (${entrada.nomeComputador})` : ''}`,
+                        `Patrimônio: ${entrada.patrimonio || '—'}${entrada.nomeComputador ? ` (${entrada.nomeComputador})` : ''}`,
+                        entrada.numeroSerie ? `Nº de Série: ${entrada.numeroSerie}` : '',
                         `Equipamento: ${entrada.equipamento}`,
                         entrada.descricao ? `Descrição: ${entrada.descricao}` : '',
                         `Unidade/Setor: ${entrada.unidade} · ${entrada.setor}`,
@@ -1155,10 +1194,15 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                     </td>
                     <td className="py-1.5 px-2.5 font-mono tabular-nums whitespace-nowrap">
                       <div className="font-semibold text-slate-900 dark:text-neutral-100">
-                        {entrada.patrimonio}
+                        {entrada.patrimonio || '—'}
                       </div>
-                      {entrada.nomeComputador && (
+                      {entrada.numeroSerie && (
                         <div className="text-[11px] text-slate-600 dark:text-neutral-400 mt-0.5">
+                          S/N: {entrada.numeroSerie}
+                        </div>
+                      )}
+                      {entrada.nomeComputador && (
+                        <div className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5">
                           {entrada.nomeComputador}
                         </div>
                       )}
@@ -1275,7 +1319,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
         title={previewItem?.entrada.protocoloEntrada || ''}
         subtitle={
           previewItem
-            ? `${previewItem.entrada.equipamento} · Patrimônio ${previewItem.entrada.patrimonio}`
+            ? `${previewItem.entrada.equipamento} · ${formatRecordIdentifier(previewItem.entrada.patrimonio, previewItem.entrada.numeroSerie)}`
             : undefined
         }
         badge={previewItem ? <StatusBadge status={previewItem.status} compact /> : undefined}
@@ -1292,7 +1336,12 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                   value: `${previewItem.entrada.mes}/${previewItem.entrada.ano}`,
                   mono: true,
                 },
-                { label: 'Patrimônio', value: previewItem.entrada.patrimonio, mono: true },
+                { label: 'Patrimônio', value: previewItem.entrada.patrimonio || '—', mono: true },
+                {
+                  label: 'Número de Série',
+                  value: previewItem.entrada.numeroSerie || '—',
+                  mono: true,
+                },
                 {
                   label: 'Nome do Computador',
                   value: previewItem.entrada.nomeComputador || '—',

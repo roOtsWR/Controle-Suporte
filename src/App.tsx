@@ -27,6 +27,7 @@ import {
   deleteCollaboratorProfile,
   deleteDevolucaoCloud,
   deleteEntradaCloud,
+  deleteEtiquetaPrintLogCloud,
   deleteOrcamentoCloud,
   deleteProtocoloEnvioCloud,
   deleteSaidaCloud,
@@ -35,6 +36,7 @@ import {
   saveDevolucoesBatchCloud,
   saveEntradaCloud,
   saveEntradasBatchCloud,
+  saveEtiquetasPrintLogCloud,
   saveOrcamentoCloud,
   saveProtocoloEnvioCloud,
   saveSaidaCloud,
@@ -44,6 +46,7 @@ import {
   uploadFullDatabaseToCloud,
   upsertCollaboratorProfile,
 } from './services/firestoreSync';
+import { EtiquetaItem } from './services/pimaco6180';
 import { EMPTY_DATABASE, getEntradaStatus } from './services/storage';
 import { useThemeMode } from './services/theme';
 import {
@@ -53,6 +56,8 @@ import {
   AssistenciaRecord,
   DevolucaoMaterial,
   EntradaMaterial,
+  EtiquetaPrintAcao,
+  EtiquetaPrintMotivo,
   GlobalSearchMatch,
   OrcamentoRecord,
   ProtocoloEnvioRecord,
@@ -234,6 +239,9 @@ export default function App() {
           ...(partial.assistencias !== undefined ? { assistencias: partial.assistencias } : {}),
           ...(partial.orcamentos !== undefined ? { orcamentos: partial.orcamentos } : {}),
           ...(partial.historico !== undefined ? { historico: partial.historico } : {}),
+          ...(partial.etiquetasImpressas !== undefined
+            ? { etiquetasImpressas: partial.etiquetasImpressas }
+            : {}),
         }));
       },
       onBlockedSelf: () => {
@@ -463,6 +471,21 @@ export default function App() {
     showToast('Registro de saída excluído.');
   };
 
+  const handleLogEtiquetasPrinted = async (
+    items: EtiquetaItem[],
+    acao: EtiquetaPrintAcao,
+    motivo: EtiquetaPrintMotivo
+  ) => {
+    if (!currentUser || items.length === 0) return;
+    await saveEtiquetasPrintLogCloud(items, acao, motivo, currentUser.username, currentUser.id);
+  };
+
+  const handleDeleteEtiquetaLog = async (id: string) => {
+    if (!currentUser || !isMaster) return;
+    await deleteEtiquetaPrintLogCloud(id);
+    showToast('Registro de impressão removido.');
+  };
+
   const handleSaveProtocoloEnvio = async (
     data: Omit<ProtocoloEnvioRecord, 'id' | 'createdAt' | 'updatedAt'>,
     editingId?: string
@@ -644,6 +667,7 @@ export default function App() {
     if (!currentUser || !isMaster) return;
     const headers = [
       'Patrimonio',
+      'Numero de Serie',
       'Nome do Computador',
       'Protocolo Entrada',
       'Data de Entrada',
@@ -663,6 +687,7 @@ export default function App() {
     const rows = [
       ...db.entradas.map((e) => [
         e.patrimonio,
+        e.numeroSerie || '',
         e.nomeComputador || '',
         e.protocoloEntrada,
         e.dataEntrada || e.createdAt.slice(0, 10),
@@ -680,6 +705,7 @@ export default function App() {
       ]),
       ...db.devolucoes.map((d) => [
         d.patrimonio,
+        d.numeroSerie || '',
         '',
         d.protocoloDevolucao,
         d.createdAt.slice(0, 10),
@@ -839,10 +865,13 @@ export default function App() {
               db={db}
               prefillPatrimonio={prefillSaidaPatrimonio}
               editingSaida={editingSaida}
+              isMaster={isMaster}
               onSaveSaida={handleSaveSaida}
               onDeleteSaida={(id) => void handleDeleteSaida(id)}
               onSelectForEdit={setEditingSaida}
               onClearEditing={() => setEditingSaida(null)}
+              onLogEtiquetasPrinted={handleLogEtiquetasPrinted}
+              onDeleteEtiquetaLog={(id) => void handleDeleteEtiquetaLog(id)}
               onNotify={showToast}
             />
           )}

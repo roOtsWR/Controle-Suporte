@@ -1,4 +1,10 @@
-import { normalizePatrimonio, STATUS_LABELS } from '../constants/catalogs';
+import {
+  formatRecordIdentifier,
+  getRecordIdentifierKey,
+  identifiersMatch,
+  normalizePatrimonio,
+  STATUS_LABELS,
+} from '../constants/catalogs';
 import { ensureMasterUser } from './auth';
 import {
   AppDatabase,
@@ -25,6 +31,7 @@ export const EMPTY_DATABASE: AppDatabase = {
   assistencias: [],
   orcamentos: [],
   historico: [],
+  etiquetasImpressas: [],
   users: ensureMasterUser([]),
 };
 
@@ -48,6 +55,7 @@ export function loadDatabase(): AppDatabase {
       assistencias: Array.isArray(parsed.assistencias) ? parsed.assistencias : [],
       orcamentos: Array.isArray(parsed.orcamentos) ? parsed.orcamentos : [],
       historico: Array.isArray(parsed.historico) ? parsed.historico : [],
+      etiquetasImpressas: Array.isArray(parsed.etiquetasImpressas) ? parsed.etiquetasImpressas : [],
       users: ensureMasterUser(Array.isArray(parsed.users) ? parsed.users : []),
     };
   } catch {
@@ -65,7 +73,7 @@ export function saveDatabase(db: AppDatabase): void {
 
 export function isSaidaCompleta(saida: SaidaMaterial): boolean {
   return Boolean(
-    saida.patrimonio.trim() &&
+    getRecordIdentifierKey(saida.patrimonio, saida.numeroSerie) &&
       saida.unidade.trim() &&
       saida.setor.trim() &&
       saida.equipamento.trim() &&
@@ -76,16 +84,14 @@ export function isSaidaCompleta(saida: SaidaMaterial): boolean {
 }
 
 export function getEntradaStatus(entrada: EntradaMaterial, db: AppDatabase): EquipmentStatus {
-  const targetPat = normalizePatrimonio(entrada.patrimonio);
-  if (!targetPat) return 'pendente';
+  const idKey = getRecordIdentifierKey(entrada.patrimonio, entrada.numeroSerie);
+  if (!idKey) return 'pendente';
 
-  const samePatEntradas = db.entradas.filter(
-    (item) => normalizePatrimonio(item.patrimonio) === targetPat
-  );
-  const hasMultipleCycles = samePatEntradas.length > 1;
+  const sameEntradas = db.entradas.filter((item) => identifiersMatch(item, entrada));
+  const hasMultipleCycles = sameEntradas.length > 1;
 
   const matchingSaidas = db.saidas.filter((s) => {
-    if (normalizePatrimonio(s.patrimonio) !== targetPat) return false;
+    if (!identifiersMatch(s, entrada)) return false;
     if (!isSaidaCompleta(s)) return false;
     if (hasMultipleCycles) {
       return new Date(s.createdAt).getTime() >= new Date(entrada.createdAt).getTime();
@@ -98,7 +104,7 @@ export function getEntradaStatus(entrada: EntradaMaterial, db: AppDatabase): Equ
   }
 
   const matchingAssistencias = db.assistencias.filter((a) => {
-    if (normalizePatrimonio(a.patrimonio) !== targetPat) return false;
+    if (!identifiersMatch(a, entrada)) return false;
     if (hasMultipleCycles) {
       return new Date(a.createdAt).getTime() >= new Date(entrada.createdAt).getTime();
     }
@@ -113,14 +119,18 @@ export function getEntradaStatus(entrada: EntradaMaterial, db: AppDatabase): Equ
 }
 
 export function lookupEntradaByPatrimonio(
-  patrimonio: string,
+  identifier: string,
   db: AppDatabase
 ): EntradaMaterial | undefined {
-  const target = normalizePatrimonio(patrimonio);
+  const target = normalizePatrimonio(identifier);
   if (!target) return undefined;
 
   const matches = db.entradas
-    .filter((e) => normalizePatrimonio(e.patrimonio) === target)
+    .filter(
+      (e) =>
+        normalizePatrimonio(e.patrimonio) === target ||
+        normalizePatrimonio(e.numeroSerie || '') === target
+    )
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
   if (matches.length === 0) return undefined;
@@ -147,6 +157,7 @@ export function searchAllDatabase(db: AppDatabase, rawQuery: string): GlobalSear
       { label: 'Protocolo de Entrada', value: entrada.protocoloEntrada },
       { label: 'Equipamento', value: entrada.equipamento },
       { label: 'Patrimônio', value: entrada.patrimonio },
+      { label: 'Número de Série', value: entrada.numeroSerie || '' },
       { label: 'Nome do Computador', value: entrada.nomeComputador || '' },
       { label: 'Data de Entrada', value: entrada.dataEntrada || '' },
       { label: 'Descrição / Configuração', value: entrada.descricao },
@@ -161,13 +172,14 @@ export function searchAllDatabase(db: AppDatabase, rawQuery: string): GlobalSear
     ];
     const matchedFields = collectMatches(fields);
     if (matchedFields.length > 0) {
+      const idLabel = formatRecordIdentifier(entrada.patrimonio, entrada.numeroSerie);
       results.push({
         id: entrada.id,
         module: 'entrada',
         moduleLabel: 'Entrada de Material',
-        title: `${entrada.equipamento} · Patrimônio ${entrada.patrimonio}`,
+        title: `${entrada.equipamento} · ${idLabel}`,
         subtitle: `Protocolo ${entrada.protocoloEntrada} · ${entrada.unidade} (${entrada.setor})`,
-        patrimonio: entrada.patrimonio,
+        patrimonio: entrada.patrimonio || entrada.numeroSerie || '',
         status,
         matchedFields,
         updatedAt: entrada.updatedAt,
@@ -182,6 +194,7 @@ export function searchAllDatabase(db: AppDatabase, rawQuery: string): GlobalSear
       { label: 'Protocolo de Devolução', value: dev.protocoloDevolucao },
       { label: 'Equipamento', value: dev.equipamento },
       { label: 'Patrimônio', value: dev.patrimonio },
+      { label: 'Número de Série', value: dev.numeroSerie || '' },
       { label: 'Descrição / Configuração', value: dev.descricao },
       { label: 'Unidade', value: dev.unidade },
       { label: 'Setor', value: dev.setor },
@@ -194,13 +207,14 @@ export function searchAllDatabase(db: AppDatabase, rawQuery: string): GlobalSear
     ];
     const matchedFields = collectMatches(fields);
     if (matchedFields.length > 0) {
+      const idLabel = formatRecordIdentifier(dev.patrimonio, dev.numeroSerie);
       results.push({
         id: dev.id,
         module: 'devolucao',
         moduleLabel: 'Devolução',
-        title: `${dev.equipamento} · Patrimônio ${dev.patrimonio}`,
+        title: `${dev.equipamento} · ${idLabel}`,
         subtitle: `Protocolo ${dev.protocoloDevolucao} · ${dev.unidade} (${dev.setor})`,
-        patrimonio: dev.patrimonio,
+        patrimonio: dev.patrimonio || dev.numeroSerie || '',
         status: 'devolucao',
         matchedFields,
         updatedAt: dev.updatedAt,
@@ -211,6 +225,7 @@ export function searchAllDatabase(db: AppDatabase, rawQuery: string): GlobalSear
   for (const saida of db.saidas) {
     const fields: { label: string; value: string }[] = [
       { label: 'Patrimônio', value: saida.patrimonio },
+      { label: 'Número de Série', value: saida.numeroSerie || '' },
       { label: 'Unidade', value: saida.unidade },
       { label: 'Setor', value: saida.setor },
       { label: 'Equipamento', value: saida.equipamento },
@@ -224,13 +239,14 @@ export function searchAllDatabase(db: AppDatabase, rawQuery: string): GlobalSear
     ];
     const matchedFields = collectMatches(fields);
     if (matchedFields.length > 0) {
+      const idLabel = formatRecordIdentifier(saida.patrimonio, saida.numeroSerie);
       results.push({
         id: saida.id,
         module: 'saida',
         moduleLabel: 'Saída de Material',
-        title: `${saida.equipamento} · Patrimônio ${saida.patrimonio}`,
+        title: `${saida.equipamento} · ${idLabel}`,
         subtitle: `Protocolo Saída ${saida.protocoloSaida} · Resp.: ${saida.responsavelConserto}`,
-        patrimonio: saida.patrimonio,
+        patrimonio: saida.patrimonio || saida.numeroSerie || '',
         status: 'concluido',
         matchedFields,
         updatedAt: saida.updatedAt,
@@ -241,6 +257,7 @@ export function searchAllDatabase(db: AppDatabase, rawQuery: string): GlobalSear
   for (const assist of db.assistencias) {
     const fields: { label: string; value: string }[] = [
       { label: 'Patrimônio', value: assist.patrimonio },
+      { label: 'Número de Série', value: assist.numeroSerie || '' },
       { label: 'Equipamento', value: assist.equipamento },
       { label: 'Descrição', value: assist.descricao },
       { label: 'Unidade', value: assist.unidade },
@@ -259,13 +276,14 @@ export function searchAllDatabase(db: AppDatabase, rawQuery: string): GlobalSear
     ];
     const matchedFields = collectMatches(fields);
     if (matchedFields.length > 0) {
+      const idLabel = formatRecordIdentifier(assist.patrimonio, assist.numeroSerie);
       results.push({
         id: assist.id,
         module: 'assistencias',
         moduleLabel: 'Assistências',
         title: `${assist.assistenciaTecnica} · OS ${assist.ordemServico || 'S/N'}`,
-        subtitle: `${assist.equipamento} · Patrimônio ${assist.patrimonio} · ${assist.situacaoServico}`,
-        patrimonio: assist.patrimonio,
+        subtitle: `${assist.equipamento} · ${idLabel} · ${assist.situacaoServico}`,
+        patrimonio: assist.patrimonio || assist.numeroSerie || '',
         status: assist.situacaoServico,
         matchedFields,
         updatedAt: assist.updatedAt,
@@ -287,6 +305,8 @@ export function searchAllDatabase(db: AppDatabase, rawQuery: string): GlobalSear
       { label: 'Ordem de Serviço', value: orc.ordemServico },
       { label: 'Fornecedor', value: orc.fornecedor },
       { label: 'Cotação N°', value: orc.cotacaoNumero },
+      { label: 'Patrimônio', value: orc.patrimonio || '' },
+      { label: 'Número de Série', value: orc.numeroSerie || '' },
       { label: 'Valor', value: orc.valor },
       { label: 'Etapas Concluídas', value: checklistTags },
       { label: 'Criado por', value: orc.createdBy || '' },
@@ -294,12 +314,17 @@ export function searchAllDatabase(db: AppDatabase, rawQuery: string): GlobalSear
     ];
     const matchedFields = collectMatches(fields);
     if (matchedFields.length > 0) {
+      const idSuffix =
+        orc.patrimonio || orc.numeroSerie
+          ? ` · ${formatRecordIdentifier(orc.patrimonio, orc.numeroSerie)}`
+          : '';
       results.push({
         id: orc.id,
         module: 'orcamentos',
         moduleLabel: 'Orçamentos',
         title: `${orc.fornecedor} · Cotação ${orc.cotacaoNumero}`,
-        subtitle: `OS ${orc.ordemServico} · Valor ${orc.valor}`,
+        subtitle: `OS ${orc.ordemServico}${idSuffix} · Valor ${orc.valor}`,
+        patrimonio: orc.patrimonio || orc.numeroSerie || undefined,
         status: orc.autorizadoFornecedor
           ? 'Autorizado Fornecedor'
           : orc.autorizadoRegional
@@ -575,6 +600,7 @@ export function createDemoDatabase(existingUsers?: AppUser[], actorName = 'Siste
     assistencias,
     orcamentos,
     historico,
+    etiquetasImpressas: [],
     users: ensureMasterUser(existingUsers ?? []),
   };
 }
@@ -619,6 +645,7 @@ export function buildEntradaDiff(
     { label: 'Protocolo de Entrada', oldVal: prev.protocoloEntrada, newVal: next.protocoloEntrada },
     { label: 'Equipamento', oldVal: prev.equipamento, newVal: next.equipamento },
     { label: 'Patrimônio', oldVal: prev.patrimonio, newVal: next.patrimonio },
+    { label: 'Número de Série', oldVal: prev.numeroSerie || '', newVal: next.numeroSerie || '' },
     { label: 'Nome do Computador', oldVal: prev.nomeComputador || '', newVal: next.nomeComputador || '' },
     { label: 'Data de Entrada', oldVal: prev.dataEntrada || '', newVal: next.dataEntrada || '' },
     { label: 'Descrição / Configuração', oldVal: prev.descricao, newVal: next.descricao },
@@ -648,6 +675,7 @@ export function buildDevolucaoDiff(
     { label: 'Protocolo de Devolução', oldVal: prev.protocoloDevolucao, newVal: next.protocoloDevolucao },
     { label: 'Equipamento', oldVal: prev.equipamento, newVal: next.equipamento },
     { label: 'Patrimônio', oldVal: prev.patrimonio, newVal: next.patrimonio },
+    { label: 'Número de Série', oldVal: prev.numeroSerie || '', newVal: next.numeroSerie || '' },
     { label: 'Descrição / Configuração', oldVal: prev.descricao, newVal: next.descricao },
     { label: 'Unidade', oldVal: prev.unidade, newVal: next.unidade },
     { label: 'Setor', oldVal: prev.setor, newVal: next.setor },
@@ -671,6 +699,7 @@ export function buildSaidaDiff(
 ): FieldChange[] {
   return diffRecordFields([
     { label: 'Patrimônio', oldVal: prev.patrimonio, newVal: next.patrimonio },
+    { label: 'Número de Série', oldVal: prev.numeroSerie || '', newVal: next.numeroSerie || '' },
     { label: 'Unidade', oldVal: prev.unidade, newVal: next.unidade },
     { label: 'Setor', oldVal: prev.setor, newVal: next.setor },
     { label: 'Equipamento', oldVal: prev.equipamento, newVal: next.equipamento },
@@ -692,6 +721,7 @@ export function buildAssistenciaDiff(
 ): FieldChange[] {
   return diffRecordFields([
     { label: 'Patrimônio', oldVal: prev.patrimonio, newVal: next.patrimonio },
+    { label: 'Número de Série', oldVal: prev.numeroSerie || '', newVal: next.numeroSerie || '' },
     { label: 'Equipamento', oldVal: prev.equipamento, newVal: next.equipamento },
     { label: 'Descrição', oldVal: prev.descricao, newVal: next.descricao },
     { label: 'Unidade', oldVal: prev.unidade, newVal: next.unidade },
@@ -725,6 +755,8 @@ export function buildOrcamentoDiff(
     { label: 'Ordem de Serviço', oldVal: prev.ordemServico, newVal: next.ordemServico },
     { label: 'Fornecedor', oldVal: prev.fornecedor, newVal: next.fornecedor },
     { label: 'Cotação N°', oldVal: prev.cotacaoNumero, newVal: next.cotacaoNumero },
+    { label: 'Patrimônio', oldVal: prev.patrimonio || '', newVal: next.patrimonio || '' },
+    { label: 'Número de Série', oldVal: prev.numeroSerie || '', newVal: next.numeroSerie || '' },
     { label: 'Valor', oldVal: prev.valor, newVal: next.valor },
     {
       label: 'Enviado e-mail',

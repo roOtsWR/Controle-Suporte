@@ -31,6 +31,7 @@ export interface EntradaMaterial {
   protocoloEntrada: string;
   equipamento: string;
   patrimonio: string;
+  numeroSerie?: string;
   nomeComputador?: string;
   dataEntrada?: string;
   descricao: string;
@@ -52,6 +53,7 @@ export interface DevolucaoMaterial {
   protocoloDevolucao: string;
   equipamento: string;
   patrimonio: string;
+  numeroSerie?: string;
   descricao: string;
   unidade: string;
   setor: string;
@@ -68,6 +70,7 @@ export interface DevolucaoMaterial {
 export interface SaidaMaterial {
   id: string;
   patrimonio: string;
+  numeroSerie?: string;
   unidade: string;
   setor: string;
   equipamento: string;
@@ -106,12 +109,13 @@ export interface ProtocoloEnvioRecord {
   updatedAt: string;
 }
 
-export type SituacaoConserto = 'Conserto realizado' | 'Sem conserto';
+export type SituacaoConserto = 'Conserto realizado' | 'Sem conserto' | 'Pendente';
 export type SituacaoServico = 'Na autorizada' | 'Recebido';
 
 export interface AssistenciaRecord {
   id: string;
   patrimonio: string;
+  numeroSerie?: string;
   equipamento: string;
   descricao: string;
   unidade: string;
@@ -137,6 +141,8 @@ export interface OrcamentoRecord {
   ordemServico: string;
   fornecedor: string;
   cotacaoNumero: string;
+  patrimonio?: string;
+  numeroSerie?: string;
   valor: string;
   enviadoEmail: boolean;
   autorizadoRegional: boolean;
@@ -174,6 +180,30 @@ export interface HistoryEntry {
   changes: FieldChange[];
 }
 
+export type EtiquetaPrintMotivo =
+  | 'Primeira impressão'
+  | 'Reimpressão — rasgada/danificada'
+  | 'Reimpressão — troca de local/nome'
+  | 'Outro';
+
+export type EtiquetaPrintAcao = 'pdf_baixado' | 'pdf_visualizado';
+
+export interface EtiquetaPrintLog {
+  id: string;
+  nome: string;
+  pat: string;
+  cfg: string;
+  loc: string;
+  sede: string;
+  data: string;
+  qtd: number;
+  motivo: EtiquetaPrintMotivo;
+  acao: EtiquetaPrintAcao;
+  printedBy?: string;
+  printedAt: string;
+  ownerUid?: string;
+}
+
 export interface AppDatabase {
   entradas: EntradaMaterial[];
   devolucoes: DevolucaoMaterial[];
@@ -182,6 +212,7 @@ export interface AppDatabase {
   assistencias: AssistenciaRecord[];
   orcamentos: OrcamentoRecord[];
   historico: HistoryEntry[];
+  etiquetasImpressas: EtiquetaPrintLog[];
   users: AppUser[];
 }
 

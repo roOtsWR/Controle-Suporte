@@ -32,6 +32,8 @@ const getInitialOrcamentoForm = () => ({
   fornecedor: '',
   cotacaoNumero: '',
   valor: '',
+  patrimonio: '',
+  numeroSerie: '',
   enviadoEmail: false,
   autorizadoRegional: false,
   autorizadoFornecedor: false,
@@ -65,6 +67,8 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
         fornecedor: editingOrcamento.fornecedor,
         cotacaoNumero: editingOrcamento.cotacaoNumero,
         valor: editingOrcamento.valor,
+        patrimonio: editingOrcamento.patrimonio || '',
+        numeroSerie: editingOrcamento.numeroSerie || '',
         enviadoEmail: editingOrcamento.enviadoEmail,
         autorizadoRegional: editingOrcamento.autorizadoRegional,
         autorizadoFornecedor: editingOrcamento.autorizadoFornecedor,
@@ -106,6 +110,8 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
         fornecedor: form.fornecedor.trim(),
         cotacaoNumero: form.cotacaoNumero.trim(),
         valor: form.valor.trim(),
+        patrimonio: form.patrimonio.trim(),
+        numeroSerie: form.numeroSerie.trim(),
         enviadoEmail: form.enviadoEmail,
         autorizadoRegional: form.autorizadoRegional,
         autorizadoFornecedor: form.autorizadoFornecedor,
@@ -140,6 +146,8 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
       fornecedor: orc.fornecedor,
       cotacaoNumero: orc.cotacaoNumero,
       valor: orc.valor,
+      patrimonio: orc.patrimonio || '',
+      numeroSerie: orc.numeroSerie || '',
       enviadoEmail: orc.enviadoEmail,
       autorizadoRegional: orc.autorizadoRegional,
       autorizadoFornecedor: orc.autorizadoFornecedor,
@@ -168,6 +176,8 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
         fornecedor: inlineForm.fornecedor.trim(),
         cotacaoNumero: inlineForm.cotacaoNumero.trim(),
         valor: inlineForm.valor.trim(),
+        patrimonio: inlineForm.patrimonio.trim(),
+        numeroSerie: inlineForm.numeroSerie.trim(),
         enviadoEmail: inlineForm.enviadoEmail,
         autorizadoRegional: inlineForm.autorizadoRegional,
         autorizadoFornecedor: inlineForm.autorizadoFornecedor,
@@ -198,6 +208,8 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
           o.fornecedor,
           o.cotacaoNumero,
           o.valor,
+          o.patrimonio || '',
+          o.numeroSerie || '',
           statusTags,
           o.createdBy || '',
           o.updatedBy || '',
@@ -318,6 +330,44 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
             </div>
           </div>
 
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="orc-patrimonio"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
+              >
+                Patrimônio (opcional)
+              </label>
+              <input
+                id="orc-patrimonio"
+                type="text"
+                maxLength={100}
+                value={form.patrimonio}
+                onChange={(e) => setForm((prev) => ({ ...prev, patrimonio: e.target.value }))}
+                placeholder="Ex: PAT-41022"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="orc-serie"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
+              >
+                Número de Série (opcional)
+              </label>
+              <input
+                id="orc-serie"
+                type="text"
+                maxLength={100}
+                value={form.numeroSerie}
+                onChange={(e) => setForm((prev) => ({ ...prev, numeroSerie: e.target.value }))}
+                placeholder="Ex: SN-ABC12345"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+              />
+            </div>
+          </div>
+
           <div className="rounded-lg border border-slate-300 bg-slate-200/60 dark:border-neutral-800 dark:bg-neutral-950/60 p-4">
             <p className="text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-3">
               Etapas do Orçamento (Marcar como feito)
@@ -430,7 +480,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Pesquisar orçamento, OS, cotação..."
+              placeholder="Pesquisar OS, cotação, pat. ou série..."
               className="w-60 rounded-lg border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
             />
           </div>
@@ -487,13 +537,27 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                           className="py-1.5 px-2.5 font-mono font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap cursor-help"
                           title={[
                             `OS: ${orc.ordemServico || '—'}`,
+                            orc.patrimonio ? `Patrimônio: ${orc.patrimonio}` : '',
+                            orc.numeroSerie ? `Nº Série: ${orc.numeroSerie}` : '',
                             `Fornecedor: ${orc.fornecedor || '—'}`,
                             `Cotação Nº: ${orc.cotacaoNumero || '—'}`,
                             `Valor: ${orc.valor ? formatCurrencyBRL(orc.valor) : '—'}`,
                             `E-mail: ${orc.enviadoEmail ? 'Sim' : 'Não'} · Regional: ${orc.autorizadoRegional ? 'Sim' : 'Não'} · Fornecedor: ${orc.autorizadoFornecedor ? 'Sim' : 'Não'}`,
-                          ].join('\n')}
+                          ]
+                            .filter(Boolean)
+                            .join('\n')}
                         >
-                          {orc.ordemServico || '—'}
+                          <div>{orc.ordemServico || '—'}</div>
+                          {(orc.patrimonio || orc.numeroSerie) && (
+                            <div className="text-[11px] font-normal text-slate-500 dark:text-neutral-400">
+                              {[
+                                orc.patrimonio ? `Pat: ${orc.patrimonio}` : '',
+                                orc.numeroSerie ? `S/N: ${orc.numeroSerie}` : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </div>
+                          )}
                         </td>
                         <td className="py-1.5 px-2.5 max-w-[220px]">
                           <div className="font-medium text-slate-900 dark:text-neutral-100 truncate" title={orc.fornecedor || '—'}>
@@ -719,6 +783,45 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                 </div>
                               </div>
 
+                              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <div>
+                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                    Patrimônio (opcional)
+                                  </label>
+                                  <input
+                                    type="text"
+                                    maxLength={100}
+                                    value={inlineForm.patrimonio}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({
+                                        ...prev,
+                                        patrimonio: e.target.value,
+                                      }))
+                                    }
+                                    placeholder="Ex: PAT-41022"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-medium text-slate-700 dark:text-neutral-300 mb-1">
+                                    Número de Série (opcional)
+                                  </label>
+                                  <input
+                                    type="text"
+                                    maxLength={100}
+                                    value={inlineForm.numeroSerie}
+                                    onChange={(e) =>
+                                      setInlineForm((prev) => ({
+                                        ...prev,
+                                        numeroSerie: e.target.value,
+                                      }))
+                                    }
+                                    placeholder="Ex: SN-ABC12345"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                                  />
+                                </div>
+                              </div>
+
                               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                                 <label className="flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 dark:border-neutral-700 dark:bg-neutral-950 px-3 py-2 cursor-pointer">
                                   <input
@@ -832,6 +935,8 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
             ? [
                 { label: 'Data', value: formatDateBR(previewItem.data), mono: true },
                 { label: 'Ordem de Serviço', value: previewItem.ordemServico || '—', mono: true },
+                { label: 'Patrimônio', value: previewItem.patrimonio || '—', mono: true },
+                { label: 'Número de Série', value: previewItem.numeroSerie || '—', mono: true },
                 { label: 'Fornecedor', value: previewItem.fornecedor || '—' },
                 { label: 'Cotação Nº', value: previewItem.cotacaoNumero || '—', mono: true },
                 {

@@ -1,8 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Eye, Pencil, Plus, RotateCcw, Search, Tag, Trash2 } from 'lucide-react';
-import { formatDateBR, getTodayISO, STATUS_LABELS } from '../constants/catalogs';
+import {
+  formatDateBR,
+  formatRecordIdentifier,
+  getTodayISO,
+  identifiersMatch,
+} from '../constants/catalogs';
+import { EtiquetaItem } from '../services/pimaco6180';
 import { getEntradaStatus, isSaidaCompleta, lookupEntradaByPatrimonio } from '../services/storage';
-import { AppDatabase, EquipmentStatus, SaidaMaterial } from '../types/inventory';
+import {
+  AppDatabase,
+  EquipmentStatus,
+  EtiquetaPrintAcao,
+  EtiquetaPrintMotivo,
+  SaidaMaterial,
+} from '../types/inventory';
 import { EtiquetaPimacoPanel, EtiquetaPrefillData } from './EtiquetaPimacoPanel';
 import { RecordPreviewModal } from './RecordPreviewModal';
 import { StatusBadge } from './StatusBadge';
@@ -12,6 +24,7 @@ interface SaidaViewProps {
   db: AppDatabase;
   prefillPatrimonio?: string;
   editingSaida: SaidaMaterial | null;
+  isMaster?: boolean;
   onSaveSaida: (
     data: Omit<SaidaMaterial, 'id' | 'createdAt' | 'updatedAt'>,
     editingId?: string
@@ -19,11 +32,18 @@ interface SaidaViewProps {
   onDeleteSaida: (id: string) => void;
   onSelectForEdit: (saida: SaidaMaterial | null) => void;
   onClearEditing: () => void;
+  onLogEtiquetasPrinted?: (
+    items: EtiquetaItem[],
+    acao: EtiquetaPrintAcao,
+    motivo: EtiquetaPrintMotivo
+  ) => Promise<void>;
+  onDeleteEtiquetaLog?: (id: string) => void;
   onNotify?: (msg: string) => void;
 }
 
 const getInitialSaidaForm = () => ({
   patrimonio: '',
+  numeroSerie: '',
   unidade: '',
   setor: '',
   equipamento: '',
@@ -38,10 +58,13 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
   db,
   prefillPatrimonio,
   editingSaida,
+  isMaster = false,
   onSaveSaida,
   onDeleteSaida,
   onSelectForEdit,
   onClearEditing,
+  onLogEtiquetasPrinted,
+  onDeleteEtiquetaLog,
   onNotify,
 }) => {
   const [form, setForm] = useState(getInitialSaidaForm);
@@ -63,6 +86,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
       setForm((prev) => ({
         ...prev,
         patrimonio: patValue,
+        numeroSerie: found.numeroSerie || prev.numeroSerie,
         unidade: found.unidade,
         setor: found.setor,
         equipamento: found.equipamento,
@@ -80,10 +104,37 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
     }
   };
 
+  const applySerialLookup = (serialValue: string) => {
+    const found = lookupEntradaByPatrimonio(serialValue, db);
+    if (found) {
+      setForm((prev) => ({
+        ...prev,
+        numeroSerie: serialValue,
+        patrimonio: found.patrimonio || prev.patrimonio,
+        unidade: found.unidade,
+        setor: found.setor,
+        equipamento: found.equipamento,
+        descricao: found.descricao,
+      }));
+      setMatchedEntradaInfo({
+        protocoloEntrada: found.protocoloEntrada,
+        defeitoRelatado: found.defeitoRelatado,
+      });
+      setActiveEtiquetaContext(null);
+    } else {
+      setForm((prev) => ({ ...prev, numeroSerie: serialValue }));
+      if (!form.patrimonio.trim()) {
+        setMatchedEntradaInfo(null);
+      }
+      setActiveEtiquetaContext(null);
+    }
+  };
+
   useEffect(() => {
     if (editingSaida) {
       setForm({
         patrimonio: editingSaida.patrimonio,
+        numeroSerie: editingSaida.numeroSerie || '',
         unidade: editingSaida.unidade,
         setor: editingSaida.setor,
         equipamento: editingSaida.equipamento,
@@ -93,7 +144,10 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
         protocoloSaida: editingSaida.protocoloSaida,
         dataSaida: editingSaida.dataSaida || getTodayISO(),
       });
-      const found = lookupEntradaByPatrimonio(editingSaida.patrimonio, db);
+      const found = lookupEntradaByPatrimonio(
+        editingSaida.patrimonio || editingSaida.numeroSerie || '',
+        db
+      );
       setMatchedEntradaInfo(
         found
           ? {
@@ -104,8 +158,8 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
       );
       if (isSaidaCompleta(editingSaida)) {
         setActiveEtiquetaContext({
-          nome: editingSaida.equipamento,
-          pat: editingSaida.patrimonio,
+          nome: found?.nomeComputador?.trim() || editingSaida.equipamento,
+          pat: editingSaida.patrimonio || editingSaida.numeroSerie || '',
           cfg: editingSaida.descricao,
           loc: [editingSaida.unidade, editingSaida.setor].filter(Boolean).join(' - '),
           data: editingSaida.dataSaida,
@@ -116,8 +170,9 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
       const nextForm = getInitialSaidaForm();
       if (prefillPatrimonio) {
         const found = lookupEntradaByPatrimonio(prefillPatrimonio, db);
-        nextForm.patrimonio = prefillPatrimonio;
         if (found) {
+          nextForm.patrimonio = found.patrimonio;
+          nextForm.numeroSerie = found.numeroSerie || '';
           nextForm.unidade = found.unidade;
           nextForm.setor = found.setor;
           nextForm.equipamento = found.equipamento;
@@ -126,6 +181,8 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
             protocoloEntrada: found.protocoloEntrada,
             defeitoRelatado: found.defeitoRelatado,
           });
+        } else {
+          nextForm.patrimonio = prefillPatrimonio;
         }
       } else {
         setMatchedEntradaInfo(null);
@@ -135,13 +192,14 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
   }, [editingSaida, prefillPatrimonio, db]);
 
   const currentEquipmentStatus: EquipmentStatus | null = useMemo(() => {
-    if (form.patrimonio.trim()) {
-      const foundEntrada = lookupEntradaByPatrimonio(form.patrimonio, db);
+    const idQuery = form.patrimonio.trim() || form.numeroSerie.trim();
+    if (idQuery) {
+      const foundEntrada = lookupEntradaByPatrimonio(idQuery, db);
       if (foundEntrada) {
         return getEntradaStatus(foundEntrada, db);
       }
-      const foundSaida = db.saidas.find(
-        (s) => s.patrimonio.trim().toLowerCase() === form.patrimonio.trim().toLowerCase()
+      const foundSaida = db.saidas.find((s) =>
+        identifiersMatch(s, { patrimonio: form.patrimonio, numeroSerie: form.numeroSerie })
       );
       if (foundSaida && isSaidaCompleta(foundSaida)) {
         return 'concluido';
@@ -149,32 +207,23 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
       return 'pendente';
     }
     return null;
-  }, [form.patrimonio, db]);
-
-  const isEtiquetaUnlocked = Boolean(
-    activeEtiquetaContext || currentEquipmentStatus === 'concluido'
-  );
+  }, [form.patrimonio, form.numeroSerie, db]);
 
   const etiquetaPrefillData: EtiquetaPrefillData | null = useMemo(() => {
     if (activeEtiquetaContext) return activeEtiquetaContext;
-    if (currentEquipmentStatus === 'concluido' && form.patrimonio.trim()) {
+    const idQuery = form.patrimonio.trim() || form.numeroSerie.trim();
+    if (currentEquipmentStatus === 'concluido' && idQuery) {
+      const found = lookupEntradaByPatrimonio(idQuery, db);
       return {
-        nome: form.equipamento,
-        pat: form.patrimonio,
+        nome: found?.nomeComputador?.trim() || form.equipamento,
+        pat: idQuery,
         cfg: form.descricao,
         loc: [form.unidade, form.setor].filter(Boolean).join(' - '),
         data: form.dataSaida,
       };
     }
     return null;
-  }, [activeEtiquetaContext, currentEquipmentStatus, form]);
-
-  const etiquetaLockLabel = useMemo(() => {
-    if (currentEquipmentStatus) {
-      return `Status atual: ${STATUS_LABELS[currentEquipmentStatus]}`;
-    }
-    return 'Nenhum equipamento concluído selecionado';
-  }, [currentEquipmentStatus]);
+  }, [activeEtiquetaContext, currentEquipmentStatus, form, db]);
 
   const patrimoniosDisponiveis = useMemo(() => {
     const unique = new Map<string, string>();
@@ -187,11 +236,22 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
     return Array.from(unique.entries());
   }, [db.entradas]);
 
+  const seriaisDisponiveis = useMemo(() => {
+    const unique = new Map<string, string>();
+    for (const e of db.entradas) {
+      const key = (e.numeroSerie || '').trim();
+      if (key && !unique.has(key.toLowerCase())) {
+        unique.set(key.toLowerCase(), `${key} — ${e.equipamento} (${e.unidade})`);
+      }
+    }
+    return Array.from(unique.entries());
+  }, [db.entradas]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
-    if (!form.patrimonio.trim()) {
-      setErrorMsg('Informe o Patrimônio do equipamento.');
+    if (!form.patrimonio.trim() && !form.numeroSerie.trim()) {
+      setErrorMsg('Informe o Patrimônio ou o Número de Série do equipamento.');
       return;
     }
     if (
@@ -201,7 +261,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
       !form.descricao.trim()
     ) {
       setErrorMsg(
-        'Preencha Unidade, Setor, Equipamento e Descrição (informe um patrimônio já cadastrado na Entrada para preenchimento automático).'
+        'Preencha Unidade, Setor, Equipamento e Descrição (informe um patrimônio ou número de série já cadastrado na Entrada para preenchimento automático).'
       );
       return;
     }
@@ -217,6 +277,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
     setErrorMsg('');
     const savedPayload = {
       patrimonio: form.patrimonio.trim(),
+      numeroSerie: form.numeroSerie.trim(),
       unidade: form.unidade.trim(),
       setor: form.setor.trim(),
       equipamento: form.equipamento.trim(),
@@ -236,9 +297,13 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
       return;
     }
 
+    const foundEntrada = lookupEntradaByPatrimonio(
+      savedPayload.patrimonio || savedPayload.numeroSerie,
+      db
+    );
     setActiveEtiquetaContext({
-      nome: savedPayload.equipamento,
-      pat: savedPayload.patrimonio,
+      nome: foundEntrada?.nomeComputador?.trim() || savedPayload.equipamento,
+      pat: savedPayload.patrimonio || savedPayload.numeroSerie,
       cfg: savedPayload.descricao,
       loc: [savedPayload.unidade, savedPayload.setor].filter(Boolean).join(' - '),
       data: savedPayload.dataSaida,
@@ -251,9 +316,13 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
   };
 
   const handleOpenEtiquetaFromRow = (saida: SaidaMaterial) => {
+    const foundEntrada = lookupEntradaByPatrimonio(
+      saida.patrimonio || saida.numeroSerie || '',
+      db
+    );
     setActiveEtiquetaContext({
-      nome: saida.equipamento,
-      pat: saida.patrimonio,
+      nome: foundEntrada?.nomeComputador?.trim() || saida.equipamento,
+      pat: saida.patrimonio || saida.numeroSerie || '',
       cfg: saida.descricao,
       loc: [saida.unidade, saida.setor].filter(Boolean).join(' - '),
       data: saida.dataSaida,
@@ -268,6 +337,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
         if (!q) return true;
         const fields = [
           s.patrimonio,
+          s.numeroSerie || '',
           s.unidade,
           s.setor,
           s.equipamento,
@@ -293,11 +363,11 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
           <div>
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-neutral-100">
               {editingSaida
-                ? `Editando Saída · Patrimônio ${editingSaida.patrimonio}`
+                ? `Editando Saída · ${formatRecordIdentifier(editingSaida.patrimonio, editingSaida.numeroSerie)}`
                 : 'Registrar Saída'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5">
-              Ao informar o patrimônio da Entrada, os dados do equipamento são preenchidos
+              Ao informar o patrimônio ou número de série da Entrada, os dados do equipamento são preenchidos
               automaticamente. Salvar os dados de devolução conclui a entrada e ativa o Gerador de
               Etiqueta.
             </p>
@@ -318,13 +388,13 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <div>
               <label
                 htmlFor="saida-patrimonio"
                 className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
-                Patrimônio (Busca Automática) *
+                Patrimônio (Busca Auto) {!form.numeroSerie.trim() && <span className="text-red-700">*</span>}
               </label>
               <input
                 id="saida-patrimonio"
@@ -340,6 +410,35 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                   const rawPat = label.split(' — ')[0];
                   return (
                     <option key={key} value={rawPat}>
+                      {label}
+                    </option>
+                  );
+                })}
+              </datalist>
+            </div>
+
+            <div>
+              <label
+                htmlFor="saida-numero-serie"
+                className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
+              >
+                Número de Série {!form.patrimonio.trim() && <span className="text-red-700">*</span>}
+              </label>
+              <input
+                id="saida-numero-serie"
+                type="text"
+                list="seriais-entrada-list"
+                maxLength={100}
+                value={form.numeroSerie}
+                onChange={(e) => applySerialLookup(e.target.value)}
+                placeholder="Ex: SN 4A438ZL4I"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm font-semibold text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+              />
+              <datalist id="seriais-entrada-list">
+                {seriaisDisponiveis.map(([key, label]) => {
+                  const rawSerial = label.split(' — ')[0];
+                  return (
+                    <option key={key} value={rawSerial}>
                       {label}
                     </option>
                   );
@@ -492,7 +591,8 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
           <div className="flex flex-col gap-3 border-t border-slate-300 dark:border-neutral-800 pt-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-slate-500 dark:text-neutral-400">
               Ao salvar a saída com os dados preenchidos, o status muda para{' '}
-              <strong>Concluído</strong> e libera o Gerador de Etiqueta abaixo.
+              <strong>Concluído</strong> e os dados são enviados automaticamente para o Gerador de
+              Etiqueta abaixo.
             </p>
             <div className="flex items-center gap-2 shrink-0">
               {editingSaida ? (
@@ -548,9 +648,12 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
 
       <div ref={etiquetaRef}>
         <EtiquetaPimacoPanel
-          isUnlocked={isEtiquetaUnlocked}
-          statusText={etiquetaLockLabel}
           prefillData={etiquetaPrefillData}
+          entradas={db.entradas}
+          etiquetasLog={db.etiquetasImpressas}
+          isMaster={isMaster}
+          onLogEtiquetasPrinted={onLogEtiquetasPrinted}
+          onDeleteEtiquetaLog={onDeleteEtiquetaLog}
           onNotify={onNotify}
         />
       </div>
@@ -563,7 +666,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
             </h3>
             <p className="text-xs text-slate-500 dark:text-neutral-400">
               Histórico completo de devoluções concluídas. Clique em &ldquo;Etiqueta&rdquo; para
-              gerar a etiqueta Pimaco 6180 do equipamento.
+              preencher o Gerador de Etiqueta Pimaco 6180 a qualquer momento.
             </p>
           </div>
           <div className="relative">
@@ -590,7 +693,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                   <th className="py-2 pl-4 pr-1 w-9" aria-label="Visualizar" />
                   <th className="py-2 pl-2 pr-2.5 whitespace-nowrap">Protocolo Saída</th>
                   <th className="py-2 px-2.5 whitespace-nowrap">Data</th>
-                  <th className="py-2 px-2.5 whitespace-nowrap">Patrimônio</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Patrimônio / Nº Série</th>
                   <th className="py-2 px-2.5 whitespace-nowrap">Equipamento / Descrição</th>
                   <th className="py-2 px-2.5 whitespace-nowrap">Unidade / Setor</th>
                   <th className="py-2 px-2.5 whitespace-nowrap">Serviço Executado</th>
@@ -600,7 +703,6 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
               </thead>
               <tbody className="divide-y divide-slate-300/75 dark:divide-neutral-800 text-xs leading-tight">
                 {pagination.paginatedItems.map((saida) => {
-                  const concluida = isSaidaCompleta(saida);
                   return (
                     <tr key={saida.id} className="hover:bg-slate-200/50 dark:hover:bg-neutral-800/60">
                       <td className="py-1.5 pl-4 pr-1 w-9 whitespace-nowrap">
@@ -619,20 +721,28 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                         title={[
                           `Protocolo Saída: ${saida.protocoloSaida || '—'}`,
                           `Data: ${formatDateBR(saida.dataSaida)}`,
-                          `Patrimônio: ${saida.patrimonio}`,
+                          `Patrimônio: ${saida.patrimonio || '—'}`,
+                          saida.numeroSerie ? `Nº de Série: ${saida.numeroSerie}` : '',
                           `Equipamento: ${saida.equipamento}`,
                           `Unidade/Setor: ${saida.unidade} · ${saida.setor}`,
                           `Serviço: ${saida.servicoExecutado || '—'}`,
                           `Responsável: ${saida.responsavelConserto || '—'}`,
-                        ].join('\n')}
+                        ].filter(Boolean).join('\n')}
                       >
                         {saida.protocoloSaida || '—'}
                       </td>
                       <td className="py-1.5 px-2.5 font-mono tabular-nums text-slate-600 dark:text-neutral-400 whitespace-nowrap">
                         {formatDateBR(saida.dataSaida)}
                       </td>
-                      <td className="py-1.5 px-2.5 font-mono font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
-                        {saida.patrimonio}
+                      <td className="py-1.5 px-2.5 font-mono tabular-nums whitespace-nowrap">
+                        <div className="font-semibold text-slate-900 dark:text-neutral-100">
+                          {saida.patrimonio || '—'}
+                        </div>
+                        {saida.numeroSerie && (
+                          <div className="text-[11px] text-slate-600 dark:text-neutral-400 mt-0.5">
+                            S/N: {saida.numeroSerie}
+                          </div>
+                        )}
                       </td>
                       <td className="py-1.5 px-2.5 max-w-[220px]">
                         <div className="font-medium text-slate-900 dark:text-neutral-100 truncate" title={saida.equipamento}>
@@ -663,14 +773,9 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
-                            disabled={!concluida}
                             onClick={() => handleOpenEtiquetaFromRow(saida)}
-                            title={
-                              concluida
-                                ? 'Abrir no Gerador de Etiqueta'
-                                : 'Complete a saída para gerar etiqueta'
-                            }
-                            className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60 disabled:opacity-40"
+                            title="Carregar dados no Gerador de Etiqueta"
+                            className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
                           >
                             <Tag className="h-3 w-3" />
                             <span>Etiqueta</span>
@@ -734,10 +839,10 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
         open={Boolean(previewItem)}
         onClose={() => setPreviewItem(null)}
         moduleLabel="Saída de Material"
-        title={previewItem?.protocoloSaida || previewItem?.patrimonio || ''}
+        title={previewItem?.protocoloSaida || previewItem?.patrimonio || previewItem?.numeroSerie || ''}
         subtitle={
           previewItem
-            ? `${previewItem.equipamento} · Patrimônio ${previewItem.patrimonio}`
+            ? `${previewItem.equipamento} · ${formatRecordIdentifier(previewItem.patrimonio, previewItem.numeroSerie)}`
             : undefined
         }
         badge={
@@ -753,7 +858,8 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                   value: formatDateBR(previewItem.dataSaida),
                   mono: true,
                 },
-                { label: 'Patrimônio', value: previewItem.patrimonio, mono: true },
+                { label: 'Patrimônio', value: previewItem.patrimonio || '—', mono: true },
+                { label: 'Número de Série', value: previewItem.numeroSerie || '—', mono: true },
                 { label: 'Equipamento', value: previewItem.equipamento },
                 {
                   label: 'Unidade / Setor',
@@ -787,7 +893,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
             : undefined
         }
         extraActions={
-          previewItem && isSaidaCompleta(previewItem) ? (
+          previewItem ? (
             <button
               type="button"
               onClick={() => {
