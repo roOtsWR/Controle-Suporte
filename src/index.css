@@ -36,7 +36,8 @@
   }
 
   html,
-  body {
+  body,
+  .dark body {
     background-color: #ffffff !important;
     color: #000000 !important;
     margin: 0 !important;
@@ -51,13 +52,18 @@
 
   .protocol-sheet {
     width: 100% !important;
-    min-height: 270mm !important;
+    min-height: 274mm !important;
     margin: 0 !important;
     padding: 4mm 6mm !important;
     border: none !important;
     box-shadow: none !important;
     box-sizing: border-box !important;
     break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .protocol-sheet.protocol-test-sheet {
+    border: 1px dashed #64748b !important;
   }
 }
 

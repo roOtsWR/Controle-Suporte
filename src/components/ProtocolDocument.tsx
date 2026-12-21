@@ -26,6 +26,7 @@ interface ProtocolDocumentProps {
   unitsList: string[];
   readOnly?: boolean;
   copyLabel?: string;
+  isTestPrint?: boolean;
 }
 
 const MIN_VISIBLE_ROWS = 8;
@@ -57,16 +58,23 @@ const AutoGrowTextarea: React.FC<AutoGrowTextareaProps> = ({
   }, [value]);
 
   return (
-    <textarea
-      ref={ref}
-      rows={1}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder={readOnly ? '' : placeholder}
-      readOnly={readOnly}
-      aria-label={ariaLabel}
-      className={`block w-full resize-none overflow-hidden bg-transparent text-[11.5px] leading-snug text-black placeholder:text-slate-300 focus:outline-none focus:bg-red-50/40 print:bg-transparent print:placeholder:text-transparent ${className}`}
-    />
+    <>
+      <textarea
+        ref={ref}
+        rows={1}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={readOnly ? '' : placeholder}
+        readOnly={readOnly}
+        aria-label={ariaLabel}
+        className={`block w-full resize-none overflow-hidden bg-transparent text-[11.5px] leading-snug text-black placeholder:text-slate-300 focus:outline-none focus:bg-red-50/40 print:hidden ${className}`}
+      />
+      <div
+        className={`hidden print:block w-full min-h-[18px] whitespace-pre-wrap break-words text-[11.5px] leading-snug text-black ${className}`}
+      >
+        {value}
+      </div>
+    </>
   );
 };
 
@@ -92,6 +100,7 @@ export const ProtocolDocument: React.FC<ProtocolDocumentProps> = ({
   unitsList,
   readOnly = false,
   copyLabel,
+  isTestPrint = false,
 }) => {
   const defaultMaterials = useMemo(
     () => [...EQUIPAMENTOS_LIST].sort((a, b) => a.localeCompare(b, 'pt-BR')),
@@ -105,7 +114,11 @@ export const ProtocolDocument: React.FC<ProtocolDocumentProps> = ({
     : 'TI da unidade Destino';
 
   return (
-    <div className="protocol-sheet font-protocol bg-white text-black w-[210mm] min-h-[297mm] mx-auto px-8 py-7 shadow-sm border border-slate-300 relative flex flex-col justify-between gap-4">
+    <div
+      className={`protocol-sheet font-protocol bg-white text-black w-[210mm] min-h-[297mm] mx-auto px-8 py-7 shadow-sm border border-slate-300 relative flex flex-col justify-between gap-4 ${
+        isTestPrint ? 'protocol-test-sheet' : ''
+      }`}
+    >
       <div>
         {/* Header: Logo + Title + Protocol Nº */}
         <div className="flex items-start justify-between gap-4 pb-3">
@@ -287,8 +300,11 @@ export const ProtocolDocument: React.FC<ProtocolDocumentProps> = ({
                   : 'Informe o local de destino, setor, sala, pessoa de contato ou detalhes adicionais...'
               }
               aria-label="Observações"
-              className="w-full flex-1 resize-none bg-transparent text-[11.5px] leading-snug text-black placeholder:text-slate-400 focus:outline-none focus:bg-red-50/40 print:bg-transparent print:placeholder:text-transparent"
+              className="w-full flex-1 resize-none bg-transparent text-[11.5px] leading-snug text-black placeholder:text-slate-400 focus:outline-none focus:bg-red-50/40 print:hidden"
             />
+            <div className="hidden print:block w-full flex-1 whitespace-pre-wrap break-words text-[11.5px] leading-snug text-black">
+              {observacoes}
+            </div>
           </div>
         </div>
       </div>
@@ -416,9 +432,14 @@ export const ProtocolDocument: React.FC<ProtocolDocumentProps> = ({
         </div>
       </div>
 
-      {copyLabel && (
-        <div className="hidden print:block text-right text-[10px] text-slate-600 pt-2">
-          {copyLabel}
+      {(copyLabel || isTestPrint) && (
+        <div className="hidden print:flex items-center justify-between gap-2 text-[10px] text-slate-600 pt-2">
+          <span>
+            {isTestPrint
+              ? 'TESTE DE IMPRESSÃO — A4 (210 × 297 mm) · Margem 8 mm · Confira se a linha tracejada aparece nos 4 lados'
+              : ''}
+          </span>
+          <span>{copyLabel || ''}</span>
         </div>
       )}
     </div>

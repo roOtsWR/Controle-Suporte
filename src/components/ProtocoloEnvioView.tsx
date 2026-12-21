@@ -3,6 +3,7 @@ import {
   AlertCircle,
   Copy,
   Eye,
+  FileCheck2,
   FilePlus2,
   FileText,
   Pencil,
@@ -135,6 +136,7 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
   const [motoristaName, setMotoristaName] = useState('');
 
   const [printCopies, setPrintCopies] = useState<1 | 2 | 3>(1);
+  const [isTestPrint, setIsTestPrint] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [tableFilter, setTableFilter] = useState('');
@@ -289,6 +291,7 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
   };
 
   const triggerPrint = (copies: 1 | 2 | 3, codeLabel?: string) => {
+    setIsTestPrint(false);
     setPrintCopies(copies);
     const previousTitle = document.title;
     const safeCode = (codeLabel || protocolCode || 'Protocolo').replace(/[^a-zA-Z0-9_-]/g, '-');
@@ -299,6 +302,24 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
         document.title = previousTitle;
       }, 300);
     }, 80);
+  };
+
+  const triggerTestPrint = () => {
+    setPrintCopies(1);
+    setIsTestPrint(true);
+    const previousTitle = document.title;
+    document.title = 'Teste-Impressao-Protocolo-A4';
+
+    const cleanup = () => {
+      setIsTestPrint(false);
+      document.title = previousTitle;
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+
+    window.setTimeout(() => {
+      window.print();
+    }, 100);
   };
 
   const handleDuplicate = (rec: ProtocoloEnvioRecord) => {
@@ -346,7 +367,7 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
   const pagination = usePagination(filteredProtocols, 'protocoloEnvio', tableFilter);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 print:space-y-0">
       {/* Toolbar & Actions (no-print) */}
       <section className="no-print rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 p-4 sm:p-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -404,13 +425,24 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
               <Printer className="h-3.5 w-3.5" />
               <span>Imprimir 3 vias</span>
             </button>
+
+            <button
+              type="button"
+              onClick={triggerTestPrint}
+              title="Imprime uma folha de teste A4 preenchida com borda tracejada para conferir o ajuste da impressora (não salva nenhum protocolo)"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 hover:bg-amber-100 dark:border-amber-700/70 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-950 transition-colors whitespace-nowrap"
+            >
+              <FileCheck2 className="h-3.5 w-3.5" />
+              <span>Testar Impressão</span>
+            </button>
           </div>
         </div>
       </section>
 
       {/* Interactive A4 Protocol Sheet */}
       <div className="overflow-x-auto pb-2 print:overflow-visible print:pb-0">
-        <ProtocolDocument
+        <div className={isTestPrint ? 'print:hidden' : ''}>
+          <ProtocolDocument
           protocolCode={protocolCode}
           onChangeProtocolCode={(val) => {
             setFormError('');
@@ -443,6 +475,50 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
             printCopies >= 2 ? '1ª Via — Remetente (assinada pelo motorista)' : undefined
           }
         />
+        </div>
+
+        {isTestPrint && (
+          <div className="hidden print:block">
+            <ProtocolDocument
+              protocolCode="TESTE/A4"
+              onChangeProtocolCode={() => {}}
+              items={[
+                {
+                  id: 'test-1',
+                  material: 'NOTEBOOK',
+                  configuracao: 'Intel Core i5, 16GB RAM, SSD 512GB — teste de quebra de linha na folha A4',
+                  servicoExecutado: 'Formatação, atualização e testes gerais',
+                  numeroPatrimonio: '000001',
+                },
+                {
+                  id: 'test-2',
+                  material: 'MONITOR',
+                  configuracao: 'LED 24 polegadas Full HD com fonte e cabo HDMI',
+                  servicoExecutado: 'Conferência de ajuste de margens',
+                  numeroPatrimonio: '000002',
+                },
+              ]}
+              onUpdateItem={() => {}}
+              onAddItem={() => {}}
+              onRemoveItem={() => {}}
+              observacoes="Folha de TESTE DE IMPRESSÃO para conferência de ajuste A4 (210 × 297 mm). Verifique se o logo no topo, a borda tracejada nos 4 lados e as 3 linhas de assinatura no rodapé saem completos sem cortar."
+              onChangeObservacoes={() => {}}
+              sedeRemetente="NUCLEO"
+              onChangeSedeRemetente={() => {}}
+              sedeDestino="PRAIA DE IRACEMA"
+              onChangeSedeDestino={() => {}}
+              createdAtISO={new Date().toISOString()}
+              createdByName={createdByName || currentUser.username}
+              onRequestLogin={() => {}}
+              motoristaName="Motorista Teste"
+              onChangeMotoristaName={() => {}}
+              unitsList={[...UNIDADES_ENTRADA_LIST]}
+              readOnly
+              isTestPrint
+              copyLabel="Folha de Teste (não registrada)"
+            />
+          </div>
+        )}
 
         {printCopies >= 2 && (
           <div className="hidden print:block break-before-page">
