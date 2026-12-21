@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   Copy,
+  Eye,
   FilePlus2,
   FileText,
   Pencil,
@@ -22,8 +23,9 @@ import {
   ProtocolItem,
   ProtocoloEnvioRecord,
 } from '../types/inventory';
-import { ModuleHistoryPanel } from './ModuleHistoryPanel';
 import { ProtocolDocument } from './ProtocolDocument';
+import { RecordPreviewModal } from './RecordPreviewModal';
+import { TablePagination, usePagination } from './TablePagination';
 
 interface ProtocoloEnvioViewProps {
   db: AppDatabase;
@@ -137,6 +139,7 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
   const [formError, setFormError] = useState('');
   const [tableFilter, setTableFilter] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [previewItem, setPreviewItem] = useState<ProtocoloEnvioRecord | null>(null);
 
   const resetDraft = (overrideCode?: string) => {
     setProtocolCode(overrideCode ?? nextSequenceCode);
@@ -339,6 +342,8 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
       })
       .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   }, [db.protocolosEnvio, tableFilter]);
+
+  const pagination = usePagination(filteredProtocols, 'protocoloEnvio', tableFilter);
 
   return (
     <div className="space-y-6">
@@ -578,18 +583,24 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-300 bg-slate-200/75 text-xs font-medium text-slate-600 dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-300">
-                    <th className="py-3 pl-5 pr-3 whitespace-nowrap">Protocolo Nº</th>
-                    <th className="py-3 px-3 whitespace-nowrap">Remetente → Destino</th>
-                    <th className="py-3 px-3 whitespace-nowrap">Itens</th>
-                    <th className="py-3 px-3 whitespace-nowrap">Responsável / Motorista</th>
-                    <th className="py-3 px-3 whitespace-nowrap">Data / Hora</th>
-                    <th className="py-3 pl-3 pr-5 text-right whitespace-nowrap">Ações</th>
+                  <tr className="border-b border-slate-300 bg-slate-200/75 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-300">
+                    <th className="py-2 pl-4 pr-1 w-9" aria-label="Visualizar" />
+                    <th className="py-2 pl-2 pr-2.5 whitespace-nowrap">Protocolo Nº</th>
+                    <th className="py-2 px-2.5 whitespace-nowrap">Remetente → Destino</th>
+                    <th className="py-2 px-2.5 whitespace-nowrap">Itens</th>
+                    <th className="py-2 px-2.5 whitespace-nowrap">Responsável / Motorista</th>
+                    <th className="py-2 px-2.5 whitespace-nowrap">Data / Hora</th>
+                    <th className="py-2 pl-2.5 pr-4 text-right whitespace-nowrap">Ações</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-300/75 dark:divide-neutral-800 text-sm">
-                  {filteredProtocols.map((rec) => {
+                <tbody className="divide-y divide-slate-300/75 dark:divide-neutral-800 text-xs leading-tight">
+                  {pagination.paginatedItems.map((rec) => {
                     const activeItems = (rec.items || []).filter(hasItemContent);
+                    const itemsSummary = activeItems
+                      .map((it) =>
+                        [it.material, it.numeroPatrimonio].filter(Boolean).join(' · ')
+                      )
+                      .join(', ');
                     const isEditing = editingProtocolo?.id === rec.id;
                     return (
                       <tr
@@ -598,40 +609,63 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
                           isEditing ? 'bg-red-50/70 dark:bg-red-950/25' : ''
                         }`}
                       >
-                        <td className="py-3.5 pl-5 pr-3 font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
+                        <td className="py-1.5 pl-4 pr-1 w-9 whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => setPreviewItem(rec)}
+                            title="Visualizar itens do protocolo"
+                            aria-label="Visualizar protocolo"
+                            className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-slate-200/70 p-1 text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                        <td
+                          className="py-1.5 pl-2 pr-2.5 font-mono font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap cursor-help"
+                          title={[
+                            `Protocolo: ${rec.protocolCode}`,
+                            `Rota: ${rec.sedeRemetente} → ${rec.sedeDestino}`,
+                            `Itens (${activeItems.length}):`,
+                            ...activeItems.map((it, idx) =>
+                              `  ${idx + 1}. ${[it.material, it.numeroPatrimonio, it.servicoExecutado].filter(Boolean).join(' · ')}`
+                            ),
+                            rec.observacoes ? `Obs.: ${rec.observacoes}` : '',
+                          ]
+                            .filter(Boolean)
+                            .join('\n')}
+                        >
                           {rec.protocolCode}
                         </td>
-                        <td className="py-3.5 px-3 whitespace-nowrap">
+                        <td className="py-1.5 px-2.5 whitespace-nowrap">
                           <div className="text-slate-900 dark:text-neutral-100 font-medium">
                             {rec.sedeRemetente} → {rec.sedeDestino}
                           </div>
                           {rec.observacoes && (
-                            <div className="text-xs text-slate-500 dark:text-neutral-400 truncate max-w-xs">
+                            <div
+                              className="text-[11px] text-slate-500 dark:text-neutral-400 truncate max-w-[240px]"
+                              title={rec.observacoes}
+                            >
                               {rec.observacoes}
                             </div>
                           )}
                         </td>
-                        <td className="py-3.5 px-3 max-w-sm">
-                          <div className="text-xs font-semibold text-slate-800 dark:text-neutral-200">
+                        <td className="py-1.5 px-2.5 max-w-[260px]">
+                          <div className="font-semibold text-slate-800 dark:text-neutral-200">
                             {activeItems.length} {activeItems.length === 1 ? 'item' : 'itens'}
                           </div>
-                          <div className="text-xs text-slate-500 dark:text-neutral-400 truncate">
-                            {activeItems
-                              .map((it) =>
-                                [it.material, it.numeroPatrimonio].filter(Boolean).join(' · ')
-                              )
-                              .join(', ')}
+                          <div className="text-[11px] text-slate-500 dark:text-neutral-400 truncate" title={itemsSummary}>
+                            {itemsSummary}
                           </div>
                         </td>
-                        <td className="py-3.5 px-3 text-xs whitespace-nowrap">
+                        <td className="py-1.5 px-2.5 whitespace-nowrap">
                           <div className="text-slate-800 dark:text-neutral-200">
                             TI: {rec.createdByName || rec.createdBy || '—'}
                           </div>
-                          <div className="text-slate-500 dark:text-neutral-400">
+                          <div className="text-[11px] text-slate-500 dark:text-neutral-400">
                             Motorista: {rec.motoristaName || '—'}
                           </div>
                         </td>
-                        <td className="py-3.5 px-3 text-xs whitespace-nowrap">
+                        <td className="py-1.5 px-2.5 whitespace-nowrap">
                           <div className="font-mono tabular-nums text-slate-700 dark:text-neutral-300">
                             {formatDateTimeBR(rec.createdAtISO || rec.updatedAt)}
                           </div>
@@ -639,17 +673,17 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
                             Editado por {rec.updatedBy || rec.createdBy || '—'}
                           </div>
                         </td>
-                        <td className="py-3.5 pl-3 pr-5 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
+                        <td className="py-1.5 pl-2.5 pr-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1">
                             <button
                               type="button"
                               onClick={() => {
                                 onSelectForEdit(rec);
                                 window.scrollTo({ top: 0, behavior: 'smooth' });
                               }}
-                              className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-200/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-200/70 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
                             >
-                              <Pencil className="h-3.5 w-3.5" />
+                              <Pencil className="h-3 w-3" />
                               <span>Abrir / Editar</span>
                             </button>
                             <button
@@ -659,17 +693,17 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
                                 triggerPrint(3, rec.protocolCode);
                               }}
                               title="Imprimir 3 vias na impressora padrão"
-                              className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-200/70 px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-200/70 p-1 text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
                             >
-                              <Printer className="h-3.5 w-3.5" />
+                              <Printer className="h-3 w-3" />
                             </button>
                             <button
                               type="button"
                               onClick={() => handleDuplicate(rec)}
                               title="Criar novo protocolo a partir deste"
-                              className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-200/70 px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-200/70 p-1 text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
                             >
-                              <Copy className="h-3.5 w-3.5" />
+                              <Copy className="h-3 w-3" />
                             </button>
                             {confirmDeleteId === rec.id ? (
                               <div className="inline-flex items-center gap-1">
@@ -679,14 +713,14 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
                                     onDeleteProtocolo(rec.id);
                                     setConfirmDeleteId(null);
                                   }}
-                                  className="rounded-md bg-red-700 px-2 py-1 text-xs font-medium text-white hover:bg-red-800"
+                                  className="rounded-md bg-red-700 px-2 py-1 text-[11px] font-medium text-white hover:bg-red-800"
                                 >
                                   Confirmar
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteId(null)}
-                                  className="rounded-md border border-slate-300 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                                  className="rounded-md border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                                 >
                                   Cancelar
                                 </button>
@@ -696,9 +730,9 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
                                 type="button"
                                 onClick={() => setConfirmDeleteId(rec.id)}
                                 title="Excluir protocolo"
-                                className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 dark:border-red-800/70 dark:bg-red-950/60 dark:text-red-300 dark:hover:bg-red-950"
+                                className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 p-1 text-red-700 hover:bg-red-100 dark:border-red-800/70 dark:bg-red-950/60 dark:text-red-300 dark:hover:bg-red-950"
                               >
-                                <Trash2 className="h-3.5 w-3.5" />
+                                <Trash2 className="h-3 w-3" />
                               </button>
                             )}
                           </div>
@@ -710,13 +744,89 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
               </table>
             </div>
           )}
-        </section>
 
-        <ModuleHistoryPanel
-          title="Protocolo de envio"
-          entries={db.historico.filter((h) => h.module === 'protocoloEnvio')}
-        />
+          <TablePagination
+            totalItems={pagination.totalItems}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            currentPage={pagination.currentPage}
+            totalPages={pagination.totalPages}
+            pageSize={pagination.pageSize}
+            onChangePage={pagination.setCurrentPage}
+            onChangePageSize={pagination.setPageSize}
+            label="protocolos"
+          />
+        </section>
       </div>
+
+      <RecordPreviewModal
+        open={Boolean(previewItem)}
+        onClose={() => setPreviewItem(null)}
+        moduleLabel="Protocolo de Envio"
+        title={previewItem?.protocolCode || ''}
+        subtitle={
+          previewItem ? `${previewItem.sedeRemetente} → ${previewItem.sedeDestino}` : undefined
+        }
+        fields={
+          previewItem
+            ? [
+                { label: 'Unidade Remetente', value: previewItem.sedeRemetente },
+                { label: 'Unidade Destino', value: previewItem.sedeDestino },
+                {
+                  label: 'Responsável TI',
+                  value: previewItem.createdByName || previewItem.createdBy || '—',
+                },
+                { label: 'Motorista', value: previewItem.motoristaName || '—' },
+                {
+                  label: 'Data / Hora',
+                  value: formatDateTimeBR(previewItem.createdAtISO || previewItem.updatedAt),
+                  mono: true,
+                },
+                {
+                  label: 'Última Edição Por',
+                  value: previewItem.updatedBy || previewItem.createdBy || '—',
+                },
+                ...(previewItem.observacoes
+                  ? [
+                      {
+                        label: 'Observações',
+                        value: previewItem.observacoes,
+                        fullWidth: true,
+                      },
+                    ]
+                  : []),
+              ]
+            : []
+        }
+        protocolItems={
+          previewItem ? (previewItem.items || []).filter(hasItemContent) : undefined
+        }
+        extraActions={
+          previewItem ? (
+            <button
+              type="button"
+              onClick={() => {
+                const target = previewItem;
+                setPreviewItem(null);
+                onSelectForEdit(target);
+                triggerPrint(3, target.protocolCode);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-100 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:bg-neutral-700"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              <span>Imprimir 3 vias</span>
+            </button>
+          ) : undefined
+        }
+        onEdit={
+          previewItem
+            ? () => {
+                onSelectForEdit(previewItem);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }
+            : undefined
+        }
+      />
     </div>
   );
 };

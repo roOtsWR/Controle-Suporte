@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Pencil, Plus, RotateCcw, Search, Tag, Trash2 } from 'lucide-react';
+import { Check, Eye, Pencil, Plus, RotateCcw, Search, Tag, Trash2 } from 'lucide-react';
 import { formatDateBR, getTodayISO, STATUS_LABELS } from '../constants/catalogs';
 import { getEntradaStatus, isSaidaCompleta, lookupEntradaByPatrimonio } from '../services/storage';
 import { AppDatabase, EquipmentStatus, SaidaMaterial } from '../types/inventory';
 import { EtiquetaPimacoPanel, EtiquetaPrefillData } from './EtiquetaPimacoPanel';
-import { ModuleHistoryPanel } from './ModuleHistoryPanel';
+import { RecordPreviewModal } from './RecordPreviewModal';
 import { StatusBadge } from './StatusBadge';
+import { TablePagination, usePagination } from './TablePagination';
 
 interface SaidaViewProps {
   db: AppDatabase;
@@ -51,6 +52,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
   const [activeEtiquetaContext, setActiveEtiquetaContext] = useState<EtiquetaPrefillData | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [previewItem, setPreviewItem] = useState<SaidaMaterial | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [saving, setSaving] = useState(false);
   const etiquetaRef = useRef<HTMLDivElement>(null);
@@ -282,6 +284,8 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
       .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   }, [db.saidas, searchQuery]);
 
+  const pagination = usePagination(filteredSaidas, 'saida', searchQuery);
+
   return (
     <div className="space-y-6">
       <section className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900">
@@ -290,7 +294,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-neutral-100">
               {editingSaida
                 ? `Editando Saída · Patrimônio ${editingSaida.patrimonio}`
-                : 'Registrar Saída de Material (Devolução)'}
+                : 'Registrar Saída'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5">
               Ao informar o patrimônio da Entrada, os dados do equipamento são preenchidos
@@ -582,52 +586,81 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-300 bg-slate-200/75 text-xs font-medium text-slate-600 dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-300">
-                  <th className="py-3 pl-5 pr-3 whitespace-nowrap">Protocolo Saída</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Data</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Patrimônio</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Equipamento / Descrição</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Unidade / Setor</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Serviço Executado</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Responsável</th>
-                  <th className="py-3 pl-3 pr-5 text-right whitespace-nowrap">Ações</th>
+                <tr className="border-b border-slate-300 bg-slate-200/75 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-300">
+                  <th className="py-2 pl-4 pr-1 w-9" aria-label="Visualizar" />
+                  <th className="py-2 pl-2 pr-2.5 whitespace-nowrap">Protocolo Saída</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Data</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Patrimônio</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Equipamento / Descrição</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Unidade / Setor</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Serviço Executado</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Responsável</th>
+                  <th className="py-2 pl-2.5 pr-4 text-right whitespace-nowrap">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-300/75 dark:divide-neutral-800 text-sm">
-                {filteredSaidas.map((saida) => {
+              <tbody className="divide-y divide-slate-300/75 dark:divide-neutral-800 text-xs leading-tight">
+                {pagination.paginatedItems.map((saida) => {
                   const concluida = isSaidaCompleta(saida);
                   return (
                     <tr key={saida.id} className="hover:bg-slate-200/50 dark:hover:bg-neutral-800/60">
-                      <td className="py-3 pl-5 pr-3 font-mono text-xs font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                      <td className="py-1.5 pl-4 pr-1 w-9 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewItem(saida)}
+                          title="Visualização rápida"
+                          aria-label="Visualizar saída"
+                          className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-slate-200/70 p-1 text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </button>
+                      </td>
+                      <td
+                        className="py-1.5 pl-2 pr-2.5 font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 whitespace-nowrap cursor-help"
+                        title={[
+                          `Protocolo Saída: ${saida.protocoloSaida || '—'}`,
+                          `Data: ${formatDateBR(saida.dataSaida)}`,
+                          `Patrimônio: ${saida.patrimonio}`,
+                          `Equipamento: ${saida.equipamento}`,
+                          `Unidade/Setor: ${saida.unidade} · ${saida.setor}`,
+                          `Serviço: ${saida.servicoExecutado || '—'}`,
+                          `Responsável: ${saida.responsavelConserto || '—'}`,
+                        ].join('\n')}
+                      >
                         {saida.protocoloSaida || '—'}
                       </td>
-                      <td className="py-3 px-3 font-mono text-xs tabular-nums text-slate-600 dark:text-neutral-400 whitespace-nowrap">
+                      <td className="py-1.5 px-2.5 font-mono tabular-nums text-slate-600 dark:text-neutral-400 whitespace-nowrap">
                         {formatDateBR(saida.dataSaida)}
                       </td>
-                      <td className="py-3 px-3 font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
+                      <td className="py-1.5 px-2.5 font-mono font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
                         {saida.patrimonio}
                       </td>
-                      <td className="py-3 px-3 max-w-xs">
-                        <div className="font-medium text-slate-900 dark:text-neutral-100">{saida.equipamento}</div>
-                        <div className="text-xs text-slate-500 dark:text-neutral-400 truncate">{saida.descricao}</div>
+                      <td className="py-1.5 px-2.5 max-w-[220px]">
+                        <div className="font-medium text-slate-900 dark:text-neutral-100 truncate" title={saida.equipamento}>
+                          {saida.equipamento}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-neutral-400 truncate" title={saida.descricao}>
+                          {saida.descricao}
+                        </div>
                       </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
+                      <td className="py-1.5 px-2.5 whitespace-nowrap">
                         <div className="text-slate-900 dark:text-neutral-100">{saida.unidade}</div>
-                        <div className="text-xs text-slate-500 dark:text-neutral-400">{saida.setor}</div>
+                        <div className="text-[11px] text-slate-500 dark:text-neutral-400">{saida.setor}</div>
                       </td>
-                      <td className="py-3 px-3 max-w-xs">
-                        <p className="text-xs text-slate-700 dark:text-neutral-300 line-clamp-2">{saida.servicoExecutado}</p>
+                      <td className="py-1.5 px-2.5 max-w-[220px]">
+                        <p className="text-slate-700 dark:text-neutral-300 line-clamp-1" title={saida.servicoExecutado}>
+                          {saida.servicoExecutado}
+                        </p>
                       </td>
-                      <td className="py-3 px-3 text-xs whitespace-nowrap">
+                      <td className="py-1.5 px-2.5 whitespace-nowrap">
                         <div className="font-medium text-slate-800 dark:text-neutral-200">{saida.responsavelConserto}</div>
                         {(saida.updatedBy || saida.createdBy) && (
-                          <div className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5">
+                          <div className="text-[11px] text-slate-500 dark:text-neutral-400 truncate max-w-[140px]" title={`Por: ${saida.updatedBy || saida.createdBy}`}>
                             Por: {saida.updatedBy || saida.createdBy}
                           </div>
                         )}
                       </td>
-                      <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
+                      <td className="py-1.5 pl-2.5 pr-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
                             disabled={!concluida}
@@ -637,9 +670,9 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                                 ? 'Abrir no Gerador de Etiqueta'
                                 : 'Complete a saída para gerar etiqueta'
                             }
-                            className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60 disabled:opacity-40"
+                            className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60 disabled:opacity-40"
                           >
-                            <Tag className="h-3.5 w-3.5" />
+                            <Tag className="h-3 w-3" />
                             <span>Etiqueta</span>
                           </button>
                           <button
@@ -648,9 +681,9 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                               onSelectForEdit(saida);
                               window.scrollTo({ top: 0, behavior: 'smooth' });
                             }}
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-200/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-200/70 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
                           >
-                            <Pencil className="h-3.5 w-3.5" />
+                            <Pencil className="h-3 w-3" />
                             <span>Editar</span>
                           </button>
                           {confirmDeleteId === saida.id ? (
@@ -660,7 +693,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                                 onDeleteSaida(saida.id);
                                 setConfirmDeleteId(null);
                               }}
-                              className="rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+                              className="rounded-md bg-red-600 px-2 py-1 text-[11px] font-medium text-white hover:bg-red-700"
                             >
                               Confirmar
                             </button>
@@ -669,9 +702,9 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                               type="button"
                               onClick={() => setConfirmDeleteId(saida.id)}
                               aria-label="Excluir saída"
-                              className="rounded-md border border-slate-300 bg-slate-200/70 p-1.5 text-slate-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
+                              className="rounded-md border border-slate-300 bg-slate-200/70 p-1 text-slate-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <Trash2 className="h-3 w-3" />
                             </button>
                           )}
                         </div>
@@ -683,11 +716,100 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
             </table>
           </div>
         )}
+
+        <TablePagination
+          totalItems={pagination.totalItems}
+          startIndex={pagination.startIndex}
+          endIndex={pagination.endIndex}
+          currentPage={pagination.currentPage}
+          totalPages={pagination.totalPages}
+          pageSize={pagination.pageSize}
+          onChangePage={pagination.setCurrentPage}
+          onChangePageSize={pagination.setPageSize}
+          label="saídas"
+        />
       </section>
 
-      <ModuleHistoryPanel
-        title="Saída de Material"
-        entries={db.historico.filter((h) => h.module === 'saida')}
+      <RecordPreviewModal
+        open={Boolean(previewItem)}
+        onClose={() => setPreviewItem(null)}
+        moduleLabel="Saída de Material"
+        title={previewItem?.protocoloSaida || previewItem?.patrimonio || ''}
+        subtitle={
+          previewItem
+            ? `${previewItem.equipamento} · Patrimônio ${previewItem.patrimonio}`
+            : undefined
+        }
+        badge={
+          previewItem && isSaidaCompleta(previewItem) ? (
+            <StatusBadge status="concluido" compact />
+          ) : undefined
+        }
+        fields={
+          previewItem
+            ? [
+                {
+                  label: 'Data da Saída',
+                  value: formatDateBR(previewItem.dataSaida),
+                  mono: true,
+                },
+                { label: 'Patrimônio', value: previewItem.patrimonio, mono: true },
+                { label: 'Equipamento', value: previewItem.equipamento },
+                {
+                  label: 'Unidade / Setor',
+                  value: `${previewItem.unidade} · ${previewItem.setor}`,
+                },
+                {
+                  label: 'Responsável pelo Conserto',
+                  value: previewItem.responsavelConserto || '—',
+                },
+                {
+                  label: 'Protocolo Saída',
+                  value: previewItem.protocoloSaida || '—',
+                  mono: true,
+                },
+                {
+                  label: 'Descrição',
+                  value: previewItem.descricao || 'Sem descrição',
+                  fullWidth: true,
+                },
+                {
+                  label: 'Serviço Executado',
+                  value: previewItem.servicoExecutado || '—',
+                  fullWidth: true,
+                },
+              ]
+            : []
+        }
+        footerMeta={
+          previewItem && (previewItem.updatedBy || previewItem.createdBy)
+            ? `Última atualização em ${formatDateBR(previewItem.updatedAt)} por ${previewItem.updatedBy || previewItem.createdBy}`
+            : undefined
+        }
+        extraActions={
+          previewItem && isSaidaCompleta(previewItem) ? (
+            <button
+              type="button"
+              onClick={() => {
+                const target = previewItem;
+                setPreviewItem(null);
+                handleOpenEtiquetaFromRow(target);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300"
+            >
+              <Tag className="h-3.5 w-3.5" />
+              <span>Etiqueta</span>
+            </button>
+          ) : undefined
+        }
+        onEdit={
+          previewItem
+            ? () => {
+                onSelectForEdit(previewItem);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }
+            : undefined
+        }
       />
     </div>
   );

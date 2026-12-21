@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Layers, Pencil, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { Check, Eye, Layers, Pencil, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
 import {
   EQUIPAMENTOS_LIST,
   formatDateBR,
@@ -21,8 +21,9 @@ import {
 } from '../constants/computerCatalog';
 import { generateId, getEntradaStatus } from '../services/storage';
 import { AppDatabase, EntradaMaterial, EquipmentStatus } from '../types/inventory';
-import { ModuleHistoryPanel } from './ModuleHistoryPanel';
+import { RecordPreviewModal } from './RecordPreviewModal';
 import { StatusBadge } from './StatusBadge';
+import { TablePagination, usePagination } from './TablePagination';
 
 type EntradaFormData = Omit<EntradaMaterial, 'id' | 'createdAt' | 'updatedAt'>;
 type EntradaSavePayload = EntradaFormData & { confirmComputerReassignment?: boolean };
@@ -78,6 +79,10 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | EquipmentStatus>('all');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [previewItem, setPreviewItem] = useState<{
+    entrada: EntradaMaterial;
+    status: EquipmentStatus;
+  } | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -510,6 +515,8 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
       );
   }, [db, searchQuery, statusFilter]);
 
+  const pagination = usePagination(filteredEntries, 'entrada', `${searchQuery}|${statusFilter}`);
+
   return (
     <div className="space-y-6">
       <section className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900">
@@ -518,7 +525,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-neutral-100">
               {editingEntrada
                 ? `Editando Entrada · Patrimônio ${editingEntrada.patrimonio}`
-                : 'Registrar Entrada de Material'}
+                : 'Registrar Entrada'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5">
               Preencha os dados conforme o protocolo de movimentação recebido entre unidades.
@@ -1087,19 +1094,20 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-300 bg-slate-200/75 text-xs font-medium text-slate-600 dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-300">
-                  <th className="py-3 pl-5 pr-3 whitespace-nowrap">Data / Período</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Protocolo</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Patrimônio / Computador</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Equipamento / Descrição</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Unidade / Setor</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Defeito & Acessórios</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Status</th>
-                  <th className="py-3 pl-3 pr-5 text-right whitespace-nowrap">Ações</th>
+                <tr className="border-b border-slate-300 bg-slate-200/75 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-300">
+                  <th className="py-2 pl-4 pr-1 w-9" aria-label="Visualizar" />
+                  <th className="py-2 pl-2 pr-2.5 whitespace-nowrap">Data / Período</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Protocolo</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Patrimônio / Computador</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Equipamento / Descrição</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Unidade / Setor</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Defeito & Acessórios</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Status</th>
+                  <th className="py-2 pl-2.5 pr-4 text-right whitespace-nowrap">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-300/75 dark:divide-neutral-800 text-sm">
-                {filteredEntries.map(({ entrada, status }) => {
+              <tbody className="divide-y divide-slate-300/75 dark:divide-neutral-800 text-xs leading-tight">
+                {pagination.paginatedItems.map(({ entrada, status }) => {
                   const entradaDateISO = getEntradaDateISO(entrada);
                   const elapsedMs = Math.max(0, Date.now() - getEntradaStartMs(entrada));
                   const daysOpen = getDaysElapsed(elapsedMs);
@@ -1110,7 +1118,18 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                       editingEntrada?.id === entrada.id ? 'bg-red-100/50 dark:bg-red-950/35' : 'hover:bg-slate-200/50 dark:hover:bg-neutral-800/60'
                     }`}
                   >
-                    <td className="py-3 pl-5 pr-3 font-mono text-xs tabular-nums whitespace-nowrap">
+                    <td className="py-1.5 pl-4 pr-1 w-9 whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewItem({ entrada, status })}
+                        title="Visualização rápida"
+                        aria-label="Visualizar entrada"
+                        className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-slate-200/70 p-1 text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                      </button>
+                    </td>
+                    <td className="py-1.5 pl-2 pr-2.5 font-mono tabular-nums whitespace-nowrap">
                       <div className="font-medium text-slate-900 dark:text-neutral-100">
                         {formatDateBR(entradaDateISO)}
                       </div>
@@ -1118,10 +1137,23 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                         {entrada.mes}/{entrada.ano}
                       </div>
                     </td>
-                    <td className="py-3 px-3 font-mono text-xs tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
+                    <td
+                      className="py-1.5 px-2.5 font-mono tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap cursor-help"
+                      title={[
+                        `Protocolo: ${entrada.protocoloEntrada}`,
+                        `Patrimônio: ${entrada.patrimonio}${entrada.nomeComputador ? ` (${entrada.nomeComputador})` : ''}`,
+                        `Equipamento: ${entrada.equipamento}`,
+                        entrada.descricao ? `Descrição: ${entrada.descricao}` : '',
+                        `Unidade/Setor: ${entrada.unidade} · ${entrada.setor}`,
+                        `Defeito: ${entrada.defeitoRelatado || 'Não informado'}`,
+                        `Acompanha: ${entrada.acompanhaAlgo ? `Sim (${entrada.acompanhaDescricao})` : 'Não'}`,
+                      ]
+                        .filter(Boolean)
+                        .join('\n')}
+                    >
                       {entrada.protocoloEntrada}
                     </td>
-                    <td className="py-3 px-3 font-mono text-xs tabular-nums whitespace-nowrap">
+                    <td className="py-1.5 px-2.5 font-mono tabular-nums whitespace-nowrap">
                       <div className="font-semibold text-slate-900 dark:text-neutral-100">
                         {entrada.patrimonio}
                       </div>
@@ -1131,30 +1163,38 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                         </div>
                       )}
                     </td>
-                    <td className="py-3 px-3 max-w-xs">
-                      <div className="font-medium text-slate-900 dark:text-neutral-100">{entrada.equipamento}</div>
-                      <div className="text-xs text-slate-500 dark:text-neutral-400 truncate" title={entrada.descricao}>
+                    <td className="py-1.5 px-2.5 max-w-[220px]">
+                      <div className="font-medium text-slate-900 dark:text-neutral-100 truncate" title={entrada.equipamento}>
+                        {entrada.equipamento}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-neutral-400 truncate" title={entrada.descricao}>
                         {entrada.descricao || 'Sem descrição'}
                       </div>
                     </td>
-                    <td className="py-3 px-3 whitespace-nowrap">
+                    <td className="py-1.5 px-2.5 whitespace-nowrap">
                       <div className="text-slate-900 dark:text-neutral-100">{entrada.unidade}</div>
-                      <div className="text-xs text-slate-500 dark:text-neutral-400">{entrada.setor}</div>
+                      <div className="text-[11px] text-slate-500 dark:text-neutral-400">{entrada.setor}</div>
                     </td>
-                    <td className="py-3 px-3 max-w-xs">
-                      <div className="text-xs text-slate-700 dark:text-neutral-300 line-clamp-2">
+                    <td className="py-1.5 px-2.5 max-w-[220px]">
+                      <div
+                        className="text-slate-700 dark:text-neutral-300 line-clamp-1"
+                        title={entrada.defeitoRelatado || 'Não informado'}
+                      >
                         {entrada.defeitoRelatado || 'Não informado'}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5 truncate">
+                      <div
+                        className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5 truncate"
+                        title={entrada.acompanhaAlgo ? `Sim (${entrada.acompanhaDescricao})` : 'Não'}
+                      >
                         Acompanha:{' '}
                         {entrada.acompanhaAlgo ? `Sim (${entrada.acompanhaDescricao})` : 'Não'}
                       </div>
                     </td>
-                    <td className="py-3 px-3 whitespace-nowrap">
+                    <td className="py-1.5 px-2.5 whitespace-nowrap">
                       <StatusBadge status={status} compact />
                       {status !== 'concluido' && (
                         <div
-                          className={`text-[11px] mt-1 font-mono font-semibold tabular-nums ${
+                          className={`text-[11px] mt-0.5 font-mono font-semibold tabular-nums ${
                             daysOpen >= 15
                               ? 'text-red-700 dark:text-red-400'
                               : daysOpen >= 7
@@ -1166,22 +1206,22 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                         </div>
                       )}
                       {(entrada.updatedBy || entrada.createdBy) && (
-                        <div className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5 truncate max-w-[140px]">
+                        <div className="text-[11px] text-slate-500 dark:text-neutral-400 truncate max-w-[140px]" title={`Por: ${entrada.updatedBy || entrada.createdBy}`}>
                           Por: {entrada.updatedBy || entrada.createdBy}
                         </div>
                       )}
                     </td>
-                    <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
+                    <td className="py-1.5 pl-2.5 pr-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => {
                             onSelectForEdit(entrada);
                             window.scrollTo({ top: 0, behavior: 'smooth' });
                           }}
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-200/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-200/70 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
                         >
-                          <Pencil className="h-3.5 w-3.5" />
+                          <Pencil className="h-3 w-3" />
                           <span>Editar</span>
                         </button>
                         {confirmDeleteId === entrada.id ? (
@@ -1191,7 +1231,7 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                               onDeleteEntrada(entrada.id);
                               setConfirmDeleteId(null);
                             }}
-                            className="rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+                            className="rounded-md bg-red-600 px-2 py-1 text-[11px] font-medium text-white hover:bg-red-700"
                           >
                             Confirmar
                           </button>
@@ -1200,9 +1240,9 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
                             type="button"
                             onClick={() => setConfirmDeleteId(entrada.id)}
                             aria-label="Excluir entrada"
-                            className="rounded-md border border-slate-300 bg-slate-200/70 p-1.5 text-slate-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
+                            className="rounded-md border border-slate-300 bg-slate-200/70 p-1 text-slate-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Trash2 className="h-3 w-3" />
                           </button>
                         )}
                       </div>
@@ -1214,11 +1254,88 @@ export const EntradaView: React.FC<EntradaViewProps> = ({
             </table>
           </div>
         )}
+
+        <TablePagination
+          totalItems={pagination.totalItems}
+          startIndex={pagination.startIndex}
+          endIndex={pagination.endIndex}
+          currentPage={pagination.currentPage}
+          totalPages={pagination.totalPages}
+          pageSize={pagination.pageSize}
+          onChangePage={pagination.setCurrentPage}
+          onChangePageSize={pagination.setPageSize}
+          label="entradas"
+        />
       </section>
 
-      <ModuleHistoryPanel
-        title="Entrada de Material"
-        entries={db.historico.filter((h) => h.module === 'entrada')}
+      <RecordPreviewModal
+        open={Boolean(previewItem)}
+        onClose={() => setPreviewItem(null)}
+        moduleLabel="Entrada de Material"
+        title={previewItem?.entrada.protocoloEntrada || ''}
+        subtitle={
+          previewItem
+            ? `${previewItem.entrada.equipamento} · Patrimônio ${previewItem.entrada.patrimonio}`
+            : undefined
+        }
+        badge={previewItem ? <StatusBadge status={previewItem.status} compact /> : undefined}
+        fields={
+          previewItem
+            ? [
+                {
+                  label: 'Data de Entrada',
+                  value: formatDateBR(getEntradaDateISO(previewItem.entrada)),
+                  mono: true,
+                },
+                {
+                  label: 'Período (Mês/Ano)',
+                  value: `${previewItem.entrada.mes}/${previewItem.entrada.ano}`,
+                  mono: true,
+                },
+                { label: 'Patrimônio', value: previewItem.entrada.patrimonio, mono: true },
+                {
+                  label: 'Nome do Computador',
+                  value: previewItem.entrada.nomeComputador || '—',
+                  mono: true,
+                },
+                { label: 'Equipamento', value: previewItem.entrada.equipamento },
+                {
+                  label: 'Unidade / Setor',
+                  value: `${previewItem.entrada.unidade} · ${previewItem.entrada.setor}`,
+                },
+                {
+                  label: 'Descrição',
+                  value: previewItem.entrada.descricao || 'Sem descrição',
+                  fullWidth: true,
+                },
+                {
+                  label: 'Defeito Relatado',
+                  value: previewItem.entrada.defeitoRelatado || 'Não informado',
+                  fullWidth: true,
+                },
+                {
+                  label: 'Acessórios / Acompanha',
+                  value: previewItem.entrada.acompanhaAlgo
+                    ? `Sim — ${previewItem.entrada.acompanhaDescricao || 'Não especificado'}`
+                    : 'Não',
+                  fullWidth: true,
+                },
+              ]
+            : []
+        }
+        footerMeta={
+          previewItem && (previewItem.entrada.updatedBy || previewItem.entrada.createdBy)
+            ? `Última atualização em ${formatDateBR(previewItem.entrada.updatedAt)} por ${previewItem.entrada.updatedBy || previewItem.entrada.createdBy}`
+            : undefined
+        }
+        onEdit={
+          previewItem
+            ? () => {
+                onSelectForEdit(previewItem.entrada);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }
+            : undefined
+        }
       />
     </div>
   );

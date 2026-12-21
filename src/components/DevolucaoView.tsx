@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Layers, Pencil, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { Check, Eye, Layers, Pencil, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
 import {
   EQUIPAMENTOS_LIST,
   formatDateBR,
@@ -9,8 +9,9 @@ import {
 } from '../constants/catalogs';
 import { generateId } from '../services/storage';
 import { AppDatabase, DevolucaoMaterial } from '../types/inventory';
-import { ModuleHistoryPanel } from './ModuleHistoryPanel';
+import { RecordPreviewModal } from './RecordPreviewModal';
 import { StatusBadge } from './StatusBadge';
+import { TablePagination, usePagination } from './TablePagination';
 
 type DevolucaoFormData = Omit<DevolucaoMaterial, 'id' | 'createdAt' | 'updatedAt'>;
 type PendingProtocolItem = DevolucaoFormData & { tempId: string };
@@ -60,6 +61,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
   const [pendingItems, setPendingItems] = useState<PendingProtocolItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [previewItem, setPreviewItem] = useState<DevolucaoMaterial | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -348,6 +350,8 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
       .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   }, [db.devolucoes, searchQuery]);
 
+  const pagination = usePagination(filteredDevolucoes, 'devolucao', searchQuery);
+
   return (
     <div className="space-y-6">
       <section className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900">
@@ -356,7 +360,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-neutral-100">
               {editingDevolucao
                 ? `Editando Devolução · Patrimônio ${editingDevolucao.patrimonio}`
-                : 'Registrar Devolução de Material'}
+                : 'Registrar Devolução'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5">
               Registre os equipamentos e materiais devolvidos pelas unidades conforme o protocolo de devolução.
@@ -817,19 +821,20 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-300 bg-slate-200/75 text-xs font-medium text-slate-600 dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-300">
-                  <th className="py-3 pl-5 pr-3 whitespace-nowrap">Ano / Mês</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Protocolo</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Patrimônio</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Equipamento / Descrição</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Unidade / Setor</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Motivo & Acessórios</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Status</th>
-                  <th className="py-3 pl-3 pr-5 text-right whitespace-nowrap">Ações</th>
+                <tr className="border-b border-slate-300 bg-slate-200/75 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-300">
+                  <th className="py-2 pl-4 pr-1 w-9" aria-label="Visualizar" />
+                  <th className="py-2 pl-2 pr-2.5 whitespace-nowrap">Ano / Mês</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Protocolo</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Patrimônio</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Equipamento / Descrição</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Unidade / Setor</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Motivo & Acessórios</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Status</th>
+                  <th className="py-2 pl-2.5 pr-4 text-right whitespace-nowrap">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-300/75 dark:divide-neutral-800 text-sm">
-                {filteredDevolucoes.map((dev) => (
+              <tbody className="divide-y divide-slate-300/75 dark:divide-neutral-800 text-xs leading-tight">
+                {pagination.paginatedItems.map((dev) => (
                   <tr
                     key={dev.id}
                     className={`transition-colors ${
@@ -838,61 +843,91 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                         : 'hover:bg-slate-200/50 dark:hover:bg-neutral-800/60'
                     }`}
                   >
-                    <td className="py-3 pl-5 pr-3 font-mono text-xs tabular-nums text-slate-700 dark:text-neutral-300 whitespace-nowrap">
+                    <td className="py-1.5 pl-4 pr-1 w-9 whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewItem(dev)}
+                        title="Visualização rápida"
+                        aria-label="Visualizar devolução"
+                        className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-slate-200/70 p-1 text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                      </button>
+                    </td>
+                    <td className="py-1.5 pl-2 pr-2.5 font-mono tabular-nums text-slate-700 dark:text-neutral-300 whitespace-nowrap">
                       {dev.mes}/{dev.ano}
                     </td>
-                    <td className="py-3 px-3 font-mono text-xs tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
+                    <td
+                      className="py-1.5 px-2.5 font-mono tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap cursor-help"
+                      title={[
+                        `Protocolo: ${dev.protocoloDevolucao}`,
+                        `Patrimônio: ${dev.patrimonio}`,
+                        `Equipamento: ${dev.equipamento}`,
+                        dev.descricao ? `Descrição: ${dev.descricao}` : '',
+                        `Unidade/Setor: ${dev.unidade} · ${dev.setor}`,
+                        `Motivo: ${dev.motivoDevolucao || 'Não informado'}`,
+                        `Acompanha: ${dev.acompanhaAlgo ? `Sim (${dev.acompanhaDescricao})` : 'Não'}`,
+                      ]
+                        .filter(Boolean)
+                        .join('\n')}
+                    >
                       {dev.protocoloDevolucao}
                     </td>
-                    <td className="py-3 px-3 font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
+                    <td className="py-1.5 px-2.5 font-mono font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
                       {dev.patrimonio}
                     </td>
-                    <td className="py-3 px-3 max-w-xs">
-                      <div className="font-medium text-slate-900 dark:text-neutral-100">
+                    <td className="py-1.5 px-2.5 max-w-[220px]">
+                      <div className="font-medium text-slate-900 dark:text-neutral-100 truncate" title={dev.equipamento}>
                         {dev.equipamento}
                       </div>
                       <div
-                        className="text-xs text-slate-500 dark:text-neutral-400 truncate"
+                        className="text-[11px] text-slate-500 dark:text-neutral-400 truncate"
                         title={dev.descricao}
                       >
                         {dev.descricao || 'Sem descrição'}
                       </div>
                     </td>
-                    <td className="py-3 px-3 whitespace-nowrap">
+                    <td className="py-1.5 px-2.5 whitespace-nowrap">
                       <div className="text-slate-900 dark:text-neutral-100">{dev.unidade}</div>
-                      <div className="text-xs text-slate-500 dark:text-neutral-400">{dev.setor}</div>
+                      <div className="text-[11px] text-slate-500 dark:text-neutral-400">{dev.setor}</div>
                     </td>
-                    <td className="py-3 px-3 max-w-xs">
-                      <div className="text-xs text-slate-700 dark:text-neutral-300 line-clamp-2">
+                    <td className="py-1.5 px-2.5 max-w-[220px]">
+                      <div
+                        className="text-slate-700 dark:text-neutral-300 line-clamp-1"
+                        title={dev.motivoDevolucao || 'Não informado'}
+                      >
                         {dev.motivoDevolucao || 'Não informado'}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5 truncate">
+                      <div
+                        className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5 truncate"
+                        title={dev.acompanhaAlgo ? `Sim (${dev.acompanhaDescricao})` : 'Não'}
+                      >
                         Acompanha:{' '}
                         {dev.acompanhaAlgo ? `Sim (${dev.acompanhaDescricao})` : 'Não'}
                       </div>
                     </td>
-                    <td className="py-3 px-3 whitespace-nowrap">
+                    <td className="py-1.5 px-2.5 whitespace-nowrap">
                       <StatusBadge status="devolucao" compact />
-                      <div className="text-[11px] text-slate-400 dark:text-neutral-500 mt-1 font-mono tabular-nums">
+                      <div className="text-[11px] text-slate-400 dark:text-neutral-500 mt-0.5 font-mono tabular-nums">
                         {formatDateBR(dev.updatedAt)}
                       </div>
                       {(dev.updatedBy || dev.createdBy) && (
-                        <div className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5 truncate max-w-[140px]">
+                        <div className="text-[11px] text-slate-500 dark:text-neutral-400 truncate max-w-[140px]" title={`Por: ${dev.updatedBy || dev.createdBy}`}>
                           Por: {dev.updatedBy || dev.createdBy}
                         </div>
                       )}
                     </td>
-                    <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
+                    <td className="py-1.5 pl-2.5 pr-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => {
                             onSelectForEdit(dev);
                             window.scrollTo({ top: 0, behavior: 'smooth' });
                           }}
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-200/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-200/70 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
                         >
-                          <Pencil className="h-3.5 w-3.5" />
+                          <Pencil className="h-3 w-3" />
                           <span>Editar</span>
                         </button>
                         {confirmDeleteId === dev.id ? (
@@ -902,7 +937,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                               onDeleteDevolucao(dev.id);
                               setConfirmDeleteId(null);
                             }}
-                            className="rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+                            className="rounded-md bg-red-600 px-2 py-1 text-[11px] font-medium text-white hover:bg-red-700"
                           >
                             Confirmar
                           </button>
@@ -911,9 +946,9 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                             type="button"
                             onClick={() => setConfirmDeleteId(dev.id)}
                             aria-label="Excluir devolução"
-                            className="rounded-md border border-slate-300 bg-slate-200/70 p-1.5 text-slate-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
+                            className="rounded-md border border-slate-300 bg-slate-200/70 p-1 text-slate-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Trash2 className="h-3 w-3" />
                           </button>
                         )}
                       </div>
@@ -924,11 +959,78 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
             </table>
           </div>
         )}
+
+        <TablePagination
+          totalItems={pagination.totalItems}
+          startIndex={pagination.startIndex}
+          endIndex={pagination.endIndex}
+          currentPage={pagination.currentPage}
+          totalPages={pagination.totalPages}
+          pageSize={pagination.pageSize}
+          onChangePage={pagination.setCurrentPage}
+          onChangePageSize={pagination.setPageSize}
+          label="devoluções"
+        />
       </section>
 
-      <ModuleHistoryPanel
-        title="Devolução"
-        entries={db.historico.filter((h) => h.module === 'devolucao')}
+      <RecordPreviewModal
+        open={Boolean(previewItem)}
+        onClose={() => setPreviewItem(null)}
+        moduleLabel="Devolução da Unidade"
+        title={previewItem?.protocoloDevolucao || ''}
+        subtitle={
+          previewItem
+            ? `${previewItem.equipamento} · Patrimônio ${previewItem.patrimonio}`
+            : undefined
+        }
+        badge={<StatusBadge status="devolucao" compact />}
+        fields={
+          previewItem
+            ? [
+                {
+                  label: 'Período (Mês/Ano)',
+                  value: `${previewItem.mes}/${previewItem.ano}`,
+                  mono: true,
+                },
+                { label: 'Patrimônio', value: previewItem.patrimonio, mono: true },
+                { label: 'Equipamento', value: previewItem.equipamento },
+                {
+                  label: 'Unidade / Setor',
+                  value: `${previewItem.unidade} · ${previewItem.setor}`,
+                },
+                {
+                  label: 'Descrição',
+                  value: previewItem.descricao || 'Sem descrição',
+                  fullWidth: true,
+                },
+                {
+                  label: 'Motivo da Devolução',
+                  value: previewItem.motivoDevolucao || 'Não informado',
+                  fullWidth: true,
+                },
+                {
+                  label: 'Acessórios / Acompanha',
+                  value: previewItem.acompanhaAlgo
+                    ? `Sim — ${previewItem.acompanhaDescricao || 'Não especificado'}`
+                    : 'Não',
+                  fullWidth: true,
+                },
+              ]
+            : []
+        }
+        footerMeta={
+          previewItem
+            ? `Última atualização em ${formatDateBR(previewItem.updatedAt)}${previewItem.updatedBy || previewItem.createdBy ? ` por ${previewItem.updatedBy || previewItem.createdBy}` : ''}`
+            : undefined
+        }
+        onEdit={
+          previewItem
+            ? () => {
+                onSelectForEdit(previewItem);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }
+            : undefined
+        }
       />
     </div>
   );

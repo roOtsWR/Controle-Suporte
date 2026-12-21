@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, CheckSquare, Pencil, Plus, RotateCcw, Search, Square, Trash2, X } from 'lucide-react';
+import { Check, CheckSquare, Eye, Pencil, Plus, RotateCcw, Search, Square, Trash2, X } from 'lucide-react';
 import {
   ASSISTENCIAS_TECNICAS_LIST,
   formatCurrencyBRL,
@@ -7,7 +7,8 @@ import {
   parseCurrencyValue,
 } from '../constants/catalogs';
 import { AppDatabase, OrcamentoRecord } from '../types/inventory';
-import { ModuleHistoryPanel } from './ModuleHistoryPanel';
+import { RecordPreviewModal } from './RecordPreviewModal';
+import { TablePagination, usePagination } from './TablePagination';
 
 interface OrcamentosViewProps {
   db: AppDatabase;
@@ -52,6 +53,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
   const [inlineSaving, setInlineSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [previewItem, setPreviewItem] = useState<OrcamentoRecord | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -209,6 +211,8 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
     () => filteredOrcamentos.reduce((sum, o) => sum + parseCurrencyValue(o.valor), 0),
     [filteredOrcamentos]
   );
+
+  const pagination = usePagination(filteredOrcamentos, 'orcamentos', searchQuery);
 
   return (
     <div className="space-y-6">
@@ -440,20 +444,21 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-300 bg-slate-200/75 text-xs font-medium text-slate-600 dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-300">
-                  <th className="py-3 pl-5 pr-3 whitespace-nowrap">Data</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Ordem de Serviço</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Fornecedor</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Cotação N°</th>
-                  <th className="py-3 px-3 whitespace-nowrap text-right">Valor</th>
-                  <th className="py-3 px-3 whitespace-nowrap text-center">Enviado E-mail</th>
-                  <th className="py-3 px-3 whitespace-nowrap text-center">Aut. Regional</th>
-                  <th className="py-3 px-3 whitespace-nowrap text-center">Aut. Fornecedor</th>
-                  <th className="py-3 pl-3 pr-5 text-right whitespace-nowrap">Ações</th>
+                <tr className="border-b border-slate-300 bg-slate-200/75 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:border-neutral-800 dark:bg-neutral-800/80 dark:text-neutral-300">
+                  <th className="py-2 pl-4 pr-1 w-9" aria-label="Visualizar" />
+                  <th className="py-2 pl-2 pr-2.5 whitespace-nowrap">Data</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Ordem de Serviço</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Fornecedor</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Cotação N°</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap text-right">Valor</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap text-center">Enviado E-mail</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap text-center">Aut. Regional</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap text-center">Aut. Fornecedor</th>
+                  <th className="py-2 pl-2.5 pr-4 text-right whitespace-nowrap">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-300/75 dark:divide-neutral-800 text-sm">
-                {filteredOrcamentos.map((orc) => {
+              <tbody className="divide-y divide-slate-300/75 dark:divide-neutral-800 text-xs leading-tight">
+                {pagination.paginatedItems.map((orc) => {
                   const isInlineEditing = inlineEditId === orc.id;
                   return (
                     <React.Fragment key={orc.id}>
@@ -464,92 +469,112 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                             : 'hover:bg-slate-200/50 dark:hover:bg-neutral-800/60'
                         }`}
                       >
-                        <td className="py-3 pl-5 pr-3 font-mono text-xs tabular-nums text-slate-700 dark:text-neutral-300 whitespace-nowrap">
+                        <td className="py-1.5 pl-4 pr-1 w-9 whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => setPreviewItem(orc)}
+                            title="Visualização rápida"
+                            aria-label="Visualizar orçamento"
+                            className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-slate-200/70 p-1 text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                        <td className="py-1.5 pl-2 pr-2.5 font-mono tabular-nums text-slate-700 dark:text-neutral-300 whitespace-nowrap">
                           {formatDateBR(orc.data)}
                         </td>
-                        <td className="py-3 px-3 font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap">
+                        <td
+                          className="py-1.5 px-2.5 font-mono font-semibold tabular-nums text-slate-900 dark:text-neutral-100 whitespace-nowrap cursor-help"
+                          title={[
+                            `OS: ${orc.ordemServico || '—'}`,
+                            `Fornecedor: ${orc.fornecedor || '—'}`,
+                            `Cotação Nº: ${orc.cotacaoNumero || '—'}`,
+                            `Valor: ${orc.valor ? formatCurrencyBRL(orc.valor) : '—'}`,
+                            `E-mail: ${orc.enviadoEmail ? 'Sim' : 'Não'} · Regional: ${orc.autorizadoRegional ? 'Sim' : 'Não'} · Fornecedor: ${orc.autorizadoFornecedor ? 'Sim' : 'Não'}`,
+                          ].join('\n')}
+                        >
                           {orc.ordemServico || '—'}
                         </td>
-                        <td className="py-3 px-3">
-                          <div className="font-medium text-slate-900 dark:text-neutral-100">
+                        <td className="py-1.5 px-2.5 max-w-[220px]">
+                          <div className="font-medium text-slate-900 dark:text-neutral-100 truncate" title={orc.fornecedor || '—'}>
                             {orc.fornecedor || '—'}
                           </div>
                           {(orc.updatedBy || orc.createdBy) && (
-                            <div className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5">
+                            <div className="text-[11px] text-slate-500 dark:text-neutral-400 truncate" title={`Por: ${orc.updatedBy || orc.createdBy}`}>
                               Por: {orc.updatedBy || orc.createdBy}
                             </div>
                           )}
                         </td>
-                        <td className="py-3 px-3 font-mono text-xs tabular-nums text-slate-700 dark:text-neutral-300 whitespace-nowrap">
+                        <td className="py-1.5 px-2.5 font-mono tabular-nums text-slate-700 dark:text-neutral-300 whitespace-nowrap">
                           {orc.cotacaoNumero || '—'}
                         </td>
-                        <td className="py-3 px-3 font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-neutral-100 text-right whitespace-nowrap">
+                        <td className="py-1.5 px-2.5 font-mono font-semibold tabular-nums text-slate-900 dark:text-neutral-100 text-right whitespace-nowrap">
                           {orc.valor ? formatCurrencyBRL(orc.valor) : '—'}
                         </td>
 
-                        <td className="py-3 px-3 text-center">
+                        <td className="py-1.5 px-2.5 text-center">
                           <button
                             type="button"
                             onClick={() => onToggleChecklist(orc.id, 'enviadoEmail')}
                             aria-label="Alternar Enviado e-mail"
-                            className={`inline-flex items-center justify-center rounded-md p-1.5 transition-colors ${
+                            className={`inline-flex items-center justify-center rounded-md p-1 transition-colors ${
                               orc.enviadoEmail
                                 ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 dark:text-emerald-300 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60'
                                 : 'text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:text-neutral-500 dark:hover:bg-neutral-800 dark:hover:text-neutral-200'
                             }`}
                           >
                             {orc.enviadoEmail ? (
-                              <CheckSquare className="h-4 w-4" />
+                              <CheckSquare className="h-3.5 w-3.5" />
                             ) : (
-                              <Square className="h-4 w-4" />
+                              <Square className="h-3.5 w-3.5" />
                             )}
                           </button>
                         </td>
 
-                        <td className="py-3 px-3 text-center">
+                        <td className="py-1.5 px-2.5 text-center">
                           <button
                             type="button"
                             onClick={() => onToggleChecklist(orc.id, 'autorizadoRegional')}
                             aria-label="Alternar Autorizado regional"
-                            className={`inline-flex items-center justify-center rounded-md p-1.5 transition-colors ${
+                            className={`inline-flex items-center justify-center rounded-md p-1 transition-colors ${
                               orc.autorizadoRegional
                                 ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 dark:text-emerald-300 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60'
                                 : 'text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:text-neutral-500 dark:hover:bg-neutral-800 dark:hover:text-neutral-200'
                             }`}
                           >
                             {orc.autorizadoRegional ? (
-                              <CheckSquare className="h-4 w-4" />
+                              <CheckSquare className="h-3.5 w-3.5" />
                             ) : (
-                              <Square className="h-4 w-4" />
+                              <Square className="h-3.5 w-3.5" />
                             )}
                           </button>
                         </td>
 
-                        <td className="py-3 px-3 text-center">
+                        <td className="py-1.5 px-2.5 text-center">
                           <button
                             type="button"
                             onClick={() => onToggleChecklist(orc.id, 'autorizadoFornecedor')}
                             aria-label="Alternar Autorizado fornecedor"
-                            className={`inline-flex items-center justify-center rounded-md p-1.5 transition-colors ${
+                            className={`inline-flex items-center justify-center rounded-md p-1 transition-colors ${
                               orc.autorizadoFornecedor
                                 ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 dark:text-emerald-300 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60'
                                 : 'text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:text-neutral-500 dark:hover:bg-neutral-800 dark:hover:text-neutral-200'
                             }`}
                           >
                             {orc.autorizadoFornecedor ? (
-                              <CheckSquare className="h-4 w-4" />
+                              <CheckSquare className="h-3.5 w-3.5" />
                             ) : (
-                              <Square className="h-4 w-4" />
+                              <Square className="h-3.5 w-3.5" />
                             )}
                           </button>
                         </td>
 
-                        <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
+                        <td className="py-1.5 pl-2.5 pr-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1">
                             <button
                               type="button"
                               onClick={() => handleStartInlineEdit(orc)}
-                              className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
                                 isInlineEditing
                                   ? 'border-red-700 bg-red-700 text-white'
                                   : 'border-slate-300 bg-slate-200/70 text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700'
@@ -557,12 +582,12 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                             >
                               {isInlineEditing ? (
                                 <>
-                                  <X className="h-3.5 w-3.5" />
+                                  <X className="h-3 w-3" />
                                   <span>Fechar</span>
                                 </>
                               ) : (
                                 <>
-                                  <Pencil className="h-3.5 w-3.5" />
+                                  <Pencil className="h-3 w-3" />
                                   <span>Editar</span>
                                 </>
                               )}
@@ -574,7 +599,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                   onDeleteOrcamento(orc.id);
                                   setConfirmDeleteId(null);
                                 }}
-                                className="rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+                                className="rounded-md bg-red-600 px-2 py-1 text-[11px] font-medium text-white hover:bg-red-700"
                               >
                                 Confirmar
                               </button>
@@ -583,9 +608,9 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                 type="button"
                                 onClick={() => setConfirmDeleteId(orc.id)}
                                 aria-label="Excluir orçamento"
-                                className="rounded-md border border-slate-300 bg-slate-200/70 p-1.5 text-slate-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
+                                className="rounded-md border border-slate-300 bg-slate-200/70 p-1 text-slate-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
                               >
-                                <Trash2 className="h-3.5 w-3.5" />
+                                <Trash2 className="h-3 w-3" />
                               </button>
                             )}
                           </div>
@@ -594,7 +619,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
 
                       {isInlineEditing && (
                         <tr className="bg-slate-200/70 dark:bg-neutral-800/70">
-                          <td colSpan={9} className="p-5">
+                          <td colSpan={10} className="p-5">
                             <div className="space-y-4 rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-700 dark:bg-neutral-900 p-4">
                               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-300 dark:border-neutral-800 pb-3">
                                 <span className="text-xs font-semibold text-slate-900 dark:text-neutral-100">
@@ -778,11 +803,69 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
             </table>
           </div>
         )}
+
+        <TablePagination
+          totalItems={pagination.totalItems}
+          startIndex={pagination.startIndex}
+          endIndex={pagination.endIndex}
+          currentPage={pagination.currentPage}
+          totalPages={pagination.totalPages}
+          pageSize={pagination.pageSize}
+          onChangePage={pagination.setCurrentPage}
+          onChangePageSize={pagination.setPageSize}
+          label="orçamentos"
+        />
       </section>
 
-      <ModuleHistoryPanel
-        title="Orçamentos"
-        entries={db.historico.filter((h) => h.module === 'orcamentos')}
+      <RecordPreviewModal
+        open={Boolean(previewItem)}
+        onClose={() => setPreviewItem(null)}
+        moduleLabel="Orçamento / Cotação"
+        title={
+          previewItem
+            ? `OS ${previewItem.ordemServico || '—'}${previewItem.cotacaoNumero ? ` · Cot. ${previewItem.cotacaoNumero}` : ''}`
+            : ''
+        }
+        subtitle={previewItem?.fornecedor || 'Fornecedor não informado'}
+        fields={
+          previewItem
+            ? [
+                { label: 'Data', value: formatDateBR(previewItem.data), mono: true },
+                { label: 'Ordem de Serviço', value: previewItem.ordemServico || '—', mono: true },
+                { label: 'Fornecedor', value: previewItem.fornecedor || '—' },
+                { label: 'Cotação Nº', value: previewItem.cotacaoNumero || '—', mono: true },
+                {
+                  label: 'Valor',
+                  value: previewItem.valor ? formatCurrencyBRL(previewItem.valor) : '—',
+                  mono: true,
+                },
+                {
+                  label: 'Enviado por E-mail',
+                  value: previewItem.enviadoEmail ? 'Sim' : 'Pendente',
+                },
+                {
+                  label: 'Autorização Regional',
+                  value: previewItem.autorizadoRegional ? 'Autorizado' : 'Pendente',
+                },
+                {
+                  label: 'Autorização Fornecedor',
+                  value: previewItem.autorizadoFornecedor ? 'Autorizado' : 'Pendente',
+                },
+              ]
+            : []
+        }
+        footerMeta={
+          previewItem && (previewItem.updatedBy || previewItem.createdBy)
+            ? `Última atualização em ${formatDateBR(previewItem.updatedAt)} por ${previewItem.updatedBy || previewItem.createdBy}`
+            : undefined
+        }
+        onEdit={
+          previewItem
+            ? () => {
+                handleStartInlineEdit(previewItem);
+              }
+            : undefined
+        }
       />
     </div>
   );

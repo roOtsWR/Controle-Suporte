@@ -120,17 +120,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-neutral-950 text-white">
-      <div className="flex min-h-16 items-center justify-between bg-red-700 px-4 py-3 text-white">
-        <div className="min-w-0">
-          <span className="block font-display text-sm font-bold leading-snug tracking-tight text-white">
-            CONTROLE SUPORTE ANTARES
+      <div className="relative flex min-h-16 items-center justify-center bg-red-700 px-4 py-3 text-white">
+        <div className="min-w-0 px-7 lg:px-0">
+          <span className="block text-center font-display text-[17px] font-bold leading-snug tracking-wide text-white">
+            CONTROLE SUPORTE
           </span>
         </div>
         <button
           type="button"
           onClick={onCloseMobile}
           aria-label="Fechar menu"
-          className="rounded-md p-1.5 text-red-100 hover:bg-red-800 hover:text-white lg:hidden shrink-0"
+          className="absolute right-3 rounded-md p-1.5 text-red-100 hover:bg-red-800 hover:text-white lg:hidden shrink-0"
         >
           <X className="h-5 w-5" />
         </button>
