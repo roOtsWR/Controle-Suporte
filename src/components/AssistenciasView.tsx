@@ -450,7 +450,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
             aria-expanded={showHelp}
             className={`inline-flex items-center gap-1.5 self-start sm:self-center rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
               showHelp
-                ? 'border-red-300 bg-red-50/80 text-red-800 hover:bg-red-100/80 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-200 dark:hover:bg-red-950/60'
+                ? 'border-salta-300 bg-salta-50/80 text-salta-800 hover:bg-salta-100/80 dark:border-salta-800/60 dark:bg-salta-950/40 dark:text-salta-200 dark:hover:bg-salta-950/60'
                 : 'border-slate-300 bg-slate-200/70 text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700'
             }`}
           >
@@ -468,7 +468,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
           <div className="border-b border-slate-300 bg-slate-200/45 dark:border-neutral-800 dark:bg-neutral-950/70 px-6 py-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <HelpCircle className="h-4 w-4 text-red-700 dark:text-red-400 shrink-0" />
+                <HelpCircle className="h-4 w-4 text-salta-700 dark:text-salta-400 shrink-0" />
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-800 dark:text-neutral-200">
                   Ajuda — Coleta, Carro com o Marketing e Equipamentos por Empresa
                 </h3>
@@ -497,7 +497,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                     key={item.empresa}
                     className={`rounded-lg border p-3.5 transition-colors ${item.cardTone} ${
                       isSelected
-                        ? 'ring-2 ring-red-500/35 border-red-400 dark:border-red-700/80 dark:ring-red-500/25'
+                        ? 'ring-2 ring-salta-500/35 border-salta-500 dark:border-salta-700/80 dark:ring-salta-500/25'
                         : ''
                     }`}
                   >
@@ -522,7 +522,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                           {item.empresa}
                         </span>
                         {isSelected && (
-                          <span className="text-[11px] font-medium text-red-700 dark:text-red-300">
+                          <span className="text-[11px] font-medium text-salta-700 dark:text-salta-300">
                             · Selecionada
                           </span>
                         )}
@@ -713,7 +713,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                 onChange={(e) =>
                   setForm((prev) => ({ ...prev, assistenciaTecnica: e.target.value }))
                 }
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-salta-700 focus:outline-none focus:ring-2 focus:ring-salta-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
               >
                 <option value="">Selecione a assistência...</option>
                 {ASSISTENCIAS_TECNICAS_LIST.map((nome) => (
@@ -899,7 +899,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-5 py-2 text-sm font-medium text-white hover:bg-red-800 transition-colors disabled:opacity-60 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-salta-700 px-5 py-2 text-sm font-medium text-white hover:bg-salta-800 transition-colors disabled:opacity-60 whitespace-nowrap"
               >
                 {editingAssistencia ? (
                   <>
@@ -944,7 +944,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                   onClick={() => setSituacaoFilter(tab.id)}
                   className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
                     situacaoFilter === tab.id
-                      ? 'bg-red-700 text-white shadow-xs'
+                      ? 'bg-salta-700 text-white shadow-xs'
                       : 'text-slate-700 hover:text-slate-900 dark:text-neutral-300 dark:hover:text-white'
                   }`}
                 >
@@ -960,7 +960,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Pesquisar assistência, OS..."
-                className="w-52 rounded-lg border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                className="w-52 rounded-lg border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
           </div>
@@ -1008,7 +1008,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                       <tr
                         className={`transition-colors ${
                           isInlineEditing || editingAssistencia?.id === item.id
-                            ? 'bg-red-100/50 dark:bg-red-950/30'
+                            ? 'bg-salta-100/50 dark:bg-salta-950/30'
                             : 'hover:bg-slate-200/50 dark:hover:bg-neutral-800/60'
                         }`}
                       >
@@ -1018,7 +1018,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                             onClick={() => setPreviewItem(item)}
                             title="Visualização rápida"
                             aria-label="Visualizar assistência"
-                            className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-slate-200/70 p-1 text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
+                            className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-slate-200/70 p-1 text-slate-700 hover:border-salta-300 hover:bg-salta-50 hover:text-salta-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-salta-800 dark:hover:bg-salta-950/60 dark:hover:text-salta-300"
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </button>
@@ -1126,7 +1126,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                               onClick={() => handleStartInlineEdit(item)}
                               className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
                                 isInlineEditing
-                                  ? 'border-red-700 bg-red-700 text-white'
+                                  ? 'border-salta-700 bg-salta-700 text-white'
                                   : 'border-slate-300 bg-slate-200/70 text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700'
                               }`}
                             >
@@ -1154,7 +1154,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onSendToSaida(item.patrimonio || item.numeroSerie || '')}
-                              title="Enviar para Saída de Material"
+                              title="Enviar para Saída de Equipamentos"
                               className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-100/70 px-2 py-1 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
                             >
                               <ArrowUpFromLine className="h-3 w-3" />
@@ -1220,7 +1220,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                                         patrimonio: e.target.value,
                                       }))
                                     }
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                   />
                                 </div>
                                 <div>
@@ -1238,7 +1238,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                                       }))
                                     }
                                     placeholder="Ex: SN-ABC12345"
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
                                   />
                                 </div>
                                 <div>
@@ -1254,7 +1254,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                                         equipamento: e.target.value,
                                       }))
                                     }
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                   />
                                 </div>
                                 <div>
@@ -1270,7 +1270,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                                         unidade: e.target.value,
                                       }))
                                     }
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                   />
                                 </div>
                                 <div>
@@ -1286,7 +1286,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                                         setor: e.target.value,
                                       }))
                                     }
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                   />
                                 </div>
                               </div>
@@ -1304,7 +1304,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                                         assistenciaTecnica: e.target.value,
                                       }))
                                     }
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                   >
                                     <option value="">Selecione...</option>
                                     {ASSISTENCIAS_TECNICAS_LIST.map((nome) => (
@@ -1328,7 +1328,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                                       }))
                                     }
                                     placeholder="Ex: OS-88412"
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
                                   />
                                 </div>
                                 <div>
@@ -1345,7 +1345,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                                       }))
                                     }
                                     placeholder="Ex: 450,00"
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
                                   />
                                 </div>
                                 <div>
@@ -1361,7 +1361,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                                         dataEnvio: e.target.value,
                                       }))
                                     }
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                   />
                                 </div>
                               </div>
@@ -1380,7 +1380,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                                         dataAutorizacao: e.target.value,
                                       }))
                                     }
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                   />
                                 </div>
                                 <div>
@@ -1396,7 +1396,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                                         dataRecebimento: e.target.value,
                                       }))
                                     }
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                   />
                                 </div>
                                 <div>
@@ -1411,7 +1411,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                                         situacaoConserto: e.target.value as SituacaoConserto,
                                       }))
                                     }
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                   >
                                     <option value="Pendente">Pendente</option>
                                     <option value="Conserto realizado">Conserto realizado</option>
@@ -1430,7 +1430,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                                         situacaoServico: e.target.value as SituacaoServico,
                                       }))
                                     }
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                   >
                                     <option value="Na autorizada">Na autorizada</option>
                                     <option value="Recebido">Recebido</option>
@@ -1452,7 +1452,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                                         descricao: e.target.value,
                                       }))
                                     }
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                   />
                                 </div>
                                 <div>
@@ -1469,7 +1469,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                                       }))
                                     }
                                     placeholder="Diagnóstico técnico, peças trocadas ou laudo..."
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
                                   />
                                 </div>
                               </div>
@@ -1490,7 +1490,7 @@ export const AssistenciasView: React.FC<AssistenciasViewProps> = ({
                                   type="button"
                                   disabled={inlineSaving}
                                   onClick={() => void handleSaveInlineEdit(item.id)}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-red-700 px-4 py-1.5 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-60"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-salta-700 px-4 py-1.5 text-xs font-medium text-white hover:bg-salta-800 disabled:opacity-60"
                                 >
                                   <Check className="h-3.5 w-3.5" />
                                   <span>{inlineSaving ? 'Salvando...' : 'Salvar Alterações'}</span>

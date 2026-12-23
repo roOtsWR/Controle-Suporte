@@ -405,7 +405,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                 htmlFor="saida-patrimonio"
                 className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
-                Patrimônio (Busca Auto) {!form.numeroSerie.trim() && <span className="text-red-700">*</span>}
+                Patrimônio (Busca Auto) {!form.numeroSerie.trim() && <span className="text-salta-700">*</span>}
               </label>
               <input
                 id="saida-patrimonio"
@@ -414,7 +414,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                 value={form.patrimonio}
                 onChange={(e) => applyPatrimonioLookup(e.target.value)}
                 placeholder="Digite ou selecione..."
-                className="w-full rounded-lg border border-red-300 bg-red-50/30 px-3 py-2 font-mono text-sm font-semibold text-slate-900 focus:border-red-700 focus:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-red-800/70 dark:bg-red-950/20 dark:text-neutral-100 dark:focus:bg-neutral-950 dark:placeholder:text-neutral-500"
+                className="w-full rounded-lg border border-salta-300 bg-salta-50/30 px-3 py-2 font-mono text-sm font-semibold text-slate-900 focus:border-salta-700 focus:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-salta-700/15 dark:border-salta-800/70 dark:bg-salta-950/20 dark:text-neutral-100 dark:focus:bg-neutral-950 dark:placeholder:text-neutral-500"
               />
               <datalist id="patrimonios-entrada-list">
                 {patrimoniosDisponiveis.map(([key, label]) => {
@@ -433,7 +433,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                 htmlFor="saida-numero-serie"
                 className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
-                Número de Série {!form.patrimonio.trim() && <span className="text-red-700">*</span>}
+                Número de Série {!form.patrimonio.trim() && <span className="text-salta-700">*</span>}
               </label>
               <input
                 id="saida-numero-serie"
@@ -443,7 +443,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                 value={form.numeroSerie}
                 onChange={(e) => applySerialLookup(e.target.value)}
                 placeholder="Ex: SN 4A438ZL4I"
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm font-semibold text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm font-semibold text-slate-900 focus:border-salta-700 focus:outline-none focus:ring-2 focus:ring-salta-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
               <datalist id="seriais-entrada-list">
                 {seriaisDisponiveis.map(([key, label]) => {
@@ -467,7 +467,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                 value={form.unidade}
                 onChange={(e) => setForm((prev) => ({ ...prev, unidade: e.target.value }))}
                 placeholder="Auto-preenchido pela entrada"
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:bg-slate-50 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:focus:bg-neutral-950 dark:placeholder:text-neutral-500"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-salta-700 focus:bg-slate-50 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:focus:bg-neutral-950 dark:placeholder:text-neutral-500"
               />
             </div>
 
@@ -481,7 +481,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                 value={form.setor}
                 onChange={(e) => setForm((prev) => ({ ...prev, setor: e.target.value }))}
                 placeholder="Auto-preenchido pela entrada"
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:bg-slate-50 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:focus:bg-neutral-950 dark:placeholder:text-neutral-500"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-salta-700 focus:bg-slate-50 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:focus:bg-neutral-950 dark:placeholder:text-neutral-500"
               />
             </div>
 
@@ -498,13 +498,13 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                 value={form.equipamento}
                 onChange={(e) => setForm((prev) => ({ ...prev, equipamento: e.target.value }))}
                 placeholder="Auto-preenchido pela entrada"
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:bg-slate-50 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:focus:bg-neutral-950 dark:placeholder:text-neutral-500"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-salta-700 focus:bg-slate-50 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:focus:bg-neutral-950 dark:placeholder:text-neutral-500"
               />
             </div>
           </div>
 
           {matchedEntradaInfo && (
-            <div className="rounded-lg border border-red-200 bg-red-50/50 dark:border-red-800/70 dark:bg-red-950/35 px-4 py-2.5 text-xs text-red-900 dark:text-red-200 flex flex-wrap gap-x-4 gap-y-1">
+            <div className="rounded-lg border border-salta-200 bg-salta-50/50 dark:border-salta-800/70 dark:bg-salta-950/35 px-4 py-2.5 text-xs text-salta-900 dark:text-salta-200 flex flex-wrap gap-x-4 gap-y-1">
               <span>
                 <strong>Entrada vinculada:</strong> Protocolo {matchedEntradaInfo.protocoloEntrada}
               </span>
@@ -526,7 +526,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
               value={form.descricao}
               onChange={(e) => setForm((prev) => ({ ...prev, descricao: e.target.value }))}
               placeholder="Auto-preenchida pela entrada"
-              className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:bg-slate-50 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:focus:bg-neutral-950 dark:placeholder:text-neutral-500"
+              className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-salta-700 focus:bg-slate-50 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:focus:bg-neutral-950 dark:placeholder:text-neutral-500"
             />
           </div>
 
@@ -546,7 +546,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                   setForm((prev) => ({ ...prev, responsavelConserto: e.target.value }))
                 }
                 placeholder="Ex: Rafael Mendes"
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-salta-700 focus:outline-none focus:ring-2 focus:ring-salta-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
 
@@ -559,7 +559,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                 type="date"
                 value={form.dataSaida}
                 onChange={(e) => setForm((prev) => ({ ...prev, dataSaida: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:border-salta-700 focus:outline-none focus:ring-2 focus:ring-salta-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
               />
             </div>
 
@@ -578,7 +578,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                   setForm((prev) => ({ ...prev, protocoloSaida: e.target.value }))
                 }
                 placeholder="Ex: PS-2026-0001"
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:border-salta-700 focus:outline-none focus:ring-2 focus:ring-salta-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
           </div>
@@ -595,7 +595,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                 setForm((prev) => ({ ...prev, servicoExecutado: e.target.value }))
               }
               placeholder="Descreva detalhadamente o reparo, troca de peça ou manutenção realizada..."
-              className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+              className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-salta-700 focus:outline-none focus:ring-2 focus:ring-salta-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
             />
           </div>
 
@@ -723,7 +723,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Pesquisar em saídas..."
-              className="w-56 rounded-lg border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+              className="w-56 rounded-lg border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
             />
           </div>
         </div>
@@ -758,7 +758,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
                           onClick={() => setPreviewItem(saida)}
                           title="Visualização rápida"
                           aria-label="Visualizar saída"
-                          className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-slate-200/70 p-1 text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
+                          className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-slate-200/70 p-1 text-slate-700 hover:border-salta-300 hover:bg-salta-50 hover:text-salta-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-salta-800 dark:hover:bg-salta-950/60 dark:hover:text-salta-300"
                         >
                           <Eye className="h-3.5 w-3.5" />
                         </button>
@@ -894,7 +894,7 @@ export const SaidaView: React.FC<SaidaViewProps> = ({
       <RecordPreviewModal
         open={Boolean(previewItem)}
         onClose={() => setPreviewItem(null)}
-        moduleLabel="Saída de Material"
+        moduleLabel="Saída de Equipamentos"
         title={previewItem?.protocoloSaida || previewItem?.patrimonio || previewItem?.numeroSerie || ''}
         subtitle={
           previewItem

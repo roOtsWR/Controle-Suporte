@@ -381,7 +381,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('entrada')}
-                className="inline-flex items-center gap-2 rounded-lg bg-red-700 px-4 py-2.5 text-xs font-medium text-white hover:bg-red-800 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-2 rounded-lg bg-salta-700 px-4 py-2.5 text-xs font-medium text-white hover:bg-salta-800 transition-colors whitespace-nowrap"
               >
                 <Package className="h-3.5 w-3.5" />
                 <span>Nova Entrada</span>
@@ -433,7 +433,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClick={() => handleKpiSelect('all')}
           className={`text-left rounded-xl border px-5 py-4 transition-colors ${
             statusFilter === 'all'
-              ? 'border-red-700 bg-white dark:border-red-600 dark:bg-neutral-900'
+              ? 'border-salta-700 bg-white dark:border-salta-600 dark:bg-neutral-900'
               : 'border-slate-300/80 bg-white hover:border-slate-400 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-neutral-600'
           }`}
         >
@@ -852,7 +852,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => setExpandAttention((prev) => !prev)}
-                className="text-xs font-medium text-red-700 dark:text-red-400 hover:underline whitespace-nowrap"
+                className="text-xs font-medium text-salta-700 dark:text-salta-400 hover:underline whitespace-nowrap"
               >
                 {expandAttention
                   ? 'Mostrar apenas os 5 mais antigos'
@@ -940,7 +940,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </div>
                     <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-neutral-800 overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-red-700 dark:bg-red-600"
+                        className="h-full rounded-full bg-salta-700 dark:bg-salta-600"
                         style={{ width: `${Math.max(8, (qtd / maxUnidadeVolume) * 100)}%` }}
                       />
                     </div>
@@ -969,7 +969,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('orcamentos')}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:border-red-300 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-700 dark:hover:text-red-400 transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:border-salta-300 hover:text-salta-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-salta-700 dark:hover:text-salta-400 transition-colors whitespace-nowrap shrink-0"
               >
                 <span>Abrir</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -1046,7 +1046,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setStatusFilter('all')}
-                  className="text-xs font-medium text-red-700 dark:text-red-400 hover:underline whitespace-nowrap mr-1"
+                  className="text-xs font-medium text-salta-700 dark:text-salta-400 hover:underline whitespace-nowrap mr-1"
                 >
                   Limpar filtro ({STATUS_LABELS[statusFilter]})
                 </button>
@@ -1057,7 +1057,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   value={unidadeFilter}
                   onChange={(e) => setUnidadeFilter(e.target.value)}
                   aria-label="Filtrar por unidade"
-                  className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200"
+                  className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200"
                 >
                   <option value="all">Todas as unidades</option>
                   {unidades.map((u) => (
@@ -1075,7 +1075,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   value={quickFilter}
                   onChange={(e) => setQuickFilter(e.target.value)}
                   placeholder="Buscar patrimônio, unidade..."
-                  className="w-52 rounded-lg border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                  className="w-52 rounded-lg border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
                 />
               </div>
             </div>
@@ -1195,7 +1195,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('entrada')}
-                  className="text-xs font-medium text-red-700 dark:text-red-400 hover:underline whitespace-nowrap"
+                  className="text-xs font-medium text-salta-700 dark:text-salta-400 hover:underline whitespace-nowrap"
                 >
                   Ver entradas
                 </button>
@@ -1218,7 +1218,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       </div>
                       <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-neutral-800 overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-red-700 dark:bg-red-600"
+                          className="h-full rounded-full bg-salta-700 dark:bg-salta-600"
                           style={{
                             width: `${Math.max(8, (qtd / Math.max(1, counts.total)) * 100)}%`,
                           }}
@@ -1238,7 +1238,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('devolucao')}
-                  className="text-xs font-medium text-red-700 dark:text-red-400 hover:underline whitespace-nowrap"
+                  className="text-xs font-medium text-salta-700 dark:text-salta-400 hover:underline whitespace-nowrap"
                 >
                   Ver devoluções
                 </button>
@@ -1310,7 +1310,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <div
                         className={`h-full rounded-full ${
                           idx === 0
-                            ? 'bg-red-700 dark:bg-red-600'
+                            ? 'bg-salta-700 dark:bg-salta-600'
                             : 'bg-slate-600 dark:bg-neutral-400'
                         }`}
                         style={{

@@ -120,7 +120,7 @@ export const OrcamentoDocument: React.FC<OrcamentoDocumentProps> = ({ data }) =>
         <div className="flex items-center gap-3 min-w-0">
           <span
             className={`px-3 py-1 text-[13px] font-extrabold tracking-wider uppercase border border-black ${
-              isCompra ? 'bg-red-700 text-white' : 'bg-black text-white'
+              isCompra ? 'bg-salta-700 text-white' : 'bg-black text-white'
             }`}
           >
             {orderLabel}

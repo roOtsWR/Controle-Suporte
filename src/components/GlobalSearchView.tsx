@@ -29,9 +29,9 @@ interface GlobalSearchViewProps {
 type SearchTab = 'registros' | 'historico';
 
 const MODULE_ORDER: { id: HistoryModule; label: string }[] = [
-  { id: 'entrada', label: 'Entrada de Material' },
+  { id: 'entrada', label: 'Entrada de Equipamento' },
   { id: 'devolucao', label: 'Devolução' },
-  { id: 'saida', label: 'Saída de Material' },
+  { id: 'saida', label: 'Saída de Equipamentos' },
   { id: 'protocoloEnvio', label: 'Protocolo de envio' },
   { id: 'assistencias', label: 'Assistências' },
   { id: 'orcamentos', label: 'Orçamentos' },
@@ -58,9 +58,9 @@ const ACTION_STYLES: Record<HistoryAction, string> = {
 };
 
 const MODULE_LABEL_MAP: Record<HistoryModule, string> = {
-  entrada: 'Entrada de Material',
+  entrada: 'Entrada de Equipamento',
   devolucao: 'Devolução',
-  saida: 'Saída de Material',
+  saida: 'Saída de Equipamentos',
   protocoloEnvio: 'Protocolo de envio',
   assistencias: 'Assistências',
   orcamentos: 'Orçamentos',
@@ -117,7 +117,7 @@ function buildSearchPreviewData(match: GlobalSearchMatch, db: AppDatabase) {
     if (rec) {
       const status = getEntradaStatus(rec, db);
       return {
-        moduleLabel: 'Entrada de Material',
+        moduleLabel: 'Entrada de Equipamento',
         title: `${rec.equipamento} · ${formatRecordIdentifier(rec.patrimonio, rec.numeroSerie)}`,
         subtitle: `Protocolo ${rec.protocoloEntrada || '—'} · ${rec.unidade || '—'} (${rec.setor || '—'})`,
         badge: <StatusBadge status={status} compact />,
@@ -207,7 +207,7 @@ function buildSearchPreviewData(match: GlobalSearchMatch, db: AppDatabase) {
     const rec = db.saidas.find((item) => item.id === match.id);
     if (rec) {
       return {
-        moduleLabel: 'Saída de Material',
+        moduleLabel: 'Saída de Equipamentos',
         title: `${rec.equipamento} · ${formatRecordIdentifier(rec.patrimonio, rec.numeroSerie)}`,
         subtitle: `Protocolo ${rec.protocoloSaida || '—'} · ${rec.unidade || '—'} (${rec.setor || '—'})`,
         badge: <StatusBadge status="concluido" compact />,
@@ -527,7 +527,7 @@ export const GlobalSearchView: React.FC<GlobalSearchViewProps> = ({
                 onClick={() => setActiveTab('registros')}
                 className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                   activeTab === 'registros'
-                    ? 'bg-red-700 text-white'
+                    ? 'bg-salta-700 text-white'
                     : 'text-slate-700 hover:text-slate-900 dark:text-neutral-300 dark:hover:text-white'
                 }`}
               >
@@ -542,7 +542,7 @@ export const GlobalSearchView: React.FC<GlobalSearchViewProps> = ({
                 onClick={() => setActiveTab('historico')}
                 className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                   activeTab === 'historico'
-                    ? 'bg-red-700 text-white'
+                    ? 'bg-salta-700 text-white'
                     : 'text-slate-700 hover:text-slate-900 dark:text-neutral-300 dark:hover:text-white'
                 }`}
               >
@@ -568,7 +568,7 @@ export const GlobalSearchView: React.FC<GlobalSearchViewProps> = ({
                     ? 'Digite qualquer termo (ex: PAT-10482, Dell, Prodigital, Secretaria, OS-88412...)'
                     : 'Filtrar alterações (ex: patrimônio, protocolo, colaborador, campo alterado...)'
                 }
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 dark:border-neutral-700 dark:bg-neutral-950 py-2.5 pl-10 pr-10 text-sm text-slate-900 dark:text-neutral-100 placeholder:text-slate-400 dark:placeholder:text-neutral-500 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 dark:border-neutral-700 dark:bg-neutral-950 py-2.5 pl-10 pr-10 text-sm text-slate-900 dark:text-neutral-100 placeholder:text-slate-400 dark:placeholder:text-neutral-500 focus:border-salta-700 focus:outline-none focus:ring-2 focus:ring-salta-700/15"
               />
               {query && (
                 <button
@@ -601,8 +601,8 @@ export const GlobalSearchView: React.FC<GlobalSearchViewProps> = ({
                     onClick={() => setModuleFilter(mod.id)}
                     className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                       active
-                        ? 'bg-red-700 text-white'
-                        : 'bg-slate-200 text-slate-700 hover:bg-red-50 hover:text-red-800 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700 dark:hover:text-white'
+                        ? 'bg-salta-700 text-white'
+                        : 'bg-slate-200 text-slate-700 hover:bg-salta-50 hover:text-salta-800 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700 dark:hover:text-white'
                     }`}
                   >
                     {mod.label}
@@ -687,7 +687,7 @@ export const GlobalSearchView: React.FC<GlobalSearchViewProps> = ({
               >
                 <div className="space-y-1.5 min-w-0">
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-neutral-400">
-                    <span className="font-medium text-red-700 dark:text-red-400">
+                    <span className="font-medium text-salta-700 dark:text-salta-400">
                       {match.moduleLabel}
                     </span>
                     <span aria-hidden="true">·</span>
@@ -726,7 +726,7 @@ export const GlobalSearchView: React.FC<GlobalSearchViewProps> = ({
                     type="button"
                     onClick={() => setPreviewMatch(match)}
                     title="Visualizar detalhes completos antes de editar"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-800 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300 transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:border-salta-300 hover:bg-salta-50 hover:text-salta-800 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:border-salta-800 dark:hover:bg-salta-950/60 dark:hover:text-salta-300 transition-colors whitespace-nowrap"
                   >
                     <Eye className="h-3.5 w-3.5" />
                     <span>Visualizar</span>
@@ -765,7 +765,7 @@ export const GlobalSearchView: React.FC<GlobalSearchViewProps> = ({
             >
               <div className="flex items-center justify-between border-b border-slate-300 dark:border-neutral-800 bg-slate-200/75 dark:bg-neutral-800/80 px-5 py-3">
                 <div className="flex items-center gap-2">
-                  <History className="h-4 w-4 text-red-700 dark:text-red-400 shrink-0" />
+                  <History className="h-4 w-4 text-salta-700 dark:text-salta-400 shrink-0" />
                   <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-neutral-100">
                     {group.label}
                   </h3>

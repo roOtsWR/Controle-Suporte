@@ -35,7 +35,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={onOpenMobileMenu}
           aria-label="Abrir menu lateral"
-          className="rounded-lg border border-slate-300 bg-slate-200/70 p-2 text-slate-700 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 dark:hover:text-white lg:hidden"
+          className="rounded-lg border border-slate-300 bg-slate-200/70 p-2 text-slate-700 hover:bg-salta-50 hover:text-salta-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 dark:hover:text-white lg:hidden"
         >
           <Menu className="h-5 w-5" />
         </button>
@@ -63,7 +63,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             }}
             placeholder="Pesquisar patrimônio, protocolo, OS, unidade, defeito..."
             aria-label="Pesquisar em todos os campos do aplicativo"
-            className="w-full rounded-lg border border-slate-300 bg-slate-200/70 py-2 pl-9 pr-8 text-sm text-slate-900 placeholder:text-slate-500 focus:border-red-700 focus:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:bg-neutral-950"
+            className="w-full rounded-lg border border-slate-300 bg-slate-200/70 py-2 pl-9 pr-8 text-sm text-slate-900 placeholder:text-slate-500 focus:border-salta-700 focus:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-salta-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:bg-neutral-950"
           />
           {globalQuery && (
             <button
@@ -84,9 +84,9 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={onOpenTour}
           title="Abrir tour guiado do sistema"
           aria-label="Como usar o sistema"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-2.5 py-1.5 text-xs font-medium text-slate-800 hover:border-red-300 hover:bg-red-50 hover:text-red-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-700 dark:hover:bg-neutral-700 transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-2.5 py-1.5 text-xs font-medium text-slate-800 hover:border-salta-300 hover:bg-salta-50 hover:text-salta-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-salta-600 dark:hover:bg-neutral-700 transition-colors whitespace-nowrap shrink-0"
         >
-          <HelpCircle className="h-3.5 w-3.5 text-red-700 dark:text-red-400 shrink-0" />
+          <HelpCircle className="h-3.5 w-3.5 text-salta-700 dark:text-salta-400 shrink-0" />
           <span className="hidden sm:inline">Como usar</span>
         </button>
 
@@ -129,7 +129,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={onOpenSearch}
           aria-label="Pesquisa Geral"
-          className="rounded-lg border border-slate-300 bg-slate-200/70 p-2 text-slate-700 hover:bg-red-50 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 md:hidden"
+          className="rounded-lg border border-slate-300 bg-slate-200/70 p-2 text-slate-700 hover:bg-salta-50 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 md:hidden"
         >
           <Search className="h-4 w-4" />
         </button>
@@ -137,7 +137,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={onNewEntrada}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-3.5 py-2 text-sm font-medium text-white hover:bg-red-800 transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-salta-700 px-3.5 py-2 text-sm font-medium text-white hover:bg-salta-800 transition-colors whitespace-nowrap shrink-0"
         >
           <Plus className="h-4 w-4 shrink-0" />
           <span>Nova Entrada</span>

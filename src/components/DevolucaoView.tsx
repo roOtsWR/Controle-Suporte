@@ -411,7 +411,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                 value={form.ano}
                 onChange={(e) => setForm((prev) => ({ ...prev, ano: e.target.value }))}
                 placeholder="2026"
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm tabular-nums text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm tabular-nums text-slate-900 focus:border-salta-700 focus:outline-none focus:ring-2 focus:ring-salta-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
 
@@ -429,7 +429,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                 value={form.mes}
                 onChange={(e) => setForm((prev) => ({ ...prev, mes: e.target.value }))}
                 placeholder="01 a 12 ou nome"
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:border-salta-700 focus:outline-none focus:ring-2 focus:ring-salta-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
               <datalist id="devolucao-meses-opcoes">
                 {MESES_LIST.map((m) => (
@@ -455,7 +455,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                   setForm((prev) => ({ ...prev, protocoloDevolucao: e.target.value }))
                 }
                 placeholder="Ex: PD-2026-0042"
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 focus:border-salta-700 focus:outline-none focus:ring-2 focus:ring-salta-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
 
@@ -464,7 +464,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                 htmlFor="devolucao-patrimonio"
                 className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
-                Patrimônio {!form.numeroSerie.trim() && <span className="text-red-700">*</span>}
+                Patrimônio {!form.numeroSerie.trim() && <span className="text-salta-700">*</span>}
               </label>
               <input
                 id="devolucao-patrimonio"
@@ -472,7 +472,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                 value={form.patrimonio}
                 onChange={(e) => setForm((prev) => ({ ...prev, patrimonio: e.target.value }))}
                 placeholder="Ex: PAT-10482"
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm font-medium text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm font-medium text-slate-900 focus:border-salta-700 focus:outline-none focus:ring-2 focus:ring-salta-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
           </div>
@@ -483,7 +483,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                 htmlFor="devolucao-numero-serie"
                 className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
-                Número de Série {!form.patrimonio.trim() && <span className="text-red-700">*</span>}
+                Número de Série {!form.patrimonio.trim() && <span className="text-salta-700">*</span>}
               </label>
               <input
                 id="devolucao-numero-serie"
@@ -492,7 +492,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                 value={form.numeroSerie}
                 onChange={(e) => setForm((prev) => ({ ...prev, numeroSerie: e.target.value }))}
                 placeholder="Ex: SN 4A438ZL4I"
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm font-medium text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm font-medium text-slate-900 focus:border-salta-700 focus:outline-none focus:ring-2 focus:ring-salta-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
             <div>
@@ -506,7 +506,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                 id="devolucao-equipamento"
                 value={form.equipamento}
                 onChange={(e) => setForm((prev) => ({ ...prev, equipamento: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-salta-700 focus:outline-none focus:ring-2 focus:ring-salta-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
               >
                 <option value="">Selecione o equipamento...</option>
                 {sortedEquipamentos.map((item) => (
@@ -528,7 +528,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                 id="devolucao-unidade"
                 value={form.unidade}
                 onChange={(e) => setForm((prev) => ({ ...prev, unidade: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-salta-700 focus:outline-none focus:ring-2 focus:ring-salta-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
               >
                 <option value="">Selecione a unidade...</option>
                 {unidadeOptions.map((item) => (
@@ -552,7 +552,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                 value={form.setor}
                 onChange={(e) => setForm((prev) => ({ ...prev, setor: e.target.value }))}
                 placeholder="Ex: Secretaria Acadêmica"
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-salta-700 focus:outline-none focus:ring-2 focus:ring-salta-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
           </div>
@@ -571,7 +571,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                 value={form.descricao}
                 onChange={(e) => setForm((prev) => ({ ...prev, descricao: e.target.value }))}
                 placeholder="Modelo, nome, memória, processador, capacidade, número de série..."
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-salta-700 focus:outline-none focus:ring-2 focus:ring-salta-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
 
@@ -588,7 +588,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                 value={form.motivoDevolucao}
                 onChange={(e) => setForm((prev) => ({ ...prev, motivoDevolucao: e.target.value }))}
                 placeholder="Descreva o motivo da devolução informado pela unidade (ex: equipamento ocioso, substituição, encerramento de setor)..."
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-salta-700 focus:outline-none focus:ring-2 focus:ring-salta-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
           </div>
@@ -626,7 +626,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                   onClick={() => setForm((prev) => ({ ...prev, acompanhaAlgo: true }))}
                   className={`rounded-lg px-3.5 py-1.5 text-xs font-medium border transition-colors ${
                     form.acompanhaAlgo
-                      ? 'border-red-700 bg-red-700 text-white'
+                      ? 'border-salta-700 bg-salta-700 text-white'
                       : 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
                   }`}
                 >
@@ -651,7 +651,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                     setForm((prev) => ({ ...prev, acompanhaDescricao: e.target.value }))
                   }
                   placeholder="Ex: Fonte original 65W, cabo de força, controle remoto, mochila..."
-                  className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                  className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-salta-700 focus:outline-none focus:ring-2 focus:ring-salta-700/15 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
                 />
               </div>
             )}
@@ -661,7 +661,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
             <div className="rounded-lg border border-slate-300 bg-slate-200/70 dark:border-neutral-700 dark:bg-neutral-950/70 overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-300 dark:border-neutral-800 px-4 py-3">
                 <div className="flex items-center gap-2">
-                  <Layers className="h-4 w-4 text-red-700 dark:text-red-400 shrink-0" />
+                  <Layers className="h-4 w-4 text-salta-700 dark:text-salta-400 shrink-0" />
                   <span className="text-xs font-semibold text-slate-900 dark:text-neutral-100">
                     Itens adicionados ao protocolo{' '}
                     <span className="font-mono">
@@ -676,7 +676,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                     setPendingItems([]);
                     setErrorMsg('');
                   }}
-                  className="text-xs font-medium text-red-700 dark:text-red-400 hover:underline"
+                  className="text-xs font-medium text-salta-700 dark:text-salta-400 hover:underline"
                 >
                   Limpar lista do protocolo
                 </button>
@@ -697,7 +697,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                           {item.equipamento}
                         </span>
                         <span className="text-slate-400 dark:text-neutral-500">·</span>
-                        <span className="font-mono font-semibold text-red-700 dark:text-red-400">
+                        <span className="font-mono font-semibold text-salta-700 dark:text-salta-400">
                           {formatRecordIdentifier(item.patrimonio, item.numeroSerie)}
                         </span>
                         <span className="text-slate-400 dark:text-neutral-500">·</span>
@@ -778,7 +778,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                     type="button"
                     onClick={handleAddItemToProtocol}
                     disabled={saving}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-sm font-medium text-red-800 hover:bg-red-100 dark:border-red-800/70 dark:bg-red-950/50 dark:text-red-300 dark:hover:bg-red-950 transition-colors disabled:opacity-60 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-salta-300 bg-salta-50 px-4 py-2 text-sm font-medium text-salta-800 hover:bg-salta-100 dark:border-salta-800/70 dark:bg-salta-950/50 dark:text-salta-300 dark:hover:bg-salta-950 transition-colors disabled:opacity-60 whitespace-nowrap"
                   >
                     <Plus className="h-4 w-4" />
                     <span>Adicionar outro item ao protocolo</span>
@@ -789,7 +789,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-5 py-2 text-sm font-medium text-white hover:bg-red-800 transition-colors disabled:opacity-60 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-salta-700 px-5 py-2 text-sm font-medium text-white hover:bg-salta-800 transition-colors disabled:opacity-60 whitespace-nowrap"
               >
                 {editingDevolucao ? (
                   <>
@@ -836,7 +836,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Pesquisar em devoluções..."
-              className="w-56 rounded-lg border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+              className="w-56 rounded-lg border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
             />
           </div>
         </div>
@@ -867,7 +867,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                     key={dev.id}
                     className={`transition-colors ${
                       editingDevolucao?.id === dev.id
-                        ? 'bg-red-100/50 dark:bg-red-950/35'
+                        ? 'bg-salta-100/50 dark:bg-salta-950/35'
                         : 'hover:bg-slate-200/50 dark:hover:bg-neutral-800/60'
                     }`}
                   >
@@ -877,7 +877,7 @@ export const DevolucaoView: React.FC<DevolucaoViewProps> = ({
                         onClick={() => setPreviewItem(dev)}
                         title="Visualização rápida"
                         aria-label="Visualizar devolução"
-                        className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-slate-200/70 p-1 text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
+                        className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-slate-200/70 p-1 text-slate-700 hover:border-salta-300 hover:bg-salta-50 hover:text-salta-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-salta-800 dark:hover:bg-salta-950/60 dark:hover:text-salta-300"
                       >
                         <Eye className="h-3.5 w-3.5" />
                       </button>

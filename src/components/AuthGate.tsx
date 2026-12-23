@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Moon, ShieldCheck, Sun } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 import { ThemeMode } from '../services/theme';
 
 interface AuthGateProps {
@@ -68,16 +68,29 @@ export const AuthGate: React.FC<AuthGateProps> = ({
       </div>
 
       <div className="mx-auto w-full max-w-md space-y-6">
-        <div className="text-center space-y-2.5">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-red-700 text-white shadow-xs">
-            <ShieldCheck className="h-6 w-6" />
-          </div>
+        <div className="text-center space-y-3">
+          <svg
+            width="48"
+            height="48"
+            viewBox="0 0 48 48"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+            className="mx-auto shrink-0 shadow-xs rounded-xl"
+          >
+            <rect width="48" height="48" rx="10" fill="#007875" />
+            <path
+              d="M24 9L11.5 38H17.8L20.3 31.6H27.7L30.2 38H36.5L24 9ZM21.9 26.8L24 20.9L26.1 26.8H21.9Z"
+              fill="#FFFFFF"
+            />
+            <circle cx="24" cy="14" r="1.8" fill="#00E175" />
+          </svg>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-red-700 dark:text-red-400">
+            <p className="text-xs font-semibold tracking-wide text-salta-700 dark:text-salta-400">
               Colégio Antares
             </p>
-            <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-neutral-100 mt-0.5">
-              CONTROLE SUPORTE ANTARES
+            <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-neutral-100 mt-1">
+              Controle de Suporte
             </h1>
           </div>
         </div>
@@ -93,7 +106,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             type="button"
             onClick={() => void handleSignIn()}
             disabled={submitting}
-            className="w-full inline-flex items-center justify-center gap-3 rounded-lg bg-red-700 px-4 py-3 text-sm font-medium text-white hover:bg-red-800 transition-colors disabled:opacity-60 shadow-xs"
+            className="w-full inline-flex items-center justify-center gap-3 rounded-lg bg-salta-700 px-4 py-3 text-sm font-medium text-white hover:bg-salta-800 transition-colors disabled:opacity-60 shadow-xs"
           >
             <svg className="h-4.5 w-4.5 shrink-0 bg-white rounded-full p-0.5" viewBox="0 0 24 24" aria-hidden="true">
               <path
@@ -118,7 +131,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
         </div>
 
         <p className="text-center text-xs text-slate-500 dark:text-neutral-400">
-          Colégio Antares · O acesso ao programa é liberado após autenticação com sua conta Google.
+          Acesso liberado após autenticação com sua conta Google.
         </p>
       </div>
     </div>

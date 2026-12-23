@@ -951,7 +951,7 @@ export default function App() {
     return (
       <div className="min-h-screen bg-slate-200 dark:bg-neutral-950 flex items-center justify-center px-4">
         <div className="text-center space-y-2">
-          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-red-700 border-t-transparent" />
+          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-salta-700 border-t-transparent" />
           <p className="text-xs font-medium text-slate-600 dark:text-neutral-400">
             Conectando ao banco de dados na nuvem...
           </p>
@@ -972,15 +972,15 @@ export default function App() {
         {toast && (
           <div
             role="status"
-            className="no-print fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-lg border border-red-800 bg-red-900 px-4 py-3 text-sm font-medium text-white shadow-lg"
+            className="no-print fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-lg border border-salta-800 bg-salta-900 px-4 py-3 text-sm font-medium text-white shadow-lg"
           >
-            <CheckCircle2 className="h-4 w-4 text-emerald-300 shrink-0" />
+            <CheckCircle2 className="h-4 w-4 text-salta-mint shrink-0" />
             <span>{toast}</span>
             <button
               type="button"
               onClick={() => setToast(null)}
               aria-label="Fechar aviso"
-              className="ml-2 rounded p-0.5 text-red-200 hover:text-white"
+              className="ml-2 rounded p-0.5 text-salta-200 hover:text-white"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -1182,15 +1182,15 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="no-print fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-lg border border-red-800 bg-red-900 px-4 py-3 text-sm font-medium text-white shadow-lg"
+          className="no-print fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-lg border border-salta-800 bg-salta-900 px-4 py-3 text-sm font-medium text-white shadow-lg"
         >
-          <CheckCircle2 className="h-4 w-4 text-emerald-300 shrink-0" />
+          <CheckCircle2 className="h-4 w-4 text-salta-mint shrink-0" />
           <span>{toast}</span>
           <button
             type="button"
             onClick={() => setToast(null)}
             aria-label="Fechar aviso"
-            className="ml-2 rounded p-0.5 text-red-200 hover:text-white"
+            className="ml-2 rounded p-0.5 text-salta-200 hover:text-white"
           >
             <X className="h-3.5 w-3.5" />
           </button>

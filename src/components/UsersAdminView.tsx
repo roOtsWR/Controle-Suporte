@@ -107,7 +107,7 @@ export const UsersAdminView: React.FC<UsersAdminViewProps> = ({
             <span className="text-xs font-medium text-slate-500 dark:text-neutral-400">
               Administradores Master
             </span>
-            <Shield className="h-4 w-4 text-red-700 dark:text-red-400" />
+            <Shield className="h-4 w-4 text-salta-700 dark:text-salta-400" />
           </div>
           <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-slate-900 dark:text-neutral-100">
             {stats.masters}
@@ -178,7 +178,7 @@ export const UsersAdminView: React.FC<UsersAdminViewProps> = ({
                         <div className="flex items-center gap-2">
                           <span>{user.username}</span>
                           {isSelf && (
-                            <span className="text-[11px] font-medium text-red-700 dark:text-red-400">
+                            <span className="text-[11px] font-medium text-salta-700 dark:text-salta-400">
                               (Você)
                             </span>
                           )}
@@ -186,7 +186,7 @@ export const UsersAdminView: React.FC<UsersAdminViewProps> = ({
                       </td>
                       <td className="py-3.5 px-3 whitespace-nowrap">
                         {isMaster ? (
-                          <span className="inline-flex items-center gap-1 rounded-md border border-red-800 bg-red-700 px-2 py-0.5 text-xs font-medium text-white">
+                          <span className="inline-flex items-center gap-1 rounded-md border border-salta-800 bg-salta-700 px-2 py-0.5 text-xs font-medium text-white">
                             <Shield className="h-3 w-3" />
                             <span>Master</span>
                           </span>

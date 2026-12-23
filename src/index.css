@@ -5,6 +5,19 @@
   --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-salta-50: #f0faf8;
+  --color-salta-100: #d9f2ee;
+  --color-salta-200: #b2e4dc;
+  --color-salta-300: #7fd0c4;
+  --color-salta-400: #3eb6a6;
+  --color-salta-500: #009c94;
+  --color-salta-600: #008882;
+  --color-salta-700: #007875;
+  --color-salta-800: #00615f;
+  --color-salta-900: #004c4a;
+  --color-salta-950: #003130;
+  --color-salta-mint: #00e175;
 }
 
 @layer base {

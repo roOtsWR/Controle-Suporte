@@ -623,7 +623,7 @@ export const EtiquetaPimacoPanel: React.FC<EtiquetaPimacoPanelProps> = ({
                     value={pat}
                     onChange={(e) => handlePatChange(e.target.value)}
                     placeholder="Ex: 4750, PAT-41022 ou S/N"
-                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 placeholder:text-slate-400 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
+                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-900 placeholder:text-slate-400 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500 focus:border-salta-700 focus:outline-none focus:ring-2 focus:ring-salta-700/15"
                   />
                   <datalist id="etq-patrimonios-list">
                     {patOptions.map(([key, label]) => (
@@ -666,7 +666,7 @@ export const EtiquetaPimacoPanel: React.FC<EtiquetaPimacoPanelProps> = ({
                       setNome(e.target.value);
                     }}
                     placeholder="Ex: LAB01-PC04 ou All in One LG"
-                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 placeholder:text-slate-400 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
+                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 placeholder:text-slate-400 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500 focus:border-salta-700 focus:outline-none focus:ring-2 focus:ring-salta-700/15"
                   />
                   {matchedCatalog && matchedCatalog.alternativas.length > 1 && (
                     <div className="mt-1 flex flex-wrap items-center gap-1">
@@ -724,7 +724,7 @@ export const EtiquetaPimacoPanel: React.FC<EtiquetaPimacoPanelProps> = ({
                   className={`w-full rounded-lg border px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 dark:text-neutral-100 dark:placeholder:text-neutral-500 focus:outline-none ${
                     hasConfigChanged
                       ? 'border-amber-400 bg-amber-50/70 focus:border-amber-600 dark:border-amber-600 dark:bg-amber-950/30'
-                      : 'border-slate-300 bg-slate-50 focus:border-red-700 dark:border-neutral-700 dark:bg-neutral-950'
+                      : 'border-slate-300 bg-slate-50 focus:border-salta-700 dark:border-neutral-700 dark:bg-neutral-950'
                   }`}
                 />
                 {hasConfigChanged && (
@@ -766,7 +766,7 @@ export const EtiquetaPimacoPanel: React.FC<EtiquetaPimacoPanelProps> = ({
                       setLoc(e.target.value);
                     }}
                     placeholder="Ex: Unidade Barra - Recepção Principal"
-                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500 focus:border-red-700 focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500 focus:border-salta-700 focus:outline-none"
                   />
                 </div>
 
@@ -781,7 +781,7 @@ export const EtiquetaPimacoPanel: React.FC<EtiquetaPimacoPanelProps> = ({
                     id="etq-motivo"
                     value={motivo}
                     onChange={(e) => setMotivo(e.target.value as EtiquetaPrintMotivo)}
-                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 focus:border-red-700 focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 focus:border-salta-700 focus:outline-none"
                   >
                     {MOTIVO_OPTIONS.map((opt) => (
                       <option key={opt} value={opt}>
@@ -804,7 +804,7 @@ export const EtiquetaPimacoPanel: React.FC<EtiquetaPimacoPanelProps> = ({
                     id="etq-sede"
                     value={sede}
                     onChange={(e) => setSede(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-900 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 focus:border-red-700 focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-900 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 focus:border-salta-700 focus:outline-none"
                   >
                     {SEDES_LIST.map((code) => (
                       <option key={code} value={code}>
@@ -828,7 +828,7 @@ export const EtiquetaPimacoPanel: React.FC<EtiquetaPimacoPanelProps> = ({
                     value={data}
                     onChange={(e) => setData(e.target.value)}
                     placeholder="DD/MM/AAAA"
-                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm tabular-nums text-slate-900 placeholder:text-slate-400 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500 focus:border-red-700 focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm tabular-nums text-slate-900 placeholder:text-slate-400 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500 focus:border-salta-700 focus:outline-none"
                   />
                 </div>
 
@@ -846,7 +846,7 @@ export const EtiquetaPimacoPanel: React.FC<EtiquetaPimacoPanelProps> = ({
                     max={300}
                     value={qtd}
                     onChange={(e) => setQtd(Math.max(1, Number(e.target.value) || 1))}
-                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm tabular-nums text-slate-900 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 focus:border-red-700 focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm tabular-nums text-slate-900 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 focus:border-salta-700 focus:outline-none"
                   />
                 </div>
 
@@ -866,7 +866,7 @@ export const EtiquetaPimacoPanel: React.FC<EtiquetaPimacoPanelProps> = ({
                     onChange={(e) =>
                       setInicio(Math.max(1, Math.min(30, Number(e.target.value) || 1)))
                     }
-                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm tabular-nums text-slate-900 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 focus:border-red-700 focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-sm tabular-nums text-slate-900 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 focus:border-salta-700 focus:outline-none"
                   />
                 </div>
               </div>
@@ -875,7 +875,7 @@ export const EtiquetaPimacoPanel: React.FC<EtiquetaPimacoPanelProps> = ({
                 <button
                   type="button"
                   onClick={handleAddOrUpdate}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-4 py-2 text-xs font-medium text-white hover:bg-red-800 transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-salta-700 px-4 py-2 text-xs font-medium text-white hover:bg-salta-800 transition-colors whitespace-nowrap"
                 >
                   {editingIndex >= 0 ? (
                     <>
@@ -1002,7 +1002,7 @@ export const EtiquetaPimacoPanel: React.FC<EtiquetaPimacoPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => setConfirmClear(true)}
-                      className="text-xs font-medium text-red-700 dark:text-red-400 hover:underline"
+                      className="text-xs font-medium text-salta-700 dark:text-salta-400 hover:underline"
                     >
                       Esvaziar lista
                     </button>
@@ -1093,14 +1093,14 @@ export const EtiquetaPimacoPanel: React.FC<EtiquetaPimacoPanelProps> = ({
                 onClick={() => void handlePreviewPdf()}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-4 py-2 text-xs font-medium text-slate-800 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 transition-colors whitespace-nowrap disabled:opacity-60"
               >
-                <Eye className="h-4 w-4 text-red-700 dark:text-red-400" />
+                <Eye className="h-4 w-4 text-salta-700 dark:text-salta-400" />
                 <span>Visualizar / Imprimir PDF</span>
               </button>
               <button
                 type="button"
                 disabled={loggingPrint}
                 onClick={() => void handleDownloadPdf()}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-4 py-2 text-xs font-medium text-white hover:bg-red-800 transition-colors whitespace-nowrap disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-salta-700 px-4 py-2 text-xs font-medium text-white hover:bg-salta-800 transition-colors whitespace-nowrap disabled:opacity-60"
               >
                 <Download className="h-4 w-4" />
                 <span>Salvar PDF (etiquetas.pdf)</span>
@@ -1153,7 +1153,7 @@ export const EtiquetaPimacoPanel: React.FC<EtiquetaPimacoPanelProps> = ({
                 value={logSearch}
                 onChange={(e) => setLogSearch(e.target.value)}
                 placeholder="Buscar computador, pat., local..."
-                className="w-56 rounded-lg border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                className="w-56 rounded-lg border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
           </div>
@@ -1212,7 +1212,7 @@ export const EtiquetaPimacoPanel: React.FC<EtiquetaPimacoPanelProps> = ({
                               title={`Este computador possui ${totalForComputer} impressões registradas`}
                               className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
                                 totalForComputer >= 3
-                                  ? 'bg-red-100 text-red-800 dark:bg-red-950/70 dark:text-red-300'
+                                  ? 'bg-salta-100 text-salta-800 dark:bg-salta-950/70 dark:text-salta-300'
                                   : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
                               }`}
                             >
@@ -1332,7 +1332,7 @@ export const EtiquetaPimacoPanel: React.FC<EtiquetaPimacoPanelProps> = ({
                 <a
                   href={previewPdfUrl}
                   download="etiquetas_pimaco_6180.pdf"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-800"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-salta-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-salta-800"
                 >
                   <Printer className="h-3.5 w-3.5" />
                   <span>Baixar PDF</span>

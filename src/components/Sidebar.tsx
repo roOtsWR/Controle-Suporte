@@ -66,7 +66,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
     {
       id: 'entrada',
-      label: 'Entrada de Material',
+      label: 'Entrada de Equipamento',
       icon: <ArrowDownToLine className="h-4 w-4 shrink-0" />,
       count: pendentesCount > 0 ? pendentesCount : undefined,
     },
@@ -84,7 +84,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
     {
       id: 'saida',
-      label: 'Saída de Material',
+      label: 'Saída de Equipamentos',
       icon: <ArrowUpFromLine className="h-4 w-4 shrink-0" />,
       count: db.saidas.length > 0 ? db.saidas.length : undefined,
     },
@@ -124,7 +124,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-neutral-950 text-white">
-      <div className="relative flex min-h-16 items-center justify-center bg-red-700 px-4 py-3 text-white">
+      <div className="relative flex min-h-16 items-center justify-center bg-salta-700 px-4 py-3 text-white">
         <div className="min-w-0 px-7 lg:px-0">
           <span className="block text-center font-display text-[17px] font-bold leading-snug tracking-wide text-white">
             CONTROLE SUPORTE
@@ -134,7 +134,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           type="button"
           onClick={onCloseMobile}
           aria-label="Fechar menu"
-          className="absolute right-3 rounded-md p-1.5 text-red-100 hover:bg-red-800 hover:text-white lg:hidden shrink-0"
+          className="absolute right-3 rounded-md p-1.5 text-salta-100 hover:bg-salta-800 hover:text-white lg:hidden shrink-0"
         >
           <X className="h-5 w-5" />
         </button>
@@ -150,7 +150,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={() => handleNavClick(item.id)}
               className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
                 isActive
-                  ? 'bg-red-700 text-white shadow-xs'
+                  ? 'bg-salta-700 text-white shadow-xs'
                   : 'text-white hover:bg-neutral-800 hover:text-white'
               }`}
             >
@@ -161,7 +161,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {item.count !== undefined && (
                 <span
                   className={`ml-2 font-mono text-xs tabular-nums ${
-                    isActive ? 'text-red-100' : 'text-neutral-300'
+                    isActive ? 'text-salta-100' : 'text-neutral-300'
                   }`}
                 >
                   {item.count}
@@ -177,33 +177,33 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {currentUser.role === 'master' && (
           <>
             <div className="flex items-center gap-1.5 px-1 text-xs font-medium text-neutral-300">
-              <FileSpreadsheet className="h-3.5 w-3.5 text-red-500 shrink-0" />
+              <FileSpreadsheet className="h-3.5 w-3.5 text-salta-400 shrink-0" />
               <span>Planilha & Backup Local</span>
             </div>
             <div className="grid grid-cols-1 gap-1.5">
               <button
                 type="button"
                 onClick={onExportCSV}
-                className="flex items-center gap-2 rounded-md border border-neutral-800 bg-neutral-900 px-3 py-2 text-xs font-medium text-white hover:border-red-700 hover:bg-neutral-800 transition-colors whitespace-nowrap"
+                className="flex items-center gap-2 rounded-md border border-neutral-800 bg-neutral-900 px-3 py-2 text-xs font-medium text-white hover:border-salta-500 hover:bg-neutral-800 transition-colors whitespace-nowrap"
               >
-                <FileSpreadsheet className="h-3.5 w-3.5 text-red-500 shrink-0" />
+                <FileSpreadsheet className="h-3.5 w-3.5 text-salta-400 shrink-0" />
                 <span>Entradas / Devoluções (CSV)</span>
               </button>
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
                   onClick={onExportOrcamentosCSV}
-                  className="flex items-center justify-center gap-1 rounded-md border border-neutral-800 bg-neutral-900 px-2 py-2 text-[11px] font-medium text-white hover:border-red-700 hover:bg-neutral-800 transition-colors whitespace-nowrap"
+                  className="flex items-center justify-center gap-1 rounded-md border border-neutral-800 bg-neutral-900 px-2 py-2 text-[11px] font-medium text-white hover:border-salta-500 hover:bg-neutral-800 transition-colors whitespace-nowrap"
                 >
-                  <FileSpreadsheet className="h-3 w-3 text-red-500 shrink-0" />
+                  <FileSpreadsheet className="h-3 w-3 text-salta-400 shrink-0" />
                   <span>Orçamentos</span>
                 </button>
                 <button
                   type="button"
                   onClick={onExportAssistenciasCSV}
-                  className="flex items-center justify-center gap-1 rounded-md border border-neutral-800 bg-neutral-900 px-2 py-2 text-[11px] font-medium text-white hover:border-red-700 hover:bg-neutral-800 transition-colors whitespace-nowrap"
+                  className="flex items-center justify-center gap-1 rounded-md border border-neutral-800 bg-neutral-900 px-2 py-2 text-[11px] font-medium text-white hover:border-salta-500 hover:bg-neutral-800 transition-colors whitespace-nowrap"
                 >
-                  <FileSpreadsheet className="h-3 w-3 text-red-500 shrink-0" />
+                  <FileSpreadsheet className="h-3 w-3 text-salta-400 shrink-0" />
                   <span>Assistências</span>
                 </button>
               </div>
@@ -211,15 +211,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <button
                   type="button"
                   onClick={onExportJSON}
-                  className="flex items-center justify-center gap-1.5 rounded-md border border-neutral-800 bg-neutral-900 px-2.5 py-2 text-xs font-medium text-white hover:border-red-700 hover:bg-neutral-800 transition-colors whitespace-nowrap"
+                  className="flex items-center justify-center gap-1.5 rounded-md border border-neutral-800 bg-neutral-900 px-2.5 py-2 text-xs font-medium text-white hover:border-salta-500 hover:bg-neutral-800 transition-colors whitespace-nowrap"
                 >
-                  <Download className="h-3.5 w-3.5 text-red-500 shrink-0" />
+                  <Download className="h-3.5 w-3.5 text-salta-400 shrink-0" />
                   <span>Baixar JSON</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex items-center justify-center gap-1.5 rounded-md border border-neutral-800 bg-neutral-900 px-2.5 py-2 text-xs font-medium text-white hover:border-red-700 hover:bg-neutral-800 transition-colors whitespace-nowrap"
+                  className="flex items-center justify-center gap-1.5 rounded-md border border-neutral-800 bg-neutral-900 px-2.5 py-2 text-xs font-medium text-white hover:border-salta-500 hover:bg-neutral-800 transition-colors whitespace-nowrap"
                 >
                   <Upload className="h-3.5 w-3.5 text-neutral-300 shrink-0" />
                   <span>Restaurar</span>
@@ -250,7 +250,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-white truncate">
               {currentUser.role === 'master' && (
-                <Shield className="h-3.5 w-3.5 text-red-500 shrink-0" />
+                <Shield className="h-3.5 w-3.5 text-salta-400 shrink-0" />
               )}
               <span className="truncate">{currentUser.username}</span>
             </div>

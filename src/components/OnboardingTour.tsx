@@ -54,7 +54,7 @@ function buildTourSteps(isMaster: boolean): TourStep[] {
         'Use o menu lateral para navegar entre as telas ou clique em "Próximo" abaixo — o tour muda automaticamente de tela para você conhecer cada campo na prática.',
       fields: [
         {
-          name: '1. Entrada de Material',
+          name: '1. Entrada de Equipamento',
           desc: 'Primeiro passo quando um equipamento chega para manutenção ou avaliação.',
         },
         {
@@ -62,7 +62,7 @@ function buildTourSteps(isMaster: boolean): TourStep[] {
           desc: 'Use quando o aparelho precisar ir para autorizada externa e aguardar aprovação de valor.',
         },
         {
-          name: '3. Saída de Material e Etiqueta',
+          name: '3. Saída de Equipamentos e Etiqueta',
           desc: 'Baixa final quando o conserto termina, com geração de etiqueta Pimaco 6180.',
         },
         {
@@ -104,7 +104,7 @@ function buildTourSteps(isMaster: boolean): TourStep[] {
       id: 'entrada',
       shortLabel: 'Entrada',
       section: 'entrada',
-      title: 'Entrada de Material',
+      title: 'Entrada de Equipamento',
       purpose:
         'Registrar equipamentos enviados pelas unidades para conserto, troca de peças ou análise técnica no suporte.',
       howItWorks:
@@ -207,7 +207,7 @@ function buildTourSteps(isMaster: boolean): TourStep[] {
       id: 'saida',
       shortLabel: 'Saída / Etiqueta',
       section: 'saida',
-      title: 'Saída de Material e Etiqueta Pimaco',
+      title: 'Saída de Equipamentos e Etiqueta Pimaco',
       purpose:
         'Concluir o atendimento quando o equipamento é liberado para voltar à unidade e imprimir etiquetas físicas de identificação.',
       howItWorks:
@@ -327,23 +327,23 @@ function buildTourSteps(isMaster: boolean): TourStep[] {
 function getStepIcon(id: string): React.ReactNode {
   switch (id) {
     case 'overview':
-      return <Compass className="h-4 w-4 text-red-700 dark:text-red-400 shrink-0" />;
+      return <Compass className="h-4 w-4 text-salta-700 dark:text-salta-400 shrink-0" />;
     case 'dashboard':
-      return <LayoutDashboard className="h-4 w-4 text-red-700 dark:text-red-400 shrink-0" />;
+      return <LayoutDashboard className="h-4 w-4 text-salta-700 dark:text-salta-400 shrink-0" />;
     case 'entrada':
-      return <ArrowDownToLine className="h-4 w-4 text-red-700 dark:text-red-400 shrink-0" />;
+      return <ArrowDownToLine className="h-4 w-4 text-salta-700 dark:text-salta-400 shrink-0" />;
     case 'devolucao':
-      return <Undo2 className="h-4 w-4 text-red-700 dark:text-red-400 shrink-0" />;
+      return <Undo2 className="h-4 w-4 text-salta-700 dark:text-salta-400 shrink-0" />;
     case 'assistencias':
-      return <Wrench className="h-4 w-4 text-red-700 dark:text-red-400 shrink-0" />;
+      return <Wrench className="h-4 w-4 text-salta-700 dark:text-salta-400 shrink-0" />;
     case 'orcamentos':
-      return <Calculator className="h-4 w-4 text-red-700 dark:text-red-400 shrink-0" />;
+      return <Calculator className="h-4 w-4 text-salta-700 dark:text-salta-400 shrink-0" />;
     case 'saida':
-      return <ArrowUpFromLine className="h-4 w-4 text-red-700 dark:text-red-400 shrink-0" />;
+      return <ArrowUpFromLine className="h-4 w-4 text-salta-700 dark:text-salta-400 shrink-0" />;
     case 'protocoloEnvio':
-      return <FileText className="h-4 w-4 text-red-700 dark:text-red-400 shrink-0" />;
+      return <FileText className="h-4 w-4 text-salta-700 dark:text-salta-400 shrink-0" />;
     default:
-      return <Search className="h-4 w-4 text-red-700 dark:text-red-400 shrink-0" />;
+      return <Search className="h-4 w-4 text-salta-700 dark:text-salta-400 shrink-0" />;
   }
 }
 
@@ -435,7 +435,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
           type="button"
           onClick={() => setMinimized(false)}
           aria-label="Expandir tour"
-          className="inline-flex items-center gap-1 rounded-lg bg-red-700 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-red-800 transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1 rounded-lg bg-salta-700 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-salta-800 transition-colors whitespace-nowrap shrink-0"
         >
           <Maximize2 className="h-3.5 w-3.5" />
           <span>Expandir</span>
@@ -463,7 +463,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
       <div className="flex items-start justify-between gap-3 border-b border-slate-300 dark:border-neutral-800 px-4 py-3.5 sm:px-5">
         <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-neutral-400">
-            <BookOpen className="h-3.5 w-3.5 text-red-700 dark:text-red-400 shrink-0" />
+            <BookOpen className="h-3.5 w-3.5 text-salta-700 dark:text-salta-400 shrink-0" />
             <span className="font-mono tabular-nums">
               Passo {safeIndex + 1} de {steps.length} · Guia do Sistema
             </span>
@@ -494,7 +494,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
             onClick={onClose}
             title="Fechar tour"
             aria-label="Fechar tour"
-            className="rounded-lg border border-slate-300 bg-slate-200/70 p-1.5 text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:border-red-700 dark:hover:bg-red-950/60 dark:hover:text-red-300 transition-colors"
+            className="rounded-lg border border-slate-300 bg-slate-200/70 p-1.5 text-slate-700 hover:border-salta-300 hover:bg-salta-50 hover:text-salta-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:border-salta-700 dark:hover:bg-salta-950/60 dark:hover:text-salta-300 transition-colors"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -514,7 +514,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
                 onClick={() => goToStep(idx)}
                 className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                   isActive
-                    ? 'bg-red-700 text-white'
+                    ? 'bg-salta-700 text-white'
                     : isDone
                       ? 'bg-slate-200 text-slate-800 hover:bg-slate-300 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700'
                       : 'text-slate-600 hover:bg-slate-200 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'
@@ -532,7 +532,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
       <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5 space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="rounded-lg border border-slate-300 bg-white dark:border-neutral-800 dark:bg-neutral-950 p-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-red-700 dark:text-red-400 mb-1">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-salta-700 dark:text-salta-400 mb-1">
               Para que serve
             </p>
             <p className="text-xs leading-relaxed text-slate-700 dark:text-neutral-300">
@@ -600,7 +600,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-red-800 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-salta-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-salta-800 transition-colors whitespace-nowrap shrink-0"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
               <span>Concluir Tour</span>
@@ -609,7 +609,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
             <button
               type="button"
               onClick={() => goToStep(safeIndex + 1)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-red-800 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-salta-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-salta-800 transition-colors whitespace-nowrap shrink-0"
             >
               <span>Próximo</span>
               <ArrowRight className="h-3.5 w-3.5" />

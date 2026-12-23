@@ -115,7 +115,7 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
             value={pageSize}
             onChange={(e) => onChangePageSize(Number(e.target.value) as PageSizeOption)}
             aria-label="Quantidade de registros por página"
-            className="rounded-md border border-slate-300 bg-slate-50 px-2 py-1 font-mono text-xs font-medium text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+            className="rounded-md border border-slate-300 bg-slate-50 px-2 py-1 font-mono text-xs font-medium text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
           >
             {PAGE_SIZE_OPTIONS.map((opt) => (
               <option key={opt} value={opt}>

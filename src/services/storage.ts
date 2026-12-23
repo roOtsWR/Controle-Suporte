@@ -289,7 +289,7 @@ export function searchAllDatabase(db: AppDatabase, rawQuery: string): GlobalSear
       results.push({
         id: entrada.id,
         module: 'entrada',
-        moduleLabel: 'Entrada de Material',
+        moduleLabel: 'Entrada de Equipamento',
         title: `${entrada.equipamento} · ${idLabel}`,
         subtitle: `Protocolo ${entrada.protocoloEntrada} · ${entrada.unidade} (${entrada.setor})`,
         patrimonio: entrada.patrimonio || entrada.numeroSerie || '',
@@ -356,7 +356,7 @@ export function searchAllDatabase(db: AppDatabase, rawQuery: string): GlobalSear
       results.push({
         id: saida.id,
         module: 'saida',
-        moduleLabel: 'Saída de Material',
+        moduleLabel: 'Saída de Equipamentos',
         title: `${saida.equipamento} · ${idLabel}`,
         subtitle: `Protocolo Saída ${saida.protocoloSaida} · Resp.: ${saida.responsavelConserto}`,
         patrimonio: saida.patrimonio || saida.numeroSerie || '',

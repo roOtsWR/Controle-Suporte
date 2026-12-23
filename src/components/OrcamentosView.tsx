@@ -1125,7 +1125,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                 }
                 className={`rounded-md px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                   form.tipoOrdem === 'Ordem de Compra'
-                    ? 'bg-red-700 text-white'
+                    ? 'bg-salta-700 text-white'
                     : 'text-slate-600 hover:text-slate-900 dark:text-neutral-300 dark:hover:text-white'
                 }`}
               >
@@ -1141,7 +1141,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                 htmlFor="orc-data"
                 className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1.5"
               >
-                Data <span className="text-red-700">*</span>
+                Data <span className="text-salta-700">*</span>
               </label>
               <input
                 id="orc-data"
@@ -1534,7 +1534,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                   htmlFor="orc-valor"
                   className="block text-xs font-medium text-slate-700 dark:text-neutral-300 mb-1"
                 >
-                  Valor Total (R$) <span className="text-red-700">*</span>
+                  Valor Total (R$) <span className="text-salta-700">*</span>
                 </label>
                 <input
                   id="orc-valor"
@@ -1569,42 +1569,42 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                   </div>
                 </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <label className="flex items-center gap-2.5 rounded-lg border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 px-3.5 py-2.5 cursor-pointer hover:border-red-300 dark:hover:border-red-700 transition-colors">
+              <label className="flex items-center gap-2.5 rounded-lg border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 px-3.5 py-2.5 cursor-pointer hover:border-salta-300 dark:hover:border-salta-700 transition-colors">
                 <input
                   type="checkbox"
                   checked={form.enviadoEmail}
                   onChange={(e) =>
                     setForm((prev) => ({ ...prev, enviadoEmail: e.target.checked }))
                   }
-                  className="h-4 w-4 rounded border-slate-300 dark:border-neutral-600 text-red-700 focus:ring-red-700"
+                  className="h-4 w-4 rounded border-slate-300 dark:border-neutral-600 text-salta-700 focus:ring-salta-700"
                 />
                 <span className="text-sm font-medium text-slate-800 dark:text-neutral-200">
                   Enviado e-mail
                 </span>
               </label>
 
-              <label className="flex items-center gap-2.5 rounded-lg border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 px-3.5 py-2.5 cursor-pointer hover:border-red-300 dark:hover:border-red-700 transition-colors">
+              <label className="flex items-center gap-2.5 rounded-lg border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 px-3.5 py-2.5 cursor-pointer hover:border-salta-300 dark:hover:border-salta-700 transition-colors">
                 <input
                   type="checkbox"
                   checked={form.autorizadoRegional}
                   onChange={(e) =>
                     setForm((prev) => ({ ...prev, autorizadoRegional: e.target.checked }))
                   }
-                  className="h-4 w-4 rounded border-slate-300 dark:border-neutral-600 text-red-700 focus:ring-red-700"
+                  className="h-4 w-4 rounded border-slate-300 dark:border-neutral-600 text-salta-700 focus:ring-salta-700"
                 />
                 <span className="text-sm font-medium text-slate-800 dark:text-neutral-200">
                   Autorizado regional
                 </span>
               </label>
 
-              <label className="flex items-center gap-2.5 rounded-lg border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 px-3.5 py-2.5 cursor-pointer hover:border-red-300 dark:hover:border-red-700 transition-colors">
+              <label className="flex items-center gap-2.5 rounded-lg border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 px-3.5 py-2.5 cursor-pointer hover:border-salta-300 dark:hover:border-salta-700 transition-colors">
                 <input
                   type="checkbox"
                   checked={form.autorizadoFornecedor}
                   onChange={(e) =>
                     setForm((prev) => ({ ...prev, autorizadoFornecedor: e.target.checked }))
                   }
-                  className="h-4 w-4 rounded border-slate-300 dark:border-neutral-600 text-red-700 focus:ring-red-700"
+                  className="h-4 w-4 rounded border-slate-300 dark:border-neutral-600 text-salta-700 focus:ring-salta-700"
                 />
                 <span className="text-sm font-medium text-slate-800 dark:text-neutral-200">
                   Autorizado fornecedor
@@ -1657,7 +1657,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg bg-red-700 px-5 py-2 text-sm font-medium text-white hover:bg-red-800 transition-colors disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg bg-salta-700 px-5 py-2 text-sm font-medium text-white hover:bg-salta-800 transition-colors disabled:opacity-60"
             >
               {editingOrcamento ? (
                 <>
@@ -1706,7 +1706,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Pesquisar OS/OC, unidade, CNPJ, item..."
-                className="w-64 rounded-lg border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                className="w-64 rounded-lg border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
           </div>
@@ -1806,7 +1806,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                       <tr
                         className={`transition-colors ${
                           isInlineEditing || editingOrcamento?.id === orc.id
-                            ? 'bg-red-100/50 dark:bg-red-950/30'
+                            ? 'bg-salta-100/50 dark:bg-salta-950/30'
                             : 'hover:bg-slate-200/50 dark:hover:bg-neutral-800/60'
                         }`}
                       >
@@ -1816,7 +1816,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                             onClick={() => setPreviewItem(orc)}
                             title="Visualização rápida"
                             aria-label="Visualizar orçamento"
-                            className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-slate-200/70 p-1 text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
+                            className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-slate-200/70 p-1 text-slate-700 hover:border-salta-300 hover:bg-salta-50 hover:text-salta-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-salta-800 dark:hover:bg-salta-950/60 dark:hover:text-salta-300"
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </button>
@@ -1847,7 +1847,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                             <span
                               className={`inline-block px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide border ${
                                 isOc
-                                  ? 'border-red-300 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300'
+                                  ? 'border-salta-300 bg-salta-50 text-salta-800 dark:border-salta-800 dark:bg-salta-950/60 dark:text-salta-300'
                                   : 'border-slate-300 bg-slate-200 text-slate-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200'
                               }`}
                             >
@@ -2024,7 +2024,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                               onClick={() => handleStartInlineEdit(orc)}
                               className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
                                 isInlineEditing
-                                  ? 'border-red-700 bg-red-700 text-white'
+                                  ? 'border-salta-700 bg-salta-700 text-white'
                                   : 'border-slate-300 bg-slate-200/70 text-slate-700 hover:bg-slate-200 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700'
                               }`}
                             >
@@ -2101,7 +2101,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                     }
                                     className={`rounded px-2.5 py-1 text-[11px] font-semibold ${
                                       inlineForm.tipoOrdem === 'Ordem de Compra'
-                                        ? 'bg-red-700 text-white'
+                                        ? 'bg-salta-700 text-white'
                                         : 'text-slate-600 dark:text-neutral-300'
                                     }`}
                                   >
@@ -2127,7 +2127,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                     onChange={(e) =>
                                       setInlineForm((prev) => ({ ...prev, data: e.target.value }))
                                     }
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                   />
                                 </div>
                                 <div>
@@ -2146,7 +2146,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                       }))
                                     }
                                     placeholder="Ex: OS-88412"
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
                                   />
                                 </div>
                                 <div>
@@ -2164,7 +2164,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                       }))
                                     }
                                     placeholder="Nome do fornecedor..."
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
                                   />
                                 </div>
                                 <div>
@@ -2181,7 +2181,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                       }))
                                     }
                                     placeholder="Ex: COT-2026-309"
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
                                   />
                                 </div>
                               </div>
@@ -2200,7 +2200,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                         solicitante: e.target.value,
                                       }))
                                     }
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                   />
                                 </div>
                                 <div>
@@ -2216,7 +2216,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                         responsavel: e.target.value,
                                       }))
                                     }
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                   />
                                 </div>
                                 <div>
@@ -2236,7 +2236,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                         cnpj: autoCnpj || prev.cnpj,
                                       }));
                                     }}
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                   />
                                 </div>
                                 <div>
@@ -2254,7 +2254,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                         unidade: prev.unidade || u,
                                       }));
                                     }}
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                   >
                                     <option value="">Selecionar CNPJ...</option>
                                     {CNPJ_UNIDADES_LIST.map((item) => (
@@ -2277,7 +2277,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                         setor: e.target.value,
                                       }))
                                     }
-                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                   />
                                 </div>
                               </div>
@@ -2314,7 +2314,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                           onChange={(e) =>
                                             handleInlineItemChange(it.id, 'descricao', e.target.value)
                                           }
-                                          className="w-full rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                          className="w-full rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                         />
                                       </div>
                                       <div className="sm:col-span-2">
@@ -2327,7 +2327,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                           onChange={(e) =>
                                             handleInlineItemChange(it.id, 'quantidade', e.target.value)
                                           }
-                                          className="w-full rounded-md border border-slate-300 bg-slate-50 px-2 py-1 font-mono text-xs tabular-nums text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                          className="w-full rounded-md border border-slate-300 bg-slate-50 px-2 py-1 font-mono text-xs tabular-nums text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                         />
                                       </div>
                                       <div className="sm:col-span-2">
@@ -2344,7 +2344,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                               e.target.value
                                             )
                                           }
-                                          className="w-full rounded-md border border-slate-300 bg-slate-50 px-2 py-1 font-mono text-xs tabular-nums text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                          className="w-full rounded-md border border-slate-300 bg-slate-50 px-2 py-1 font-mono text-xs tabular-nums text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                         />
                                       </div>
                                       <div className="sm:col-span-2">
@@ -2357,7 +2357,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                           onChange={(e) =>
                                             handleInlineItemChange(it.id, 'subtotal', e.target.value)
                                           }
-                                          className="w-full rounded-md border border-slate-300 bg-slate-50 px-2 py-1 font-mono text-xs tabular-nums text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                          className="w-full rounded-md border border-slate-300 bg-slate-50 px-2 py-1 font-mono text-xs tabular-nums text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                         />
                                       </div>
                                       <div className="sm:col-span-1 flex justify-end">
@@ -2384,7 +2384,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                       type="text"
                                       value={inlineForm.frete}
                                       onChange={(e) => handleInlineFreteChange(e.target.value)}
-                                      className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                      className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                     />
                                   </div>
                                   <div>
@@ -2400,7 +2400,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                           valor: e.target.value,
                                         }))
                                       }
-                                      className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs font-semibold tabular-nums text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                                      className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs font-semibold tabular-nums text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                                     />
                                   </div>
                                 </div>
@@ -2424,7 +2424,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                         }))
                                       }
                                       placeholder="Ex: PAT-41022"
-                                      className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                                      className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
                                     />
                                   </div>
                                   <div>
@@ -2443,7 +2443,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                         }))
                                       }
                                       placeholder="Ex: SN-ABC12345"
-                                      className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                                      className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
                                     />
                                   </div>
                                 </div>
@@ -2489,7 +2489,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                               enviadoEmail: e.target.checked,
                                             }))
                                           }
-                                          className="h-4 w-4 rounded border-slate-300 dark:border-neutral-600 text-red-700 focus:ring-red-700"
+                                          className="h-4 w-4 rounded border-slate-300 dark:border-neutral-600 text-salta-700 focus:ring-salta-700"
                                         />
                                         <span className="text-xs font-medium text-slate-800 dark:text-neutral-200">
                                           Enviado e-mail
@@ -2505,7 +2505,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                               autorizadoRegional: e.target.checked,
                                             }))
                                           }
-                                          className="h-4 w-4 rounded border-slate-300 dark:border-neutral-600 text-red-700 focus:ring-red-700"
+                                          className="h-4 w-4 rounded border-slate-300 dark:border-neutral-600 text-salta-700 focus:ring-salta-700"
                                         />
                                         <span className="text-xs font-medium text-slate-800 dark:text-neutral-200">
                                           Autorizado regional
@@ -2521,7 +2521,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                               autorizadoFornecedor: e.target.checked,
                                             }))
                                           }
-                                          className="h-4 w-4 rounded border-slate-300 dark:border-neutral-600 text-red-700 focus:ring-red-700"
+                                          className="h-4 w-4 rounded border-slate-300 dark:border-neutral-600 text-salta-700 focus:ring-salta-700"
                                         />
                                         <span className="text-xs font-medium text-slate-800 dark:text-neutral-200">
                                           Autorizado fornecedor
@@ -2548,7 +2548,7 @@ export const OrcamentosView: React.FC<OrcamentosViewProps> = ({
                                   type="button"
                                   disabled={inlineSaving}
                                   onClick={() => void handleSaveInlineEdit(orc.id)}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-red-700 px-4 py-1.5 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-60"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-salta-700 px-4 py-1.5 text-xs font-medium text-white hover:bg-salta-800 disabled:opacity-60"
                                 >
                                   <Check className="h-3.5 w-3.5" />
                                   <span>{inlineSaving ? 'Salvando...' : 'Salvar Alterações'}</span>

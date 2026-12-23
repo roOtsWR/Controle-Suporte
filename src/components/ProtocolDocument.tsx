@@ -65,7 +65,7 @@ const AutoGrowTextarea: React.FC<AutoGrowTextareaProps> = ({
         placeholder={readOnly ? '' : placeholder}
         readOnly={readOnly}
         aria-label={ariaLabel}
-        className={`block w-full resize-none overflow-hidden bg-transparent text-[11.5px] leading-snug text-black placeholder:text-slate-300 focus:outline-none focus:bg-red-50/40 print:hidden ${className}`}
+        className={`block w-full resize-none overflow-hidden bg-transparent text-[11.5px] leading-snug text-black placeholder:text-slate-300 focus:outline-none focus:bg-salta-50/40 print:hidden ${className}`}
       />
       <div
         className={`hidden print:block w-full min-h-[18px] whitespace-pre-wrap break-words text-[11.5px] leading-snug text-black ${className}`}
@@ -144,7 +144,7 @@ export const ProtocolDocument: React.FC<ProtocolDocumentProps> = ({
                   onChange={(e) => onChangeProtocolCode(e.target.value)}
                   readOnly={readOnly}
                   aria-label="Número do protocolo e ano"
-                  className="w-full text-center font-bold text-[12px] text-black bg-transparent focus:outline-none focus:bg-red-50/40 print:bg-transparent font-mono-tabular"
+                  className="w-full text-center font-bold text-[12px] text-black bg-transparent focus:outline-none focus:bg-salta-50/40 print:bg-transparent font-mono-tabular"
                 />
               </div>
             </div>
@@ -203,7 +203,7 @@ export const ProtocolDocument: React.FC<ProtocolDocumentProps> = ({
                         onChange={(e) => onUpdateItem(idx, 'material', e.target.value)}
                         disabled={readOnly}
                         aria-label={`Material linha ${idx + 1}`}
-                        className={`w-full bg-transparent text-[11.5px] leading-snug py-0.5 text-center [text-align-last:center] focus:outline-none focus:bg-red-50/40 print:bg-transparent print:appearance-none cursor-pointer disabled:cursor-default disabled:opacity-100 ${
+                        className={`w-full bg-transparent text-[11.5px] leading-snug py-0.5 text-center [text-align-last:center] focus:outline-none focus:bg-salta-50/40 print:bg-transparent print:appearance-none cursor-pointer disabled:cursor-default disabled:opacity-100 ${
                           item.material
                             ? 'text-black'
                             : 'text-slate-300 print:text-transparent'
@@ -292,7 +292,7 @@ export const ProtocolDocument: React.FC<ProtocolDocumentProps> = ({
                   : 'Informe o local de destino, setor, sala, pessoa de contato ou detalhes adicionais...'
               }
               aria-label="Observações"
-              className="w-full flex-1 resize-none bg-transparent text-[11.5px] leading-snug text-black placeholder:text-slate-400 focus:outline-none focus:bg-red-50/40 print:hidden"
+              className="w-full flex-1 resize-none bg-transparent text-[11.5px] leading-snug text-black placeholder:text-slate-400 focus:outline-none focus:bg-salta-50/40 print:hidden"
             />
             <div className="hidden print:block w-full flex-1 whitespace-pre-wrap break-words text-[11.5px] leading-snug text-black">
               {observacoes}
@@ -317,7 +317,7 @@ export const ProtocolDocument: React.FC<ProtocolDocumentProps> = ({
               value={sedeRemetente}
               onChange={(e) => onChangeSedeRemetente(e.target.value)}
               readOnly={readOnly}
-              className="flex-1 text-[12px] font-semibold text-black bg-transparent border-b border-dashed border-slate-300 print:border-none focus:outline-none focus:border-red-600 focus:bg-red-50/30 py-0.5 px-1 print:px-0 print:bg-transparent"
+              className="flex-1 text-[12px] font-semibold text-black bg-transparent border-b border-dashed border-slate-300 print:border-none focus:outline-none focus:border-salta-600 focus:bg-salta-50/30 py-0.5 px-1 print:px-0 print:bg-transparent"
             />
           </div>
 
@@ -333,7 +333,7 @@ export const ProtocolDocument: React.FC<ProtocolDocumentProps> = ({
               value={sedeDestino}
               onChange={(e) => onChangeSedeDestino(e.target.value)}
               disabled={readOnly}
-              className={`flex-1 text-[12px] bg-transparent border-b border-dashed border-slate-300 print:border-none print:appearance-none focus:outline-none focus:border-red-600 focus:bg-red-50/30 py-0.5 px-1 print:px-0 print:bg-transparent cursor-pointer disabled:cursor-default disabled:opacity-100 ${
+              className={`flex-1 text-[12px] bg-transparent border-b border-dashed border-slate-300 print:border-none print:appearance-none focus:outline-none focus:border-salta-600 focus:bg-salta-50/30 py-0.5 px-1 print:px-0 print:bg-transparent cursor-pointer disabled:cursor-default disabled:opacity-100 ${
                 sedeDestino
                   ? 'font-semibold text-black'
                   : 'font-normal text-slate-400 print:text-transparent'
@@ -388,7 +388,7 @@ export const ProtocolDocument: React.FC<ProtocolDocumentProps> = ({
                 <button
                   type="button"
                   onClick={onRequestLogin}
-                  className="no-print text-red-700 underline hover:text-red-800 text-left cursor-pointer"
+                  className="no-print text-salta-700 underline hover:text-salta-800 text-left cursor-pointer"
                 >
                   Identificar usuário logado
                 </button>
@@ -414,7 +414,7 @@ export const ProtocolDocument: React.FC<ProtocolDocumentProps> = ({
                   onChange={(e) => onChangeMotoristaName(e.target.value)}
                   placeholder="(opcional: nome)"
                   aria-label="Nome do motorista do malote"
-                  className="flex-1 text-[11.5px] bg-transparent text-black placeholder:text-slate-400 focus:outline-none focus:bg-red-50/40 print:bg-transparent print:placeholder:text-transparent"
+                  className="flex-1 text-[11.5px] bg-transparent text-black placeholder:text-slate-400 focus:outline-none focus:bg-salta-50/40 print:bg-transparent print:placeholder:text-transparent"
                 />
               ) : motoristaName.trim() ? (
                 <span>— {motoristaName.trim()}</span>

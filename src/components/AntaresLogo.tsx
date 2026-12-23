@@ -12,15 +12,15 @@ export const AntaresLogo: React.FC = () => {
         aria-hidden="true"
         className="shrink-0"
       >
-        <rect width="48" height="48" rx="8" fill="#B91C1C" />
+        <rect width="48" height="48" rx="8" fill="#007875" />
         <path
           d="M24 9L11.5 38H17.8L20.3 31.6H27.7L30.2 38H36.5L24 9ZM21.9 26.8L24 20.9L26.1 26.8H21.9Z"
           fill="#FFFFFF"
         />
-        <circle cx="24" cy="14" r="1.6" fill="#FEE2E2" />
+        <circle cx="24" cy="14" r="1.8" fill="#00E175" />
       </svg>
       <div className="leading-tight">
-        <div className="font-bold text-[13px] tracking-tight text-red-700 uppercase">
+        <div className="font-bold text-[13px] tracking-tight text-salta-700 uppercase">
           COLÉGIO ANTARES
         </div>
       </div>

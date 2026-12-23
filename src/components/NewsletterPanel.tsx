@@ -26,8 +26,8 @@ const KANBAN_COLUMNS: KanbanColumnMeta[] = [
     id: 'brasil',
     title: 'Brasil',
     subtitle: 'Cenário nacional',
-    dotClass: 'bg-red-700 dark:bg-red-500',
-    accentTextClass: 'text-red-700 dark:text-red-400',
+    dotClass: 'bg-salta-700 dark:bg-salta-500',
+    accentTextClass: 'text-salta-700 dark:text-salta-400',
   },
   {
     id: 'mundo',
@@ -70,7 +70,7 @@ function formatSyncTimeBR(iso: string | null): string {
 }
 
 function ColumnIcon({ category }: { category: NewsCategory }) {
-  if (category === 'brasil') return <MapPin className="h-3.5 w-3.5 text-red-700 dark:text-red-400 shrink-0" />;
+  if (category === 'brasil') return <MapPin className="h-3.5 w-3.5 text-salta-700 dark:text-salta-400 shrink-0" />;
   if (category === 'mundo') return <Globe2 className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />;
   return <Cpu className="h-3.5 w-3.5 text-slate-600 dark:text-neutral-400 shrink-0" />;
 }
@@ -147,7 +147,7 @@ export const NewsletterPanel: React.FC<NewsletterPanelProps> = ({ authToken }) =
       href={article.link}
       target="_blank"
       rel="noopener noreferrer"
-      className="group block rounded-lg border border-slate-300 bg-slate-100 p-3.5 transition-all hover:bg-slate-50 hover:border-red-300 hover:shadow-xs dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800 dark:hover:border-red-800"
+      className="group block rounded-lg border border-slate-300 bg-slate-100 p-3.5 transition-all hover:bg-slate-50 hover:border-salta-300 hover:shadow-xs dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800 dark:hover:border-salta-800"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0 text-[11px]">
@@ -157,10 +157,10 @@ export const NewsletterPanel: React.FC<NewsletterPanelProps> = ({ authToken }) =
             {formatRelativeTimeBR(article.publishedAt)}
           </span>
         </div>
-        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-300 group-hover:text-red-700 dark:text-neutral-600 dark:group-hover:text-red-400 transition-colors" />
+        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-300 group-hover:text-salta-700 dark:text-neutral-600 dark:group-hover:text-salta-400 transition-colors" />
       </div>
 
-      <p className="mt-2 text-[13px] font-medium leading-snug text-slate-900 group-hover:text-red-700 dark:text-neutral-100 dark:group-hover:text-red-400 transition-colors line-clamp-3">
+      <p className="mt-2 text-[13px] font-medium leading-snug text-slate-900 group-hover:text-salta-700 dark:text-neutral-100 dark:group-hover:text-salta-400 transition-colors line-clamp-3">
         {article.title}
       </p>
     </a>
@@ -170,7 +170,7 @@ export const NewsletterPanel: React.FC<NewsletterPanelProps> = ({ authToken }) =
     <section className="space-y-4">
       <div className="flex flex-col gap-3 rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-100/70 text-red-700 dark:bg-red-950/60 dark:text-red-400">
+          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-salta-100/70 text-salta-700 dark:bg-salta-950/60 dark:text-salta-400">
             <Newspaper className="h-4.5 w-4.5" />
           </div>
           <div>
@@ -205,7 +205,7 @@ export const NewsletterPanel: React.FC<NewsletterPanelProps> = ({ authToken }) =
                 onClick={() => setFilter(tab.id)}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                   filter === tab.id
-                    ? 'bg-red-700 text-white shadow-xs'
+                    ? 'bg-salta-700 text-white shadow-xs'
                     : 'text-slate-700 hover:text-slate-900 dark:text-neutral-300 dark:hover:text-white'
                 }`}
               >
@@ -218,9 +218,9 @@ export const NewsletterPanel: React.FC<NewsletterPanelProps> = ({ authToken }) =
             type="button"
             onClick={() => void loadNews(true)}
             disabled={loading || refreshing}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-red-300 hover:bg-red-50/70 hover:text-red-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-700 dark:hover:bg-neutral-700 dark:hover:text-white disabled:opacity-60 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-salta-300 hover:bg-salta-50/70 hover:text-salta-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-salta-700 dark:hover:bg-neutral-700 dark:hover:text-white disabled:opacity-60 transition-colors whitespace-nowrap"
           >
-            <RefreshCw className={`h-3.5 w-3.5 text-red-700 dark:text-red-400 ${refreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-3.5 w-3.5 text-salta-700 dark:text-salta-400 ${refreshing ? 'animate-spin' : ''}`} />
             <span>{refreshing ? 'Atualizando...' : 'Atualizar'}</span>
           </button>
         </div>
@@ -261,9 +261,9 @@ export const NewsletterPanel: React.FC<NewsletterPanelProps> = ({ authToken }) =
           <button
             type="button"
             onClick={() => void loadNews(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-3.5 py-2 text-xs font-medium text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-200/70 px-3.5 py-2 text-xs font-medium text-slate-700 hover:border-salta-300 hover:bg-salta-50 hover:text-salta-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700 transition-colors whitespace-nowrap"
           >
-            <RefreshCw className="h-3.5 w-3.5 text-red-700 dark:text-red-400" />
+            <RefreshCw className="h-3.5 w-3.5 text-salta-700 dark:text-salta-400" />
             <span>Tentar novamente</span>
           </button>
         </div>

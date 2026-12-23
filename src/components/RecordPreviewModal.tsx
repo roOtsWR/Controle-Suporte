@@ -69,7 +69,7 @@ export const RecordPreviewModal: React.FC<RecordPreviewModalProps> = ({
         <div className="flex items-start justify-between gap-3 border-b border-slate-300 bg-slate-200/75 px-5 py-3.5 dark:border-neutral-800 dark:bg-neutral-800/80">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-md bg-red-700/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-red-800 dark:bg-red-950/70 dark:text-red-300">
+              <span className="inline-flex items-center gap-1 rounded-md bg-salta-700/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-salta-800 dark:bg-salta-950/70 dark:text-salta-300">
                 <Eye className="h-3 w-3" />
                 {moduleLabel}
               </span>
@@ -234,7 +234,7 @@ export const RecordPreviewModal: React.FC<RecordPreviewModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-md bg-red-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-800"
+              className="rounded-md bg-salta-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-salta-800"
             >
               Fechar
             </button>

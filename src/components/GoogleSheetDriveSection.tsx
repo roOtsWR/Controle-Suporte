@@ -131,7 +131,7 @@ export const GoogleSheetDriveSection: React.FC<GoogleSheetDriveSectionProps> = (
     <section className="rounded-xl border border-slate-300 bg-slate-100 dark:border-neutral-800 dark:bg-neutral-900">
       <div className="flex flex-col gap-2 border-b border-slate-300 dark:border-neutral-800 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-lg bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-400 shrink-0">
+          <div className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-lg bg-salta-50 text-salta-700 dark:bg-salta-950/60 dark:text-salta-400 shrink-0">
             <FileSpreadsheet className="h-5 w-5" />
           </div>
           <div>
@@ -178,7 +178,7 @@ export const GoogleSheetDriveSection: React.FC<GoogleSheetDriveSectionProps> = (
               <button
                 type="button"
                 onClick={handleCopyScript}
-                className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-slate-100 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 dark:border-red-800/70 dark:bg-neutral-900 dark:text-red-400 dark:hover:bg-red-950/50 transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-md border border-salta-200 bg-slate-100 px-3 py-1.5 text-xs font-medium text-salta-700 hover:bg-salta-50 dark:border-salta-800/70 dark:bg-neutral-900 dark:text-salta-400 dark:hover:bg-salta-950/50 transition-colors"
               >
                 {copiedScript ? (
                   <>
@@ -228,12 +228,12 @@ export const GoogleSheetDriveSection: React.FC<GoogleSheetDriveSectionProps> = (
                   setErrorMsg('');
                 }}
                 placeholder="https://script.google.com/macros/s/.../exec"
-                className="flex-1 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-900 placeholder:text-slate-400 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15"
+                className="flex-1 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-900 placeholder:text-slate-400 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500 focus:border-salta-700 focus:outline-none focus:ring-2 focus:ring-salta-700/15"
               />
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-red-700 px-4 py-2 text-xs font-medium text-white hover:bg-red-800 transition-colors disabled:opacity-60 whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-salta-700 px-4 py-2 text-xs font-medium text-white hover:bg-salta-800 transition-colors disabled:opacity-60 whitespace-nowrap"
               >
                 <Check className="h-3.5 w-3.5" />
                 <span>{saving ? 'Conectando...' : 'Salvar e Alimentar Agora'}</span>
@@ -289,7 +289,7 @@ export const GoogleSheetDriveSection: React.FC<GoogleSheetDriveSectionProps> = (
                     key={tab}
                     type="button"
                     onClick={() => handleCopyFormula(tab)}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-slate-200/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-red-200 hover:bg-red-50 hover:text-red-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-800/70 dark:hover:bg-red-950/60 dark:hover:text-red-300"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-slate-200/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-salta-200 hover:bg-salta-50 hover:text-salta-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-salta-800/70 dark:hover:bg-salta-950/60 dark:hover:text-salta-300"
                   >
                     {copiedFormula === tab ? (
                       <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />

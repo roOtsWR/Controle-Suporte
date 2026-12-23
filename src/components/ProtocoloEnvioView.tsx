@@ -371,7 +371,7 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <div className="flex items-center gap-2">
-              <FileText className="h-4 w-4 text-red-700 dark:text-red-400 shrink-0" />
+              <FileText className="h-4 w-4 text-salta-700 dark:text-salta-400 shrink-0" />
               <h2 className="font-display text-base font-semibold text-slate-900 dark:text-neutral-100">
                 {editingProtocolo
                   ? `Editando Protocolo Nº ${editingProtocolo.protocolCode}`
@@ -473,7 +473,7 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
               type="button"
               disabled={saving}
               onClick={() => void handleSubmit()}
-              className="inline-flex items-center gap-2 rounded-lg bg-red-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-red-800 transition-colors disabled:opacity-60 whitespace-nowrap shadow-xs"
+              className="inline-flex items-center gap-2 rounded-lg bg-salta-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-salta-800 transition-colors disabled:opacity-60 whitespace-nowrap shadow-xs"
             >
               <Save className="h-4 w-4" />
               <span>
@@ -510,7 +510,7 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
                 value={tableFilter}
                 onChange={(e) => setTableFilter(e.target.value)}
                 placeholder="Buscar protocolo, material, destino..."
-                className="w-full sm:w-72 rounded-lg border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-red-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                className="w-full sm:w-72 rounded-lg border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-salta-700 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </div>
           </div>
@@ -548,7 +548,7 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
                       <tr
                         key={rec.id}
                         className={`hover:bg-slate-200/50 dark:hover:bg-neutral-800/60 transition-colors ${
-                          isEditing ? 'bg-red-50/70 dark:bg-red-950/25' : ''
+                          isEditing ? 'bg-salta-50/70 dark:bg-salta-950/25' : ''
                         }`}
                       >
                         <td className="py-1.5 pl-4 pr-1 w-9 whitespace-nowrap">
@@ -557,7 +557,7 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
                             onClick={() => setPreviewItem(rec)}
                             title="Visualizar itens do protocolo"
                             aria-label="Visualizar protocolo"
-                            className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-slate-200/70 p-1 text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-red-800 dark:hover:bg-red-950/60 dark:hover:text-red-300"
+                            className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-slate-200/70 p-1 text-slate-700 hover:border-salta-300 hover:bg-salta-50 hover:text-salta-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:border-salta-800 dark:hover:bg-salta-950/60 dark:hover:text-salta-300"
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </button>
@@ -655,7 +655,7 @@ export const ProtocoloEnvioView: React.FC<ProtocoloEnvioViewProps> = ({
                                     onDeleteProtocolo(rec.id);
                                     setConfirmDeleteId(null);
                                   }}
-                                  className="rounded-md bg-red-700 px-2 py-1 text-[11px] font-medium text-white hover:bg-red-800"
+                                  className="rounded-md bg-red-600 px-2 py-1 text-[11px] font-medium text-white hover:bg-red-700"
                                 >
                                   Confirmar
                                 </button>
